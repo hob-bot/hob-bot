@@ -2,6 +2,7 @@
 import { asksUser } from "../../shared/activity-text.ts";
 import type { AdoptedFolders, CodingAgentAccess, ComputerView } from "../../shared/computers.ts";
 import "./i18n/en/index.ts";
+import { listsTopics } from "./topics.ts";
 import { parseRoute, type SettingsSection } from "./route.ts";
 import { openDesktopFullscreen } from "./ui-state.ts";
 import { settingsAskPrompt } from "./settings-nav.ts";
@@ -3002,7 +3003,7 @@ export async function select(id: string, nav = true, keepStack = false, forceCha
   const a = state.assistants.find((x) => x.id === id);
   const multiTopic = Boolean(a?.topics);
   const narrow = isNarrow();
-  const opensTopics = !forceChat && narrow && multiTopic;
+  const opensTopics = !forceChat && narrow && listsTopics({ sel: id, assistants: state.assistants, assistantTopics: state.assistantTopics });
   const previous = state.gsel ?? (state.sel ? assistantSessionKey(state.sel, state.tsel) : null);
   set((s) => ({
     page: "main",
@@ -6143,10 +6144,9 @@ export function setMobile(page: MobilePage) {
   set({ mobile: page, sheet: false });
 }
 
-/** 手机上从对话返回：群和开启多话题的助手先回话题列表，单聊回首页。 */
+/** 手机上从对话返回：群和有话题的助手先回话题列表，只有主对话的回首页。 */
 export function leaveChat() {
-  const multi = Boolean(state.sel && state.assistants.find((a) => a.id === state.sel)?.topics);
-  set({ mobile: state.gsel || multi ? "topics" : "list", newTopic: null, newTopicBusy: false, newTopicError: null, focusComposerNonce: 0 });
+  set({ mobile: state.gsel || listsTopics(state) ? "topics" : "list", newTopic: null, newTopicBusy: false, newTopicError: null, focusComposerNonce: 0 });
 }
 
 /** 手机上从话题列表返回首页。 */

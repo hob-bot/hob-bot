@@ -8,6 +8,12 @@ export function topicsOf(groups: GroupSummary[], groupId: string | null | undefi
   return groupId ? groups.filter((g) => g.parentId === groupId) : [];
 }
 
+/** 手机上这个助手的对话前面有没有一层话题列表：只有主对话的没有，点进去就是主对话。正开着话题、正在新建或已经停在列表上的照样有。 */
+export function listsTopics(s: { sel: string | null; tsel?: string | null; newTopic?: unknown; mobile?: string; assistants: AssistantSummary[]; assistantTopics?: AssistantTopicSummary[] }): boolean {
+  if (!s.sel || !s.assistants.some((a) => a.id === s.sel && a.topics)) return false;
+  return Boolean(s.tsel || s.newTopic || s.mobile === "topics" || s.assistantTopics?.some((topic) => topic.assistantId === s.sel && !topic.closedAt));
+}
+
 export function assistantTopicsOf(topics: AssistantTopicSummary[], assistantId: string | null | undefined): AssistantTopicSummary[] {
   return assistantId ? topics.filter((t) => t.assistantId === assistantId) : [];
 }

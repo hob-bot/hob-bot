@@ -22,7 +22,7 @@ import { Rail, Sidebar } from "./components/Sidebar.tsx";
 import { AssistantSidebar, GroupSidebar, MobileAssistantTopics, MobileTopics } from "./components/Topics.tsx";
 import { Home } from "./components/Home.tsx";
 import { FeedPage, FeedWatchPage } from "./components/HomeBoard.tsx";
-import { assistantSidebarFor, groupSidebarFor } from "./topics.ts";
+import { assistantSidebarFor, groupSidebarFor, listsTopics } from "./topics.ts";
 import { useLayerMotion, useLeave } from "./motion.ts";
 import { applyUpdate } from "./pwa.ts";
 import { gonePages, layerList, pageKey, panelAssistant, panelDesk, type GonePage } from "./panel-stack.ts";
@@ -225,7 +225,7 @@ function AppShell() {
   // 打开页面时就在群或助手二级页：直接在那，不播推入
   const sideStill = useRef(hasSecondarySide);
   if (!groupSide.mounted) sideStill.current = false;
-  const mobileAssistant = !s.gsel && s.sel ? s.assistants.find((a) => a.id === s.sel && Boolean(a.topics)) : undefined;
+  const mobileAssistant = !s.gsel && listsTopics(s) ? s.assistants.find((a) => a.id === s.sel) : undefined;
   const topicsPane = useLeave(s.mobile !== "list" && Boolean(s.gsel || mobileAssistant), 180);
   const topicsTarget = useRef<{ kind: "group" | "assistant"; id: string } | undefined>(undefined);
   const topicsSelected = useRef<string | null>(null);
