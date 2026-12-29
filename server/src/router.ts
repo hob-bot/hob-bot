@@ -2237,10 +2237,7 @@ export class RouterManager {
     // pi 在 message_end 之后才把消息写进会话，等一拍再追加卡片记录的对应关系（要排在消息后面）并按条目发，内容和 id 才和刷新后一致
     setTimeout(() => {
       const rewritten = original !== undefined && text !== original;
-      if ((cards.some((id) => id !== null) || rewritten) && state.manager) {
-        state.manager.appendCustomEntry(ITEM_UPDATE_TYPE, { id: itemId, cards, ...(rewritten ? { text } : {}) });
-        this.itemCache.delete(state.key);
-      }
+      if ((cards.some((id) => id !== null) || rewritten) && !state.disposed && !this.disposed) this.appendItemUpdate(assistantId, { id: itemId, cards, ...(rewritten ? { text } : {}) }, state.place);
       this.emitSettledAssistant(assistantId, text, itemId, state.place);
     }, 0);
   }
@@ -3012,15 +3009,19 @@ export class RouterManager {
 
   /** 这条已经发到聊天平台：记上平台，刷新后还在。 */
   markItemVia(assistantId: string, itemId: string, via: string, place?: Place): void {
-    const key = sessionKey(assistantId, place);
     const item = this.items(assistantId, { around: itemId, limit: 5 }, place).items.find((entry) => entry.id === itemId);
     if (!item || item.via === via) return;
-    const manager = this.routers.get(key)?.manager, update = { id: itemId, via };
+    this.appendItemUpdate(assistantId, { id: itemId, via }, place);
+    this.syncSessionHead(assistantId, place);
+    this.emitItem(assistantId, { ...item, via }, place);
+  }
+
+  /** 会话可能刚好收走了（回复途中换了模型、插件）：没开着就直接接在记录末尾。 */
+  private appendItemUpdate(assistantId: string, update: { id: string } & Record<string, unknown>, place?: Place): void {
+    const key = sessionKey(assistantId, place), manager = this.routers.get(key)?.manager;
     if (manager) manager.appendCustomEntry(ITEM_UPDATE_TYPE, update);
     else this.sessionLog(assistantId, place).appendCustom(this.store.home, ITEM_UPDATE_TYPE, update);
     this.itemCache.delete(key);
-    this.syncSessionHead(assistantId, place);
-    this.emitItem(assistantId, { ...item, via }, place);
   }
 
   private collectGeneratedImage(item: Item, assistantId: string, update: { status: "done" | "failed"; path?: string }, place?: Place): void {
