@@ -11339,7 +11339,7 @@ main.home { align-items: flex-start; }
 /* 首页的「发现」：一块底色里几行，灵感和动态靠左边的图标分；电脑两列 */
 .home-disc { width: 100%; }
 .home-in > .home-disc { margin-top: 28px; }
-.disc-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 40%)), 1fr)); gap: var(--sp-5); }
+.disc-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 40%)), 1fr)); grid-auto-rows: 1fr; gap: var(--sp-5); }
 .disc-row { display: flex; align-items: flex-start; gap: var(--sp-6); min-width: 0; padding: var(--sp-7); border-radius: var(--r-xl); background: var(--bubble); color: var(--text); text-align: left; }
 .disc-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin-top: 2px; border-radius: 50%; }
 .disc-ic.is-idea { background: color-mix(in srgb, var(--accent) 13%, var(--bg)); color: var(--accent-text); }
