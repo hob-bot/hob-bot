@@ -411,6 +411,8 @@ interface RouterState {
   turnProactive?: boolean;
   turnProactiveSilent?: boolean;
   turnProactiveResult?: boolean;
+  /** 主动的这一轮还没开口：界面上不显示正在思考、正在回复。开口了，或者用户这时说了话，就照常显示 */
+  turnHidden?: boolean;
   /** 这次收尾里有不是主动的来由（用户的话、别的事件）：主动事件和它们排在一起收尾时，照常推送 */
   turnRings?: boolean;
   /** 这一轮调过 notify_user */
@@ -1735,7 +1737,7 @@ export class RouterManager {
     const ownKeys = ownKeysOf(this.runtime.home);
     if (was === now || (ownKeys && !isShared(was)) || this.runtime.models.find(was)) return;
     const name = was.split("/").at(-1)!, next = nameOf(now, this.runtime.models);
-    await this.note(state, "info", isShared(was) ? t("「{was}」已停止提供，已改用「{now}」。", { was: name, now: next }) : t("当前账号无法使用自己的 API Key，已改用「{now}」。", { now: next }));
+    await this.note(state, "info", isShared(was) ? t("「{was}」已停止提供，已改用「{now}」。", { was: name, now: next }) : t("当前账号无法使用自己的 API Key，已改用「{now}」。", { now: next }), { always: true });
   }
 
   /** 换了对话模型或思考档：下一轮生效，不重建会话（上下文保留）。 */
@@ -2112,6 +2114,7 @@ export class RouterManager {
         streaming.pending = (streaming.pending ?? "") + delta;
         if (mayBeNoReply(streaming.pending)) return;
         delta = streaming.pending;
+        if (state.turnHidden) { state.turnHidden = false; this.publishBusy(state); }
         streaming.item = {
           kind: "assistant",
           id: streaming.itemId,
@@ -2244,12 +2247,14 @@ export class RouterManager {
   }
 
   /** 一条系统提示：单聊进对话，群会话进群的时间线（发言人是这个成员）。 */
-  private async note(state: RouterState, icon: NoteIcon, text: string, detail?: string): Promise<void> {
+  private async note(state: RouterState, icon: NoteIcon, text: string, { always = false } = {}): Promise<void> {
+    // 主动的这一轮用户还不知道，中途出的差错也不说
+    if (state.turnHidden && !always) return;
     if (state.place.groupId) {
-      this.runtime.groups?.note(state.place.groupId, state.assistantId, text, icon, detail);
+      this.runtime.groups?.note(state.place.groupId, state.assistantId, text, icon);
       return;
     }
-    await this.addItem(state.assistantId, { kind: "note", icon, text, ...(detail ? { detail } : {}) }, state.place);
+    await this.addItem(state.assistantId, { kind: "note", icon, text }, state.place);
   }
 
   /**
@@ -2259,7 +2264,7 @@ export class RouterManager {
   private async flushTurnFailures(state: RouterState): Promise<void> {
     const calls = state.turnCalls;
     state.turnCalls = undefined;
-    if (!calls?.size) return;
+    if (!calls?.size || state.turnHidden) return;
     for (const label of calls.values()) await this.note(state, "info", t("「{tool}」执行失败", { tool: t(label) }));
   }
 
@@ -2293,6 +2298,7 @@ export class RouterManager {
       else this.bus.emit({ type: "router-activity", assistantId: state.assistantId, ...(state.place.topicId ? { topicId: state.place.topicId } : {}), activity: null });
       return;
     }
+    if (state.turnHidden) return;
     const now = new Date().toISOString();
     if (!state.turnStartedAt) state.turnStartedAt = now;
     if (activity.state === "tool" || state.activity?.state !== activity.state || state.activity?.label !== activity.label) {
@@ -3309,6 +3315,7 @@ export class RouterManager {
     }
     try {
       this.touch(state);
+      state.turnHidden = Boolean(details?.proactive) && state.running - (state.pendingEvents?.length ?? 0) === 1;
       this.armStall(state);
       this.publishBusy(state);
       await this.waitForCompaction(state);
@@ -3386,6 +3393,7 @@ export class RouterManager {
       return false;
     } finally {
       state.eventTurn = undefined;
+      state.turnHidden = false;
       state.running = Math.max(0, state.running - 1);
       if (!state.running) this.setActivity(state, null);
       this.clearInFlightIfIdle(state);
@@ -4036,6 +4044,13 @@ export class RouterManager {
       state.turnLastText = undefined;
       state.turnFailure = undefined;
     }
+    if (state.turnHidden) {
+      // 从用户这句话算起
+      state.turnHidden = false;
+      state.turnStartedAt = undefined;
+      state.turnStepCount = 0;
+      this.setActivity(state, { state: "thinking", label: t("正在思考…") });
+    }
     this.armStall(state);
     this.publishBusy(state);
     const read = options.expirePendingApprovals ? this.trackUnreadUserMessage(state) : undefined;
@@ -4246,6 +4261,7 @@ export class RouterManager {
   isBusy(assistantId: string, place?: Place): boolean {
     const key = sessionKey(assistantId, place);
     const state = this.routers.get(key);
+    if (state?.turnHidden) return false;
     // 只看助手自己在不在回复：任务不阻塞对话，任务的进度在任务卡上，不再算进来（不然任务跑多久「…」就挂多久）
     return (state?.running ?? 0) > 0 || (state?.session?.isStreaming ?? false) || this.pendingResumes.has(key);
   }

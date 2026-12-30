@@ -350,6 +350,56 @@ describe("主动做的额度与消息额度", () => {
     expect(hob.runtime.proactive.actionUnavailable()).toBeUndefined();
   });
 
+  describe("在后台看的时候界面上不露出来", () => {
+    const watch = () => {
+      const seen: string[] = [];
+      hob.runtime.bus.subscribe((event) => {
+        if (event.type === "router-activity" && event.assistantId === "hob" && event.activity) seen.push(event.activity.state);
+        if (event.type === "assistant" && event.assistant.id === "hob" && event.assistant.busy) seen.push("busy");
+      });
+      return seen;
+    };
+
+    it("没话说就从头到尾看不出来；开口了才出现", async () => {
+      hob.runtime.store.saveApproval(approval()); await talked();
+      const seen = watch();
+      hob.faux.setResponses([call("bash", { command: "true" }), text("NO_REPLY")]);
+      await hob.runtime.proactive.look(); await hob.runtime.router.waitIdle("hob");
+      expect(hob.faux.getPendingResponseCount()).toBe(0);
+      expect(seen).toEqual([]);
+      hob.runtime.store.saveApproval(approval({ id: "q-2", title: "另一件" })); await talked(); seen.length = 0;
+      hob.faux.setResponses([text("课程材料还等你确认。")]);
+      await hob.runtime.proactive.look(); await hob.runtime.router.waitIdle("hob");
+      expect(hob.runtime.router.last("hob")?.text).toBe("课程材料还等你确认。");
+      expect(seen).toEqual(["busy"]);
+    });
+
+    it("中途出错也不在对话里留话，下一次照样看", async () => {
+      hob.runtime.store.saveApproval(approval()); await talked();
+      const before = hob.runtime.router.allItems("hob").length, seen = watch();
+      hob.faux.setResponses([call("bash", { command: "exit 3" }), () => { throw new Error("模型坏了"); }]);
+      await hob.runtime.proactive.look(); await hob.runtime.router.waitIdle("hob");
+      expect(hob.faux.getPendingResponseCount()).toBe(0);
+      expect(hob.runtime.router.allItems("hob")).toHaveLength(before);
+      expect(seen).toEqual([]);
+    });
+
+    it("看到一半用户说了话，马上照常显示正在思考", async () => {
+      hob.runtime.store.saveApproval(approval()); await talked();
+      const seen = watch();
+      let started!: () => void, go!: () => void;
+      const looking = new Promise<void>((resolve) => { started = resolve; }), wait = new Promise<void>((resolve) => { go = resolve; });
+      hob.faux.setResponses([async () => { started(); await wait; return text("NO_REPLY"); }, text("在的。")]);
+      const look = hob.runtime.proactive.look(); await looking;
+      expect(seen).toEqual([]);
+      const sent = hob.runtime.router.send("hob", { text: "在吗" });
+      await vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(["thinking", "busy"])));
+      go(); await sent; await look; await hob.runtime.router.waitIdle("hob");
+      expect(hob.runtime.router.last("hob")?.text).toBe("在的。");
+      expect(hob.runtime.router.isBusy("hob")).toBe(false);
+    });
+  });
+
   it("没有事实也没有近期对话不调模型，开关关了也不调", async () => {
     const event = spyEvent(hob); await hob.runtime.proactive.look(); expect(event).not.toHaveBeenCalled();
     settings({ enabled: false }); hob.runtime.store.saveApproval(approval()); await hob.runtime.proactive.look(); expect(event).not.toHaveBeenCalled();
