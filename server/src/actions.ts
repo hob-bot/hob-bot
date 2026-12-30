@@ -583,7 +583,8 @@ export function saveCardValues(runtime: HobRuntime, cardId: string, input: CardV
     return { status: 413, body: { error: `卡片存值请求不能超过 ${MAX_CARD_VALUES_BODY_BYTES} 字节` } };
   }
 
-  const entries = Object.entries(input.values);
+  // 密码只在提交时交上来，不存草稿
+  const entries = Object.entries(input.values).filter(([name]) => { const field = cardField(record, name)?.element; return !(field?.tag === "input" && field.input_type === "password"); });
   for (const [name, value] of entries) {
     const sizeErr = checkFieldByteLimit(name, value);
     if (sizeErr) return { status: 413, body: { error: sizeErr } };

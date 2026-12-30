@@ -944,6 +944,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "保存 {host} 的登录？": "Save the login for {host}?",
   "更新 {host} 的密码？": "Update the password for {host}?",
   "用户名或邮箱": "Username or email",
+  "留空则使用登录时的密码": "Leave blank to keep the one you signed in with",
   "不用": "No thanks",
   "更新": "Update",
   "密码库没有启用，请到「设置 → 密码」启用后再保存。": "No vault is turned on. Turn it on in Settings → Passwords and save again.",

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardRecord } from "../../shared/types.ts";
-import { answerCard } from "../src/actions.ts";
+import { answerCard, saveCardValues } from "../src/actions.ts";
 import { LOGIN_SAVE } from "../src/login-saves.ts";
 import { makeHob, text, type TestHob } from "./helpers.ts";
 
@@ -33,7 +33,7 @@ function fakeVaults(hob: TestHob, ids: Id[]) {
 
 /** 问要不要保存的卡，和界面上看到的一样 */
 const openCards = (hob: TestHob) => hob.runtime.store.cards().filter((card) => card.status === "open" && card.confirm?.action === LOGIN_SAVE);
-const press = (hob: TestHob, card: CardRecord, kind: "confirm" | "cancel", form_value?: Record<string, unknown>) => answerCard(hob.runtime, card.id, { action: { kind }, ...(form_value ? { form_value } : {}) }) as Promise<{ status: number; body: { card: CardRecord } }>;
+const press = (hob: TestHob, card: CardRecord, kind: "confirm" | "cancel" | "edit", form_value?: Record<string, unknown>) => answerCard(hob.runtime, card.id, { action: { kind }, ...(form_value ? { form_value } : {}) }) as Promise<{ status: number; body: { card: CardRecord } }>;
 
 const login = (extra: object = {}) => ({ screen: "hob", url: "https://shop.example.com/login", username: "lin@example.com", password: "Pw-1", ...extra });
 
@@ -47,7 +47,7 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
     hob.faux.setResponses([text("存好了。"), text("更新好了。")]);
     await saves().seen(login());
     const [first] = cards();
-    expect(first).toMatchObject({ owner: { type: "assistant", assistantId: "hob" }, card: { header: { title: "保存 shop.example.com 的登录？", subtitle: "lin@example.com" } } });
+    expect(first).toMatchObject({ owner: { type: "assistant", assistantId: "hob" }, card: { header: { title: "保存 shop.example.com 的登录？" }, body: { elements: [{ tag: "item", title: "lin@example.com" }, {}, {}] } } });
     expect(JSON.stringify(first)).not.toContain("Pw-1");
     const saved = id === "vault" ? "已存进密码库" : "已存进 Bitwarden";
     expect((await press(hob, first!, "confirm")).body.card).toMatchObject({ status: "done", result: { buttonText: saved } });
@@ -84,6 +84,31 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
     expect(JSON.stringify((await press(hob, cards()[0]!, "confirm", { username: " " })).body.card.card)).toContain("请填写用户名。");
     await press(hob, cards()[0]!, "confirm", { username: "lin" });
     expect(vaults.items[id]).toMatchObject([{ username: "lin", password: "Pw-1" }]);
+    await hob.runtime.router.waitIdle("hob");
+  });
+
+  it("认错了能改：点「修改」填对用户名和密码再存，密码留空就用登录时的；填的密码不进卡片记录", async () => {
+    await saves().seen(login({ username: "记住我" }));
+    const edit = async () => (await press(hob, cards()[0]!, "edit")).body.card;
+    expect((await edit()).status).toBe("open");
+    expect(JSON.stringify(cards()[0]!.card)).toMatch(/"name":"username".*"default_value":"记住我".*"input_type":"password"/);
+    expect(saveCardValues(hob.runtime, cards()[0]!.id, { values: { username: "lin", password: "Typed-1" } }).status).toBe(200);
+    expect(cards()[0]!.values).toEqual({ username: "lin" });
+    vaults.down.add(id);
+    const failed = (await press(hob, cards()[0]!, "confirm", { username: "lin", password: "Typed-1" })).body.card;
+    expect(JSON.stringify(failed.card)).toMatch(/请稍后再试|再保存.*"default_value":"lin"/);
+    vaults.down.delete(id);
+    // 刚才填的还记着，不用再填一遍
+    const done = (await press(hob, cards()[0]!, "confirm", { username: "lin", password: "" })).body.card;
+    expect(done).toMatchObject({ status: "done", card: { header: { subtitle: "lin" } } });
+    expect(vaults.items[id]).toMatchObject([{ username: "lin", password: "Typed-1" }]);
+    expect(JSON.stringify(hob.runtime.store.cards())).not.toContain("Typed-1");
+    await hob.runtime.router.waitIdle("hob");
+
+    await saves().seen(login({ username: "li" }));
+    await edit();
+    await press(hob, cards()[0]!, "confirm", { username: "wang" });
+    expect(vaults.items[id][1]).toMatchObject({ username: "wang", password: "Pw-1" });
     await hob.runtime.router.waitIdle("hob");
   });
 

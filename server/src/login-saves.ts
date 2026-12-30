@@ -29,15 +29,22 @@ export const LOGIN_SAVE = "logins.save";
 
 const local = (host: string) => { const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""); return !name.includes(".") || /\.(?:local|lan|internal|test|localhost)$/i.test(name) || (/^[\d.]+$|:/.test(name) && !isPublicAddress(name)); };
 
+/** 认出来的用户名、密码可能不对：点「修改」变成可以填的。没认出用户名的一开始就是。`now`：填过的用户名 */
 function saveCard({ host, username, existing }: Pending, now: { username?: string; error?: string } = {}): Card {
-  const fields = username ? [] : [{ tag: "input" as const, name: "username", label: t("用户名"), placeholder: t("用户名或邮箱"), required: true, ...(now.username ? { default_value: now.username } : {}) }];
-  const acts = [button(t("不用"), "cancel"), { ...button(existing ? t("更新") : t("保存"), "confirm", "primary_filled"), ...(fields.length ? { form_action_type: "submit" as const } : {}) }];
+  const form = now.username !== undefined || !username, name = now.username ?? username;
+  const confirm = button(existing ? t("更新") : t("保存"), "confirm", "primary_filled");
+  const acts = [button(t("不用"), "cancel"), form ? { ...confirm, form_action_type: "submit" as const } : confirm];
   return {
     schema: "2.0",
-    header: { title: existing ? t("更新 {host} 的密码？", { host }) : t("保存 {host} 的登录？", { host }), ...(username ? { subtitle: username } : {}) },
+    header: { title: existing ? t("更新 {host} 的密码？", { host }) : t("保存 {host} 的登录？", { host }) },
     body: { elements: [
       ...(now.error ? [{ tag: "callout" as const, tone: "danger" as const, content: now.error }] : []),
-      ...(fields.length ? [{ tag: "form" as const, name: "login", elements: [...fields, ...acts] }] : acts),
+      ...(form ? [{ tag: "form" as const, name: "login", elements: [
+        { tag: "input" as const, name: "username", label: t("用户名"), placeholder: t("用户名或邮箱"), required: true, ...(name ? { default_value: name } : {}) },
+        // 密码不放进卡片，要改的重新填
+        { tag: "input" as const, name: "password", label: t("密码"), placeholder: t("留空则使用登录时的密码"), input_type: "password" as const },
+        ...acts,
+      ] }] : [{ tag: "item" as const, title: username, button: button(t("修改"), "edit") }, ...acts]),
     ] },
   };
 }
@@ -129,19 +136,22 @@ export class LoginSaves {
       // 什么都没变，不用叫助手
       return { status: 200, body: { card: publicCardRecord(save(this.runtime, record, { status: "done", result })) } };
     }
+    if (kind === "edit") return { status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: saveCard(entry, { username: entry.username }) })) } };
     if (kind !== "confirm") return { status: 400, body: { error: t("卡片操作无效") } };
     if (this.saving.has(record.id)) return { status: 409, body: { error: t("正在处理中，请稍候") } };
-    const username = String({ ...record.values, ...input.form_value }.username ?? entry.username).trim();
-    const again = (error: string) => ({ status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: saveCard(entry, { username, error }) })) } });
+    const form = record.card.body.elements.some((element) => element.tag === "form"), typed = input.form_value?.password;
+    const username = form ? String({ ...record.values, ...input.form_value }.username ?? entry.username).trim() : entry.username;
+    if (form && typeof typed === "string" && typed) entry.password = typed;
+    const again = (error: string) => ({ status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: saveCard(entry, { ...(form ? { username } : {}), error }) })) } });
     if (!username) return again(t("请填写用户名。"));
     this.saving.add(record.id);
     try {
       // 出卡以后用户可能换了密码库，按现在用着的存
       const saves = (id?: string) => this.runtime.plugins.credentialProviders(entry.assistantId, "save").some((item) => item.pluginId === id);
       const existing = saves(entry.existing?.provider) ? entry.existing : undefined;
-      const text = await this.store(entry.assistantId, { host: entry.host, pageUrl: entry.url, site: "", username, password: entry.password, provider: existing?.provider ?? entryProviders(this.runtime, entry.assistantId)[0]?.provider, existing: existing?.id });
+      const text = await this.store(entry.assistantId, { host: entry.host, pageUrl: entry.url, site: "", username, password: entry.password, provider: existing?.provider ?? entryProviders(this.runtime, entry.assistantId)[0]?.provider, existing: username === entry.username ? existing?.id : undefined });
       this.drop(entry);
-      return { status: 200, body: { card: await finish(this.runtime, record, `用户保存了 ${entry.host} 的登录（账号 ${username}）：${text}。以后登录这个网站，调 login 就能用。`, { result: { ...result, buttonText: text }, card: { ...record.card, header: { ...record.card.header!, subtitle: username }, body: { elements: [] } } }) } };
+      return { status: 200, body: { card: await finish(this.runtime, record, `用户保存了 ${entry.host} 的登录（账号 ${username}${entry.username && username !== entry.username ? "，用户在卡上改过" : ""}）：${text}。以后登录这个网站，调 login 就能用。`, { result: { ...result, buttonText: text }, card: { ...record.card, header: { ...record.card.header!, subtitle: username }, body: { elements: [] } } }) } };
     } catch (error) {
       // 卡留着，写上原因，用户可以再试
       return again(hideSecrets(error, [entry.password]));
