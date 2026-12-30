@@ -336,7 +336,7 @@ describe("自带技能 hob-guide", () => {
     expect(processLine).not.toContain("想得比较久");
     // 进度条和压缩提示照代码里的字写
     expect(processLine).toContain("已用 N% 上下文");
-    expect(processLine).toContain("正在压缩上下文…");
+    expect(processLine).toContain("正在整理前面的对话…");
     expect(readFileSync(join(REFERENCES_DIR, "assistants.md"), "utf8")).not.toContain("正在整理对话…");
   });
 });

@@ -117,7 +117,7 @@ export const conversationEn: Record<string, TranslationEntry> = {
   "正在斟酌…": "Considering…",
   "{name} {phrase}": "{name} {phrase}",
   "{name}：{label}": "{name}: {label}",
-  "正在压缩上下文…": "Compacting context…",
+  "正在整理前面的对话…": "Organizing earlier messages…",
   "已用 {n}% 上下文": "{n}% of context used",
   "@ 一个成员点名": "Type @ to mention a member",
   "无法加载对话": "Couldn't load the conversation",

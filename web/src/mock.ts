@@ -2396,7 +2396,7 @@ cp now.txt "$seen"`,
     srv.busy = true;
     srv.activity = {
       state: "compacting",
-      label: L("正在压缩上下文…", "Compacting context…"),
+      label: L("正在整理前面的对话…", "Organizing earlier messages…"),
       startedAt: started,
       step: 9,
       lastStepAt: lastStep,
@@ -2700,7 +2700,7 @@ cp now.txt "$seen"`,
     // 在跑的任务带上下文比例；正在压缩的那份再带压缩态，活动流末尾也写明这一句
     if (status === "running") jobContext["t-delegated"] = scene === "job-compact" || scene === "job-compact-dark" ? { contextPercent: 86, compacting: true } : { contextPercent: 47 };
     if (scene === "job-compact" || scene === "job-compact-dark") {
-      jobs["t-delegated"] = { ...jobs["t-delegated"]!, activity: [...jobs["t-delegated"]!.activity, { at: minsAgo(1), verb: "说", text: L("正在压缩上下文…", "Compacting context…") }] };
+      jobs["t-delegated"] = { ...jobs["t-delegated"]!, activity: [...jobs["t-delegated"]!.activity, { at: minsAgo(1), verb: "说", text: L("正在整理前面的对话…", "Organizing earlier messages…") }] };
     }
     if (status === "waiting") approvals["ap-delegation"] = { id: "ap-delegation", assistantId: "server", title: "清理旧日志吗？", detail: "将清理七天前的日志。", options: [{ key: "A", label: "清理旧日志" }, { key: "B", label: "暂不清理" }], recommended: "A", status: "pending", source: "job", jobId: "t-delegated", createdAt: minsAgo(2) };
     items.hob = [{ kind: "user", id: "d-user", at: minsAgo(7), text: "检查一下服务器的磁盘和服务状态。" }, { kind: "delegation", id: "d-card", at: minsAgo(6), delegationId: delegation.id }];
@@ -7781,7 +7781,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     job.activity.forEach((line, index) => {
       if (line.verb === "$") return;
       // 压缩提示只在「正在做」里出现，不算执行步骤（真后端从会话文件推导步骤，也不含它）
-      if (line.text === "正在压缩上下文…" || line.text === "Compacting context…") return;
+      if (line.text === "正在整理前面的对话…" || line.text === "Organizing earlier messages…") return;
       // 「浏览器 打开 地址」是云桌面里开网页的动作，演成 browser_* 步骤（任务详情里有“看桌面”入口）
       const browser = line.text.match(/^(?:浏览器 打开|open) (\S+)/);
       const name = browser ? "browser_open" : line.verb === "读" ? "read" : line.verb === "跑" ? "bash" : line.verb === "改" ? "edit" : line.verb === "说" ? "report" : "ls";

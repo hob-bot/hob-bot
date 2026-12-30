@@ -157,7 +157,7 @@ export function activityRowLabel(
   const label = act?.label?.trim();
   // 压缩提示照实说，不参与轮换；标签缺席时也补上这一句
   if (act?.state === "compacting") {
-    const text = label || t("正在压缩上下文…");
+    const text = label || t("正在整理前面的对话…");
     return speakerName ? t("{name}：{label}", { name: speakerName, label: text }) : text;
   }
   if (!isGenericThinkingActivity(act) && label) {

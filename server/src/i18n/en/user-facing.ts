@@ -129,7 +129,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "创建任务调用已中止": "The request to start the task was cancelled",
   "交接调用已中止": "The handover was cancelled",
   "图片生成已中止。": "Image generation was cancelled.",
-  "正在压缩上下文…": "Compacting context…",
+  "正在整理前面的对话…": "Organizing earlier messages…",
   "未知原因": "Unknown reason",
   "当前内容无法再压缩": "Current content cannot be compressed further",
   "自动整理已暂停": "Automatic organization is paused",
