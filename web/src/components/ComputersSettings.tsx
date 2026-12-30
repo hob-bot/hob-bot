@@ -27,22 +27,24 @@ export function hobAddressLabel(item: HobAddress): string {
   }
 }
 
-/** 选定地址的网络范围说明；仅本机且单用户时给出前往远程访问的按钮 */
+/** 选定地址的网络范围说明；仅本机且单用户时给出前往远程访问的按钮。phone：给手机登录用的 */
 export function HobAddressHint({
   address,
   multiUser,
+  phone,
   onOpenRemoteAccess,
 }: {
   address: HobAddress | undefined;
   multiUser: boolean;
+  phone?: boolean;
   onOpenRemoteAccess: () => void;
 }) {
   if (!address || address.kind === "public") return null;
-  if (address.kind === "lan") return <p className="note cp-addr-hint">{t("该电脑需要与 Hob 在同一局域网。")}</p>;
-  if (address.kind === "tailscale") return <p className="note cp-addr-hint">{t("该电脑需要登录同一个 Tailscale 网络。")}</p>;
+  if (address.kind === "lan") return <p className="note cp-addr-hint">{phone ? t("手机需要与 Hob 在同一局域网。") : t("该电脑需要与 Hob 在同一局域网。")}</p>;
+  if (address.kind === "tailscale") return <p className="note cp-addr-hint">{phone ? t("手机需要登录同一个 Tailscale 网络。") : t("该电脑需要登录同一个 Tailscale 网络。")}</p>;
   return (
     <p className="note cp-addr-hint">
-      {t("该地址只能在运行 Hob 的电脑上使用。接入其他电脑前，请先开启远程访问。")}
+      {phone ? t("该地址只能在运行 Hob 的电脑上使用。在手机上登录前，请先开启远程访问。") : t("该地址只能在运行 Hob 的电脑上使用。接入其他电脑前，请先开启远程访问。")}
       {!multiUser ? (
         <>
           {" "}

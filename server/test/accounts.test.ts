@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppSession, AuthInfo, Me, SignUp } from "../../shared/accounts.ts";
+import type { AppLoginQr, AppSession, AuthInfo, Me, SignUp } from "../../shared/accounts.ts";
 import { EN } from "../../shared/i18n-en.ts";
 import "../src/i18n/en/index.ts";
 import { Accounts, CLIENT_IP_HEADER, OWNER_ID } from "../src/auth/accounts.ts";
@@ -301,6 +301,20 @@ describe("App", () => {
     expect(token).toMatchObject({ status: 200, body: { user: { id: OWNER_ID } } });
     // 登录前就开着的网页会话不动
     expect((await world.ask("GET", "/api/me", { cookie: again.cookie })).status).toBe(200);
+  });
+
+  it("扫码登录：电脑上的码换出手机自己的登录，只能换一次；码里是公开地址", async () => {
+    expect((await world.ask("POST", "/api/auth/app/qr", { body: {} })).status).toBe(401);
+    const { cookie } = await world.signIn(OWNER.email, OWNER.password);
+    const qr = await world.ask<AppLoginQr>("POST", "/api/auth/app/qr", { cookie, body: {} }), link = new URL(qr.body.url);
+    expect(qr.status).toBe(200);
+    expect(qr.body.addresses).toBeUndefined();
+    expect(link.searchParams.get("server")).toMatch(/^https?:/);
+    const take = () => world.ask<AppSession>("POST", "/api/auth/app/token", { body: { code: link.searchParams.get("code"), device } });
+    expect(await take()).toMatchObject({ status: 200, body: { user: { id: OWNER_ID } } });
+    expect((await take()).status).toBe(400);
+    const { devices } = (await world.ask("GET", "/api/auth/devices", { cookie })).body;
+    expect(devices.map((one: { kind: string }) => one.kind).sort()).toEqual(["ios", "web"]);
   });
 
   it("App 里内嵌网页的 Cookie 跟着这台设备：踢掉设备就一起失效，设备列表里不单列", async () => {

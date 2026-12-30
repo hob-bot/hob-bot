@@ -3,6 +3,7 @@ import { Hono, type Context } from "hono";
 import { t } from "../../../shared/i18n.ts";
 import { staff } from "../../../shared/service.ts";
 import type { AppSession, AuthInfo, Can, Device, Me, SignUp } from "../../../shared/accounts.ts";
+import { appLoginQr, NO_VERIFIER, QR_CODE_MS } from "./app-qr.ts";
 import { smallBody } from "./attempt-limit.ts";
 import { admin } from "../quota.ts";
 import { CLIENT_IP_HEADER, cookieOf, OWNER_ID, type Account, type Accounts, type AppLogin, type Identity } from "./accounts.ts";
@@ -343,6 +344,8 @@ export function authRoutes(host: AuthRoutesHost): Hono<AuthEnv> {
     : fail(c, 404, "auth.no_device", t("此设备已退出登录"))));
 
   app.post("/api/auth/web-session", async (c) => c.json(await accounts.webSession(c.get("me").account.id, c.get("me").sessionId), 200, { "cache-control": "no-store" }));
+
+  app.post("/api/auth/app/qr", async (c) => c.json(appLoginQr(accounts.publicUrl, await accounts.createAppCode(c.get("me").account.id, NO_VERIFIER, "ios", QR_CODE_MS)), 200, { "cache-control": "no-store" }));
 
   app.post("/api/auth/app/approve", async (c) => {
     const { account, sessionId } = c.get("me");

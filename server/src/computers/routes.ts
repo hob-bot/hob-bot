@@ -1,9 +1,8 @@
 // 接入电脑的接口：设置页用的那几个，和要接入的电脑拿配对码来换令牌的那一个。
 import type { Context, Hono } from "hono";
 import { t } from "../../../shared/i18n.ts";
-import { forwardedPrefix, requestOrigin } from "../apps.ts";
 import { AttemptLimit } from "../auth/attempt-limit.ts";
-import { pickHobAddress } from "../hob-address.ts";
+import { openedAddress, pickHobAddress } from "../hob-address.ts";
 import type { HobRuntime } from "../runtime.ts";
 import { isRunningInContainer } from "../tailscale.ts";
 import { userError } from "../user-facing.ts";
@@ -33,10 +32,7 @@ export function registerComputerRoutes(app: Hono, runtime: HobRuntime): void {
       if (data.address !== undefined && typeof data.address !== "string") {
         return c.json({ error: t("地址格式无效。") }, 400);
       }
-      const origin = requestOrigin(c.req.raw);
-      const prefix = forwardedPrefix(c.req.header("x-forwarded-prefix"));
-      const current = origin ? `${origin.origin}${prefix}` : undefined;
-      const { address, addresses } = pickHobAddress(runtime, current, data.address);
+      const { address, addresses } = pickHobAddress(runtime, openedAddress(c), data.address);
       return c.json(computers.startPairing(address, { addresses, temporary: data.temporary === true }), 201);
     }
     catch (error) { return failed(c, error); }

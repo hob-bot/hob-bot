@@ -156,6 +156,7 @@ import {
 import { PageHead, Group, PalettePicker, SaveRow, Seg, LinkRow, SetNavHead, SubBack, UpdateDot, availableVersion } from "./SettingsParts.tsx";
 import { MEMORY_PROVIDER_PANELS, getMemoryProviderPanel } from "./memory/registry.ts";
 import { AccountSection } from "./AccountSettings.tsx";
+import { PhoneSignIn } from "./PhoneSignIn.tsx";
 import { hostedPages, useHostedPageNews } from "../hosted.tsx";
 import { AppsSettingsSection } from "./AppsSettings.tsx";
 import { ChannelsSection } from "./ChannelsSettings.tsx";
@@ -1202,6 +1203,7 @@ function GeneralSection() {
           {notice ? <div className="note okline" role="status">{notice}</div> : null}
         </div>
       </Group>}
+      {hasAccount(s.me) ? null : <PhoneSignIn />}
     </>
   );
 }

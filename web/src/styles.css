@@ -15060,6 +15060,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .cp-state { color: var(--text3); font-size: var(--fs-sm); white-space: nowrap; }
 .cp-state.on { color: var(--ok-text, var(--text2)); }
 .cp-notes { margin: 0; padding-left: 1.2em; color: var(--text3); font-size: var(--fs-sm); display: grid; gap: var(--sp-1); }
+.ps-qr { display: grid; place-items: center; }
 .cp-addr { gap: var(--sp-2); }
 .cp-addr-single { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
 .cp-addr-hint { margin: 0; }

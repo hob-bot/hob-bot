@@ -1,6 +1,6 @@
 // 登录和账号的接口（shared/accounts.ts 的形状），加上网址里带进来的几种状态：重设密码、从 App 来登录。
 import { currentLocale } from "../../shared/i18n.ts";
-import type { AuthInfo, DeviceView, LoginLink, Me } from "../../shared/accounts.ts";
+import type { AppLoginQr, AuthInfo, DeviceView, LoginLink, Me } from "../../shared/accounts.ts";
 import { req } from "./api.ts";
 
 export interface AccountApi {
@@ -12,6 +12,8 @@ export interface AccountApi {
   reset(token: string, password: string): Promise<void>;
   social(provider: string): Promise<{ url: string }>;
   approveApp(): Promise<{ redirect: string } | { code: string }>;
+  /** 手机登录的二维码；address 是码里用哪个地址，只有单机能选 */
+  appQr(address?: string): Promise<AppLoginQr>;
   logout(): Promise<void>;
   rename(name: string): Promise<void>;
   deleteAccount(password: string): Promise<void>;
@@ -52,6 +54,7 @@ const real: AccountApi = {
   reset: (token, password) => call("auth/reset", { token, password }),
   social: (provider) => { const next = params.get("next"); return call("auth/social", { provider, app: authEntry.app, ...(next ? { next } : {}) }); },
   approveApp: () => call("auth/app/approve", {}),
+  appQr: (address) => call("auth/app/qr", { address }),
   logout: () => call("logout", {}),
   rename: (name) => call("account", { name }, "PATCH"),
   deleteAccount: (password) => call("account", { password }, "DELETE"),
@@ -96,6 +99,10 @@ function mock(): AccountApi {
     signIn: () => wait(undefined), signUp: () => wait({ verify: true }), resend: () => wait(undefined), forgot: () => wait(undefined), reset: () => wait(undefined),
     social: () => new Promise(() => undefined),
     approveApp: () => (authEntry.app === "cli" ? wait({ code: "hobCliDemoCode0123456789abcdefghijkLMNOPQRS" }) : new Promise(() => undefined)),
+    appQr: async (address) => {
+      const [{ QR }, { demoAddresses }] = await Promise.all([import("./mock-channels.ts"), import("./mock-computers.ts")]);
+      return { url: "hob://login?server=https%3A%2F%2Fhob.example.com&code=demo", qrSvg: QR, expiresAt: ago(-0.05), ...(demo ? {} : { address: address ?? demoAddresses[0]!.url, addresses: demoAddresses }) };
+    },
     logout: () => wait(undefined),
     rename: async (name) => { demoMe.name = name; }, deleteAccount: () => wait(undefined),
     devices: () => wait(devices), endDevice: async (device) => { devices = devices.filter((item) => item.id !== device); },

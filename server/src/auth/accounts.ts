@@ -121,6 +121,7 @@ function openDatabase(file: string | undefined): DatabaseSync {
 export class AccountsUnavailable extends Error {}
 
 export class Accounts {
+  readonly publicUrl: string;
   readonly secure: boolean;
   readonly sessionCookie: string;
   readonly kv: SharedKv;
@@ -135,6 +136,7 @@ export class Accounts {
     cookieName: string,
     kv: SharedKv,
   ) {
+    this.publicUrl = options.publicUrl;
     this.secure = options.publicUrl.startsWith("https:");
     this.sessionCookie = cookieName;
     this.kv = kv;
@@ -517,12 +519,12 @@ export class Accounts {
   }
 
   /** 网页登录好的人点了「继续」：给一个一次性的码，App 或命令行拿它和自己的 verifier 来换令牌。 */
-  async createAppCode(userId: string, challenge: string, kind: "ios" | "cli" = "ios"): Promise<string> {
+  async createAppCode(userId: string, challenge: string, kind: "ios" | "cli" = "ios", ttl = kind === "cli" ? CLI_CODE_MS : APP_CODE_MS): Promise<string> {
     const code = randomBytes(32).toString("base64url");
     await this.ctx.internalAdapter.createVerificationValue({
       identifier: `app-code:${sha256(code)}`,
       value: JSON.stringify({ userId, challenge, ...(kind === "cli" ? { kind } : {}) }),
-      expiresAt: new Date(Date.now() + (kind === "cli" ? CLI_CODE_MS : APP_CODE_MS)),
+      expiresAt: new Date(Date.now() + ttl),
     });
     return code;
   }

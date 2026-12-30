@@ -1,4 +1,5 @@
 // 登录和账号的接口形状，网页和 App 共用。
+import type { HobAddress } from "./computers.ts";
 import type { ModelScores } from "./types.ts";
 
 /** owner 是这台机器的主人，单机也是他 */
@@ -62,6 +63,17 @@ export interface AppSession {
   /** 单机没有：一个密码分不清是哪台设备 */
   deviceId?: string;
   user: Me;
+}
+
+/** POST /api/auth/app/qr：登录二维码 */
+export interface AppLoginQr {
+  /** 码里的内容，hob://login?server=<地址>&code=<一次性的码>；正在用 iPhone 看网页的直接点它 */
+  url: string;
+  qrSvg: string;
+  expiresAt: string;
+  /** 单机才有：码里是哪个地址，还能换成哪几个（请求里带 address） */
+  address?: string;
+  addresses?: HobAddress[];
 }
 
 /** GET /api/auth/devices 里的一项：已登录的设备 */
