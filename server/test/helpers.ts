@@ -9,7 +9,7 @@ import type { AvatarSeries } from "../../shared/avatar-series.ts";
 import type { MemoryProvider, ModelSettings, ProviderSettings, SettingsPatch } from "../../shared/types.ts";
 import { applyEngineEnv } from "../src/boot.ts";
 import type { HobConfig } from "../src/config.ts";
-import { userDb } from "../src/db.ts";
+import { closeDb, userDb } from "../src/db.ts";
 import type { PushDefer, PushSender } from "../src/push.ts";
 import { PiHost } from "../src/pi.ts";
 import type { CompactionGuardOptions } from "../src/compaction/index.ts";
@@ -261,6 +261,7 @@ export function makeHob(overrides: Partial<HobConfig> = {}, options: MakeHobOpti
       void runtime.memory.close(100);
       void runtime.apps.close();
       // 上面几样还在收尾，可能正往里写最后几个文件
+      if (process.platform === "win32") closeDb(home); // Windows 删不掉还开着的文件
       rmSync(home, { recursive: true, force: true, maxRetries: 5 });
     },
   };
