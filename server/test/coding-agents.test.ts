@@ -19,6 +19,8 @@ interface FakeReply {
   stdout?: string;
   stderr?: string;
   error?: NodeJS.ErrnoException;
+  /** 一直没有回音，像连接断着的时候 */
+  silent?: boolean;
 }
 
 function makeFakeChild(reply: FakeReply): SandboxChild {
@@ -34,6 +36,7 @@ function makeFakeChild(reply: FakeReply): SandboxChild {
     signalCode: null,
     kill: () => true,
   });
+  if (reply.silent) return child;
   queueMicrotask(() => {
     if (reply.error) {
       child.emit("error", reply.error);
@@ -178,6 +181,17 @@ describe("coding-agents detect / install / command", () => {
 
     signedIn = false;
     expect((await detect(link))[0]?.problem).toBe("未登录，请先在该电脑上登录");
+  });
+
+  it("那台电脑没有回音时报出来，不说成没装或没登录", async () => {
+    const gone = makeFakeLink(() => ({ silent: true })).link;
+    await expect(detect(gone, { timeoutMs: 20 })).rejects.toThrow("暂时没有响应");
+
+    const { link } = makeFakeLink((file, args) => {
+      if (file === "sh") return args[1] === "command -v claude" ? { stdout: "/usr/local/bin/claude\n" } : { code: 1 };
+      return args[0] === "--version" ? { stdout: "2.1.354\n" } : { silent: true };
+    });
+    expect((await detect(link, { timeoutMs: 20 }))[0]?.problem).toBe("检测超时，请稍后重试");
   });
 
   it("returns empty on Windows without running commands", async () => {

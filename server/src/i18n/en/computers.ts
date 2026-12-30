@@ -40,6 +40,8 @@ export const computersEn: Record<string, TranslationEntry> = {
   "电脑 {id} 已移除，或不再允许这个助手使用，应用已停止。": "{id} was removed, or this assistant can no longer use it. The app was stopped.",
   "应用的代码在电脑 {id} 上，无法直接导出或发布。请先让助手把代码复制到 Hob，再从那一份启动。": "The app's code is on {id}, so it can't be exported or published directly. Ask the assistant to copy the code to Hob and start the app from that copy first.",
   "版本过旧，请更新到 {version} 或更高版本": "Version is too old; update to {version} or later",
+  "这台电脑暂时没有响应，请稍后重试。": "This computer isn't responding right now. Try again shortly.",
+  "检测超时，请稍后重试": "The check timed out. Try again shortly",
   "未登录，请先在该电脑上登录": "Not signed in. Sign in on that computer first",
   "此服务不支持用 ChatGPT 账号登录的 Codex": "Codex signed in with a ChatGPT account isn't supported on this service",
   "这台电脑上找不到 node，请安装 Node.js {min} 或更高版本。": "node wasn't found on this computer. Install Node.js {min} or later.",

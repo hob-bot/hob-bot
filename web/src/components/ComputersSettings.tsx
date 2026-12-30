@@ -138,6 +138,7 @@ function CodingAgentsField({
   access,
   busy,
   emptyNote,
+  onRetry,
   onChange,
 }: {
   agents: ComputerAgent[] | null;
@@ -145,10 +146,11 @@ function CodingAgentsField({
   access: Record<string, CodingAgentAccess>;
   busy: boolean;
   emptyNote?: string;
+  onRetry: () => void;
   onChange: (updater: (prev: Record<string, CodingAgentAccess>) => Record<string, CodingAgentAccess>) => void;
 }) {
   if (agents === null) return <p className="note" role="status">{t("正在查看这台电脑上的编程助手…")}</p>;
-  if (error) return <div className="err" role="alert">{error}</div>;
+  if (error) return <div className="err" role="alert">{error} <button type="button" className="link" onClick={onRetry}>{t("重试")}</button></div>;
   if (!agents.length) return emptyNote ? <p className="note">{emptyNote}</p> : null;
   return (
     <div className="gcreate-field">
@@ -212,6 +214,7 @@ function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; i
   const canProbeAgents = computer.online && computer.platform !== "win32";
   const [agents, setAgents] = useState<ComputerAgent[] | null>(canProbeAgents ? null : []);
   const [agentsError, setAgentsError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   const [agentAccess, setAgentAccess] = useState<Record<string, CodingAgentAccess>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -234,7 +237,7 @@ function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; i
       setAgentsError(errText(caught));
     });
     return () => { left = true; };
-  }, [computer.id, canProbeAgents]);
+  }, [computer.id, canProbeAgents, round]);
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true); setError(null);
     try { await work(); onClose(); } catch (caught) { setError(errText(caught)); setBusy(false); }
@@ -263,6 +266,7 @@ function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; i
           emptyNote={computersContainer
             ? t("运行 Hob 的容器中没有支持的编程助手（Claude Code、Codex、Antigravity CLI、pi）。要使用安装在其他电脑上的编程助手，包括容器所在的宿主机，请接入那台电脑。")
             : t("未在这台电脑上找到支持的编程助手（Claude Code、Codex、Antigravity CLI、pi）。安装后重新打开此窗口。")}
+          onRetry={() => setRound(round + 1)}
           onChange={setAgentAccess}
         />
       ) : (
@@ -288,7 +292,8 @@ function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; i
               })}
             </div>
           ) : null}
-          <CodingAgentsField agents={agents} error={agentsError} access={agentAccess} busy={busy} onChange={setAgentAccess} />
+          <CodingAgentsField agents={agents} error={agentsError} access={agentAccess} busy={busy} onRetry={() => setRound(round + 1)} onChange={setAgentAccess}
+            emptyNote={canProbeAgents ? t("未在这台电脑上找到支持的编程助手（Claude Code、Codex、Antigravity CLI、pi）。安装后重新打开此窗口。") : undefined} />
           {computer.folders?.length ? <p className="note">{t("这台电脑将文件读写限定在：{folders}", { folders: computer.folders.map(shownPath).join(t("、")) })}</p> : null}
           <Folders computer={computer} />
           <div className="cp-remove dev"><span className="note">{t("移除后，助手无法再使用这台电脑，电脑上的文件不受影响。")}</span><Confirm label={t("移除")} ask={t("确定移除这台电脑？")} confirm={t("移除")} onConfirm={() => run(() => deleteComputer(computer.id))} /></div>

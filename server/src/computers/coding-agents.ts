@@ -180,7 +180,10 @@ async function probeAgent(
 ): Promise<DetectedCodingAgent | undefined> {
   const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;
   const located = await runOnComputer(link, "sh", ["-c", `command -v ${spec.bin}`], timeoutMs);
-  if (located.error || located.timedOut || located.code !== 0) return undefined;
+  // 没查成和没装是两回事：连接断着时也走到这里，不能说成没装
+  if (located.timedOut) throw new Error(t("这台电脑暂时没有响应，请稍后重试。"));
+  if (located.error) throw located.error;
+  if (located.code !== 0) return undefined;
   const exePath = located.stdout.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
   if (!exePath) return undefined;
 
@@ -200,8 +203,11 @@ async function probeAgent(
   if (!spec.authArgs) return { id: spec.id, name: spec.name, path: exePath, ...(version ? { version } : {}) };
   // 登录命令的输出里含账号信息，只判断状态，不保存也不写日志
   const auth = await runOnComputer(link, exePath, spec.authArgs, timeoutMs);
+  if (auth.timedOut) {
+    return { id: spec.id, name: spec.name, path: exePath, ...(version ? { version } : {}), problem: t("检测超时，请稍后重试") };
+  }
   if (spec.id !== "codex") {
-    const loggedIn = !auth.error && !auth.timedOut && (spec.id === "claude" ? parseClaudeLoggedIn(auth.stdout) : auth.code === 0);
+    const loggedIn = !auth.error && (spec.id === "claude" ? parseClaudeLoggedIn(auth.stdout) : auth.code === 0);
     return {
       id: spec.id,
       name: spec.name,
@@ -213,7 +219,7 @@ async function probeAgent(
 
   // Codex 接自己的接口地址时不需要登录，这条命令仍说没登录；真没登录时开始任务会报出来，这里不拦
   const allowChatGpt = options.codexWithChatGpt ?? defaultCodexWithChatGpt;
-  const mayUseChatGpt = Boolean(auth.error || auth.timedOut) || /\bchatgpt\b/i.test(`${auth.stdout}\n${auth.stderr}`);
+  const mayUseChatGpt = Boolean(auth.error) || /\bchatgpt\b/i.test(`${auth.stdout}\n${auth.stderr}`);
   if (mayUseChatGpt && !allowChatGpt) {
     return {
       id: spec.id,
