@@ -33,14 +33,13 @@ const CHANNELS: Record<string, [platform: string, platformName: string, line?: s
 
 /** 登录成功后问要不要保存：和 server/src/login-saves.ts 的 saveCard 一个样子 */
 function loginSave(card: string): CardRecord["card"] {
-  const no = button("不用", "cancel", "default"), yes = button("保存", "confirm", "primary_filled"), edit = card === "login-save-edit";
+  const no = button("不用", "cancel", "default"), yes = button("保存", "confirm", "primary_filled");
   return { schema: "2.0", header: { title: "保存 github.com 的登录？", ...(card === "login-save-done" ? { subtitle: "lin@example.com" } : {}) }, body: { elements:
     card === "login-save-done" ? []
-    : edit ? [{ tag: "form", name: "login", elements: [
+    : [...(card === "login-save-error" ? [{ tag: "callout" as const, tone: "danger" as const, content: "Bitwarden 暂时连不上，请稍后再试。" }] : []), { tag: "form", name: "login", elements: [
       { tag: "input", name: "username", label: "用户名", placeholder: "用户名或邮箱", required: true, default_value: "lin@example.com" },
       { tag: "input", name: "password", label: "密码", placeholder: "留空则使用登录时的密码", input_type: "password" },
-      no, { ...yes, form_action_type: "submit" }] }]
-    : [...(card === "login-save-error" ? [{ tag: "callout" as const, tone: "danger" as const, content: "Bitwarden 暂时连不上，请稍后再试。" }] : []), { tag: "item", title: "lin@example.com", button: button("修改", "edit", "default") }, no, yes] } };
+      no, { ...yes, form_action_type: "submit" }] }] } };
 }
 
 export function setupCardsDemo(card: string): { card: CardRecord; items: Item[] } {
