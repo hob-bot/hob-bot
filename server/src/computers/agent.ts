@@ -293,9 +293,17 @@ const own = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(Object.entries(env).filter(([name]) => !/^(HOB_|npm_)|^(_|SHLVL|PWD|OLDPWD|INIT_CWD|SSH_CLIENT|SSH_CONNECTION|SSH_TTY)$/.test(name))),
 });
 
+/** boot 把 pi 指向 Hob 自己的引擎。启动登录 shell 前还原，让用户的 shell 配置仍能覆盖它。 */
+export function loginEnvBase(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const current = own(env);
+  const piDir = env.HOB_LOCAL_PI_DIR?.trim();
+  if (piDir) current.PI_CODING_AGENT_DIR = piDir;
+  return current;
+}
+
 /** 照用户平时打开终端那样取一次环境变量，nvm、Homebrew 装的命令才找得到；10 秒取不到就用当前的 */
 export async function loginEnv(timeoutMs = 10_000): Promise<NodeJS.ProcessEnv> {
-  const current = own(process.env), mark = randomUUID();
+  const current = loginEnvBase(process.env), mark = randomUUID();
   // Windows 的环境变量存在注册表里，和打开终端时拿到的一样
   if (windows) return current;
   const shell = userInfo().shell || process.env.SHELL || "/bin/sh";
