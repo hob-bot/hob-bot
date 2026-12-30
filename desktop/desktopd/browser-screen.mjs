@@ -133,7 +133,7 @@ export function addressOf(text, search = "https://www.bing.com/search?q=") {
   return /^\S+\.[^\s.]{2,}(:\d+)?([/?#]\S*)?$/.test(value) ? `https://${value}` : `${search}${encodeURIComponent(value)}`;
 }
 
-class Cdp {
+export class Cdp {
   constructor(ws, onEvent) {
     this.ws = ws; this.next = 0; this.waiting = new Map();
     ws.on("message", (data) => {
@@ -186,6 +186,11 @@ export class BrowserView {
     await this.sizeBar();
     await cdp.send("Target.setDiscoverTargets", { discover: true, filter: [{ type: "page" }] });
     for (let i = 0; i < 100 && !this.active; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
+  /** 开着的网页，正在看的排最后：下次照这个顺序打开，最后打开的显示在前面 */
+  openUrls() {
+    return [...this.tabs.values()].sort((a, b) => (a.id === this.active) - (b.id === this.active)).map(({ url }) => url).filter((url) => /^https?:/.test(url)).slice(-10);
   }
 
   sizeBar() { return this.cdp.send("Emulation.setDeviceMetricsOverride", { width: this.width, height: this.barHeight, deviceScaleFactor: 1, mobile: false }, this.bar); }

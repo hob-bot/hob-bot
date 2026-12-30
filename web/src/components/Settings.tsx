@@ -771,7 +771,7 @@ function DesktopSection() {
             <button className="hob-btn" disabled={busy || browserPath.trim() === (local.path ?? "")} onClick={() => void saveManaged({ browserPath: browserPath.trim() })}>{t("保存")}</button>
           </div>
           {message && !message.ok ? <div className="badline" role="alert">{message.text}</div> : null}
-          <div className="note">{t("使用独立的浏览器数据，与日常使用的浏览器互不影响，登录状态会保留。浏览器在后台运行，不弹出窗口，约半小时没有使用后关闭。")}</div>
+          <div className="note">{t("使用独立的浏览器数据，与日常使用的浏览器互不影响，登录状态会保留。浏览器在后台运行，不弹出窗口，约 10 分钟没有使用后关闭。")}</div>
           <div className="note">{t("需要在桌面中安装和使用其他软件时，可部署完整的云桌面。")} <button type="button" className="link" aria-expanded={connectOwn} onClick={() => setConnectOwn(!connectOwn)}>{t("使用自行部署的云桌面")}</button></div>
         </Group>
       ) : managed ? (
@@ -785,7 +785,7 @@ function DesktopSection() {
           </div>
           {managed.reason ? <div className="note">{t("上次停止原因：{reason}", { reason: managed.reason })}</div> : null}
           {message && !message.ok ? <div className="badline" role="alert">{message.text}</div> : null}
-          <div className="note">{t("约半小时没有使用后停止，文件和登录状态会保留，占用计入存储空间。已安装的软件在下次启动时自动恢复，软件较多时需要等待；这些软件仅限桌面内使用，助手执行命令的环境中不可用。")}</div>
+          <div className="note">{t("约 10 分钟没有使用后休眠，文件、标签页和登录状态会保留，占用计入存储空间。已安装的软件在下次启动时自动恢复，软件较多时需要等待；这些软件仅限桌面内使用，助手执行命令的环境中不可用。")}</div>
           {canHost(s.me) ? <div className="note"><button type="button" className="link" aria-expanded={connectOwn} onClick={() => setConnectOwn(!connectOwn)}>{t("使用自行部署的云桌面")}</button></div> : null}
           {connectOwn ? <div className="note">{t("仅对当前账号生效。填写地址和令牌并保存后，改用该云桌面；清空地址并保存可恢复默认。")}</div> : null}
         </Group>

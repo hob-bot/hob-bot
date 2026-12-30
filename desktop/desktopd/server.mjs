@@ -60,6 +60,7 @@ import {
   proxyLaunchArgs,
   waitPortFile,
 } from "./browser-launch.mjs";
+import { allowInternalPages, endLargestPage, memoryUsed, releaseTabs, trimTabs, watchTabUse } from "./memory.mjs";
 import { BrowserView, browserModeArgs, browserModeGpuArgs, closeLeftover, mergePreferences, QUIET_PREFERENCES } from "./browser-screen.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +70,7 @@ const version = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"),
 const DATA_DIR = process.env.DESKTOP_DATA || "/data";
 const PORT = Number(process.env.DESKTOP_PORT || 6080);
 const MAX_SCREENS = Number(process.env.DESKTOP_MAX_SCREENS || 6);
-const IDLE_MS = Number(process.env.DESKTOP_IDLE_MINUTES || 30) * 60000;
+const IDLE_MS = Number(process.env.DESKTOP_IDLE_MINUTES || 10) * 60000;
 const rawCookieSyncMs = process.env.DESKTOP_COOKIE_SYNC_MS;
 const rawOrphanMinutes = process.env.DESKTOP_EPHEMERAL_ORPHAN_MINUTES;
 const ORPHAN_MINUTES = rawOrphanMinutes === undefined || rawOrphanMinutes === "" ? 60 : Number(rawOrphanMinutes);
@@ -1539,22 +1540,64 @@ function runningScreen(id) {
   touch(s);
   return s;
 }
+/**
+ * 这么久没人用、没程序在跑，可以休眠。助手连着浏览器不等于在用：它的连接会留到对话空闲以后，看的是最后一次操作（见 /cdp 的转发）。
+ * 临时屏例外：它跟着任务走，任务没完就休眠，会被当成没人要的删掉。
+ */
+function idleFor(s, ms) {
+  return !s.stopping
+    && !s.viewers
+    && !(s.ephemeral && s.cdpClients)
+    && !s.links.size
+    && !s.activeRequests
+    && !s.keepRunning
+    && appManager.managedAppsRunningCount(s.id) === 0
+    && Date.now() - Date.parse(s.lastActiveAt) >= ms;
+}
 setInterval(() => {
-  for (const s of screens.values()) {
-    if (
-      !s.stopping
-      && !s.viewers
-      && !s.cdpClients
-      && !s.links.size
-      && !s.activeRequests
-      && !s.keepRunning
-      && appManager.managedAppsRunningCount(s.id) === 0
-      && Date.now() - Date.parse(s.lastActiveAt) >= IDLE_MS
-    ) {
-      stopScreen(s.id, false, { internal: true }).catch(console.error);
-    }
-  }
+  for (const s of screens.values()) if (idleFor(s, IDLE_MS)) stopScreen(s.id, false, { internal: true }).catch(console.error);
 }, Math.max(250, Math.min(10000, IDLE_MS / 2))).unref();
+
+// 本机浏览器不管这些：那是用户自己的电脑，内存由系统调度，画面也要一直连着每个标签页
+const TAB_IDLE_S = Number(process.env.DESKTOP_TAB_IDLE_MINUTES || 10) * 60;
+let releasing = false, releasedAt = 0;
+async function releaseIdleTabs(seconds) {
+  let count = 0;
+  for (const [id, entry] of browsers) {
+    // 「保持运行」的屏幕，后台标签页也是要它接着跑的
+    if (!entry.settledOk || entry.stopping || screens.get(id)?.keepRunning) continue;
+    const released = await releaseTabs(entry, seconds).catch((error) => { console.error(`desktopd: ${id} 释放标签页失败：${firstLine(error.message || error)}`); return 0; });
+    if (released) console.log(`desktopd: ${id} 释放了 ${released} 个闲置标签页`);
+    count += released;
+  }
+  return count;
+}
+const MEMORY_HIGH = 0.8, MEMORY_FULL = 0.9;
+/** 快到上限时腾内存，腾够就停 */
+async function relieveMemory() {
+  releasedAt = Date.now();
+  await releaseIdleTabs(60);
+  for (const s of [...screens.values()].sort((a, b) => a.lastActiveAt.localeCompare(b.lastActiveAt))) {
+    if (memoryUsed() < MEMORY_HIGH) return;
+    if (!idleFor(s, 120_000)) continue;
+    console.log(`desktopd: 内存快满了，屏幕 ${s.id} 先休眠`);
+    await stopScreen(s.id, false, { internal: true });
+  }
+}
+if (!BROWSER_ONLY) {
+  const alone = (work) => { if (releasing || shuttingDown) return; releasing = true; work().catch((error) => console.error(`desktopd: 腾内存失败：${firstLine(error.message || error)}`)).finally(() => { releasing = false; }); };
+  let endedAt = 0;
+  // 网页几秒就能涨几百 MB，要看得勤；到了 90% 不等上面那些做完
+  setInterval(() => {
+    const used = memoryUsed();
+    if (used >= MEMORY_FULL && Date.now() - endedAt > 1500) {
+      endedAt = Date.now();
+      const mb = endLargestPage();
+      if (mb) console.log(`desktopd: 内存快满了，结束了一个占 ${mb} MB 的网页`);
+    } else if (used >= MEMORY_HIGH && Date.now() - releasedAt > 30_000) alone(relieveMemory);
+  }, 500).unref();
+  setInterval(() => alone(() => releaseIdleTabs(TAB_IDLE_S)), Math.min(300_000, TAB_IDLE_S * 500)).unref();
+}
 
 let orphanGcRunning = false;
 async function gcOrphanEphemeralScreens() {
@@ -1613,7 +1656,7 @@ async function adoptUserAgent(entry) {
   return userAgent !== reported;
 }
 
-function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = hasHardwareGpu() } = {}) {
+function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = hasHardwareGpu(), restore = null } = {}) {
   const langSetting = screen?.langSetting || LANG_SETTING;
   const args = [
     `--user-data-dir=${userDir}`,
@@ -1639,10 +1682,13 @@ function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = has
   ];
   if (noSandbox) args.push("--no-sandbox");
   // 起始页放最后：不给的话会打开新标签页，工具条那一页也会跟着多出来
-  if (BROWSER_ONLY) args.push(...browserModeArgs({ width, height, userAgent }), "about:blank");
+  // 本机浏览器只重开网址：让浏览器自己恢复，会把工具条那一页也当成标签页留下来。启动时只收一个，其余的等它起来再开
+  if (BROWSER_ONLY) args.push(...browserModeArgs({ width, height, userAgent }), restore?.[0] ?? "about:blank");
+  else if (restore) args.push("--restore-last-session");
   return args;
 }
 
+const RESTORE_MARK = "HobRestoreTabs";
 async function launchBrowser(profile, entry) {
   const screen = context.getStore();
   const expectedProxy = screen?.proxyInfo ?? readScreenMeta(profile)?.proxy ?? null;
@@ -1663,10 +1709,16 @@ async function launchBrowser(profile, entry) {
   }
   const portFile = path.join(userDir, "DevToolsActivePort");
   fs.rmSync(portFile, { force: true });
+  if (!BROWSER_ONLY) allowInternalPages(userDir);
+  // 上次是正常休眠的才恢复标签页：崩掉的再恢复一遍，可能又崩在同一个网页上
+  const restoreMark = path.join(userDir, RESTORE_MARK);
+  let restore = null;
+  try { restore = fs.readFileSync(restoreMark, "utf8").split("\n").filter((url) => /^https?:\/\//.test(url)); } catch { /* 没有 */ }
+  fs.rmSync(restoreMark, { force: true });
   const stderrCollector = createBoundedStderrCollector({ maxBytes: 8192 });
   const errRef = () => stderrCollector.text();
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const child = spawn(BROWSER_ONLY ? BROWSER : BROWSER === "chrome" ? "google-chrome-stable" : "chromium", chromiumArgs(profile, userDir, entry.noSandbox, screen), {
+    const child = spawn(BROWSER_ONLY ? BROWSER : BROWSER === "chrome" ? "google-chrome-stable" : "chromium", chromiumArgs(profile, userDir, entry.noSandbox, screen, { restore }), {
       // 界面语言两头都设：这个 Debian 构建只认 LANG/LANGUAGE（实测），--lang 给认它的构建
       env: execEnvFor(screen),
       stdio: ["ignore", "ignore", "pipe"],
@@ -1730,6 +1782,7 @@ async function launchBrowser(profile, entry) {
     } catch (e) {
       console.error(`desktopd: chromium[${profile}] 设置下载目录失败：${e.message || e}`);
     }
+    if (BROWSER_ONLY) for (const url of restore?.slice(1) ?? []) await cdpCommand(entry, "Target.createTarget", { url }).catch(() => {});
     entry.settledOk = true;
     if (!entry.isolated) {
       // 正在用的屏幕停了定时同步：开新屏前先取一次它们的登录态，不然刚登录的网站在新屏里还是没登录
@@ -1749,7 +1802,7 @@ function ensureBrowser(profile, isolated = false) {
   if (shuttingDown) return Promise.reject(new HttpError(503, "shutting_down", "桌面正在关闭"));
   const cur = browsers.get(profile);
   if (cur) return cur.stopping ? cur.stopping.then(() => ensureBrowser(profile, isolated)) : cur.ready;
-  const entry = { child: null, port: 0, wsPath: "", noSandbox: false, settledOk: false, isolated: Boolean(isolated), lastTitlePrefix: "", cookieBaseline: [], pendingPush: null, pendingRefreshSites: new Set(), refreshHistory: new Map(), ready: null, profile };
+  const entry = { child: null, port: 0, wsPath: "", noSandbox: false, settledOk: false, isolated: Boolean(isolated), lastTitlePrefix: "", cookieBaseline: [], pendingPush: null, pendingRefreshSites: new Set(), refreshHistory: new Map(), tabUse: new Map(), ready: null, profile };
   entry.ready = launchBrowser(profile, entry).catch(async (e) => {
     if (browsers.get(profile) === entry && !entry.stopping) browsers.delete(profile);
     await killAndWait(entry.child, "SIGTERM", 3000);
@@ -1768,8 +1821,12 @@ function stopBrowser(profile) {
     if (!entry.isolated) {
       await syncBrowserCookies(profile, entry, "sync").catch((error) => console.error(`desktopd: ${profile} 共享登录同步失败：${error.message || error}`));
     }
+    const open = entry.view?.openUrls() ?? [];
+    if (entry.settledOk && !BROWSER_ONLY) await trimTabs(entry).catch((error) => console.error(`desktopd: ${profile} 收拾标签页失败：${firstLine(error.message || error)}`));
     await cdpClose(entry);
-    if (!(await waitForExit(entry.child, 5000))) await killAndWait(entry.child, "SIGTERM", 8000);
+    if (await waitForExit(entry.child, 5000)) {
+      if (entry.settledOk && entry.child?.exitCode === 0) try { fs.writeFileSync(path.join(resolveSafeProfileDir(profile).userDir, RESTORE_MARK), open.join("\n"), { mode: 0o600 }); } catch { /* 下次从新标签页开始 */ }
+    } else await killAndWait(entry.child, "SIGTERM", 8000);
     if (browsers.get(profile) === entry) browsers.delete(profile);
     publish();
     console.log(`desktopd: chromium[${profile}] 已停止`);
@@ -2959,6 +3016,9 @@ server.on("upgrade", (req, socket, head) => {
     wss.handleUpgrade(req, socket, head, (ws) => {
       screen.cdpClients++; screen.sockets.add(ws); touch(screen);
       ws.on("close", () => { screen.cdpClients--; screen.sockets.delete(ws); touch(screen); });
+      const use = watchTabUse(entry.tabUse, () => touch(screen));
+      ws.on("message", use.fromClient);
+      upstream.on("message", use.fromBrowser);
       relayWs(ws, upstream, entry.view?.relay());
     });
   });
