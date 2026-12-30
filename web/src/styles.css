@@ -14783,8 +14783,9 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .run-files { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* 手机上的卡片条目：说明占满整行；标签和标题一行放得下就并排，放不下折到标题下面。图标脱离排版，折行后文字仍对齐标题。带按钮的不动 */
+/* 手机上的卡片条目：标题和右边的标签、数值一行，说明在下面占满整行。图标脱离排版，说明仍对齐标题。带按钮的不动 */
 @media (max-width: 767px) {
+  .hc .hc-item:not(:has(> .hc-item-aside)):has(.hc-item-desc) { align-items: flex-start; }
   .hc .hc-item:has(> .hc-item-aside > :is(.hc-badge, .hc-item-value)) {
     --ic: 32px; position: relative; flex-wrap: wrap; align-content: center; row-gap: 4px;
     &:has(> .hc-item-thumb) { --ic: 40px; }
@@ -14793,10 +14794,9 @@ html .hc .hc-error-summary { color: var(--danger-text); }
     &:has(.hc-item-desc) > :is(.hc-item-ic, .hc-item-thumb) { top: var(--_siu-sp-5); bottom: auto; margin-block: 0; }
     &:first-child:has(.hc-item-desc) > :is(.hc-item-ic, .hc-item-thumb) { top: var(--_siu-sp-1); }
     > .hc-item-main { display: contents; }
-    .hc-item-title { flex: 1 1 auto; max-width: 100%; }
-    &:has(.hc-item-value) .hc-item-title { flex: 1 1 50%; min-width: 0; }
+    .hc-item-title { flex: 1 1 50%; min-width: 0; }
     .hc-item-desc { flex: 1 0 100%; order: 1; }
-    > .hc-item-aside:has(> .hc-badge) { max-width: 100%; margin-left: 0; }
+    > .hc-item-aside:has(> .hc-badge) { align-self: flex-start; }
   }
 }
 

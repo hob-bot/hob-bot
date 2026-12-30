@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
 import { LOGIN_SAVE } from "../../../shared/cards.ts";
 import type { CardActionRequest, CardElement, CardRecord } from "../../../shared/types.ts";
@@ -16,7 +16,9 @@ import { answerCard, cardPassword, openEmbeddedImage, saveCardValues } from "../
 import { ApiError } from "../api.ts";
 import { appUrl } from "../base-url.ts";
 import { Markdown } from "./Markdown.tsx";
+import { plainLongLabels } from "../card-item.ts";
 import { fitWide } from "../fit-wide.ts";
+import { isNarrow } from "../theme.ts";
 import { Icon, isIconName } from "../icons.tsx";
 import { AppEnvCard, AppInstallCard } from "./AppActionCards.tsx";
 import { SetupCard } from "./SetupCards.tsx";
@@ -203,7 +205,9 @@ export function CardView({
   ].filter(Boolean).join(" ");
 
   const unavailable = record.status === "open" ? record.feedback?.unavailable : undefined;
-  const shown = wantsPassword && password ? { ...record, values: { ...record.values, password } } : record;
+  const narrow = typeof window !== "undefined" && isNarrow();
+  const card = useMemo(() => (narrow ? plainLongLabels(record.card) : record.card), [record.card, narrow]);
+  const shown = { ...record, card, ...(wantsPassword && password ? { values: { ...record.values, password } } : {}) };
   const body = (
     <BaseCardView
       key={password}
