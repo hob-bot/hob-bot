@@ -4,7 +4,7 @@ description: 自己写一个 Hob 插件之前读：把外部服务接成工具�
 metadata:
   title: 写插件
   requires: exec
-  checked: 2026-12-29 11:30
+  checked: 2026-12-30 20:55
   sources: server/src/plugin-config.ts server/src/plugin-api.ts server/src/plugin-oauth.ts server/src/plugin-host.ts shared/plugin-hooks.ts server/src/plugin-hooks.ts server/src/channels/plugin.ts server/src/channels/types.ts
 ---
 
@@ -21,7 +21,7 @@ metadata:
 | `name` | 插件 id：字母、数字、`-`、`_`，最多 64 个字。助手看到的工具名是「插件 id_工具名」，合起来也不能超过 64 个字，所以取短一点 |
 | `displayName`、`description`、`version` | 给用户看的名字、一句话说明、版本号（`1.0.0` 这种） |
 | `userConfig` | 要用户填的。每项写 `type`（`string` `number` `boolean` `file` `directory`）和 `title`，可以加 `description`（能写 Markdown 链接，说明去哪里拿）、`required`、`default`、`options`、`multiple`、`min`、`max`。密钥、令牌、密码写 `sensitive: true`：加密保存，输出里会打码，也不会给助手看 |
-| `extensions["com.hob.plugins"]` | `icon`（文件夹里的图片，建议 SVG）、`categories`、`permissions`（`network` 连网、`subprocess` 启动本机程序、`local_credentials` 读本机已有的登录），照实写，安装前会给用户看 |
+| `extensions["com.hob.plugins"]` | `icon`（文件夹里的图片，建议 SVG）、`categories`、`permissions`（`network` 连网、`subprocess` 启动本机程序、`local_credentials` 读本机已有的登录），照实写，安装前会给用户看；密码库插件写 `credentials: true`，启用它会停用自带密码库 |
 
 插件里可以带 `skills/<名字>/SKILL.md`，和工具一起装上，适合写清这些工具配合起来怎么用。
 

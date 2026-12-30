@@ -149,30 +149,33 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
   });
 });
 
-describe("两个密码库都在", () => {
+describe("以前两个密码库一起开着的", () => {
   let hob: TestHob, vaults: ReturnType<typeof fakeVaults>;
   beforeEach(() => { hob = makeHob({}, { memory: "off" }); vaults = fakeVaults(hob, ["bitwarden", "vault"]); });
   afterEach(() => { vi.restoreAllMocks(); hob.close(); });
 
-  const choices = () => (openCards(hob)[0]!.card.body.elements.at(-1) as { elements: { options?: { value: string }[]; initial_option?: string }[] }).elements.find((item) => item.options)!;
-
-  it("默认存自带的，可以改存另一个；另一个连不上时换回来能存", async () => {
+  it("不问存到哪，存进默认的那个", async () => {
     await hob.runtime.loginSaves.seen(login());
-    expect(choices()).toMatchObject({ initial_option: "vault", options: [{ value: "vault" }, { value: "bitwarden" }] });
-    vaults.down.add("bitwarden");
-    expect(JSON.stringify((await press(hob, openCards(hob)[0]!, "confirm", { provider: "bitwarden" })).body.card.card)).toContain("或选择其他密码库");
-    expect(choices().initial_option).toBe("bitwarden");
-    expect((await press(hob, openCards(hob)[0]!, "confirm", { provider: "vault" })).body.card.status).toBe("done");
+    expect(JSON.stringify(openCards(hob)[0]!.card)).not.toContain("select_static");
+    await press(hob, openCards(hob)[0]!, "confirm");
     expect(vaults.items).toMatchObject({ vault: [{ password: "Pw-1" }], bitwarden: [] });
     await hob.runtime.router.waitIdle("hob");
   });
 
-  it("选过一次 Bitwarden，以后默认存那里", async () => {
+  it("「新登录存到」设过 Bitwarden 的，还存那里", async () => {
+    hob.runtime.settings.patch(hob.runtime.settings.get().revision, { general: { passwordsSaveTo: "bitwarden" } });
     await hob.runtime.loginSaves.seen(login());
-    await press(hob, openCards(hob)[0]!, "confirm", { provider: "bitwarden" });
+    await press(hob, openCards(hob)[0]!, "confirm");
+    expect(vaults.items).toMatchObject({ vault: [], bitwarden: [{ password: "Pw-1" }] });
     await hob.runtime.router.waitIdle("hob");
-    await hob.runtime.loginSaves.seen(login({ url: "https://forum.example.org/login" }));
-    expect(choices().initial_option).toBe("bitwarden");
+  });
+
+  it("密码变了，更新存着它的那一个", async () => {
+    vaults.items.bitwarden.push({ id: "b", name: "商店", username: "lin@example.com", password: "旧的", uris: ["https://shop.example.com"] });
+    await hob.runtime.loginSaves.seen(login());
+    await press(hob, openCards(hob)[0]!, "confirm");
+    expect(vaults.items).toMatchObject({ vault: [], bitwarden: [{ id: "b", password: "Pw-1" }] });
+    await hob.runtime.router.waitIdle("hob");
   });
 
   it("Bitwarden 里存过同样的密码也不问", async () => {

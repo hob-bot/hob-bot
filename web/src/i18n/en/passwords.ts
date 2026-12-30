@@ -76,8 +76,6 @@ export const passwordsEn: Record<string, string> = {
   "将「{name}」中的登录复制到这里？原密码管理器中的数据不会被删除。": "Copy logins from “{name}” into Hob? Nothing in the other password manager will be deleted.",
   "已复制 {added} 条，{skipped} 条已存在并跳过": "Copied {added}, skipped {skipped} already saved",
   "已复制 {added} 条登录": "Copied {added} logins",
-  "新登录存到": "Save new logins to",
-  "自带密码": "Built-in passwords",
-  "连接外部密码管理器，与自带密码同时使用。": "Connect an external password manager to use alongside built-in passwords.",
+  "改用 Bitwarden 保存登录，自带密码库会停用。": "Keep logins in Bitwarden instead. The built-in vault turns off.",
   "从市场安装": "Install from marketplace",
 };

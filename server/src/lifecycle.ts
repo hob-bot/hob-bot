@@ -6,7 +6,7 @@ import { closeDb } from "./db.ts";
 import { detachRemote } from "./db-remote.ts";
 import { stopBrowserUiMonitors } from "./desktop-browser-ui.ts";
 import { hasActiveDesktopSessions } from "./desktop-tools.ts";
-import { seedBuiltinVault, seedDefaultPlugins } from "./dev-team.ts";
+import { leaveOneVault, seedBuiltinVault, seedDefaultPlugins } from "./dev-team.ts";
 import { installLiveActivity } from "./live-activity.ts";
 import { stopPasskeySessions } from "./passkey.ts";
 import type { HobRuntime } from "./runtime.ts";
@@ -18,6 +18,7 @@ import { releaseIdleTodosAtStartup } from "./todos.ts";
 export async function startRuntime(runtime: HobRuntime): Promise<void> {
   seedBuiltinVault(runtime.plugins.store, id => retirePluginCards(runtime, id));
   seedDefaultPlugins(runtime.plugins.store);
+  await leaveOneVault(runtime.plugins);
   runtime.delegations.recovering = true;
   await runtime.desktop.start();
   // 通用技能目录里可能放着从别处来的技能：启动时给没登记的补上索引，之后改、删、回退都按索引走

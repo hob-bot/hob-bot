@@ -14,7 +14,7 @@ import { PluginIcon, PluginStatus } from "./Plugins.tsx";
 import { DeviceCodeLoginCard } from "./DeviceCodeCard.tsx";
 import { PluginHooks } from "./PluginHooks.tsx";
 import { approvePlugin, PluginProvidersSection, PluginUpdateApprovalBanner } from "./PluginProviders.tsx";
-import { canSignIn, hasProviderContribution, isUnofficialPlugin, pluginDescription, pluginDetailText, pluginName, pluginReviewedVersion, pluginUpdateVersion } from "./plugin-meta.ts";
+import { canSignIn, confirmVaultSwitch, hasProviderContribution, isUnofficialPlugin, pluginDescription, pluginDetailText, pluginName, pluginReviewedVersion, pluginUpdateVersion } from "./plugin-meta.ts";
 
 export function InlineLinks({ text }: { text: string }) {
   return <>{text.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/g).map((part, index) => {
@@ -497,7 +497,7 @@ export function PluginDetail({ id }: { id: string }) {
     <div className="plugin-identity">
       <PluginIcon name={name} id={id} manifest={item.manifest} />
       <div className="plugin-identity-text"><div className="plugin-title">{name}</div><div className="plugin-sub">{subtitle}</div></div>
-      <div className="plugin-identity-menu"><button className="hob-icon-btn" title={t("更多")} aria-label={t("更多")} onClick={() => setMenuOpen(value => !value)}><Icon name="more" size={17} /></button>{menuOpen ? <div className="plugin-menu">{!item.plugin.needsApproval ? <button onClick={() => void run(() => patchPlugin(id, { enabled: !item.plugin.enabled }))}>{item.plugin.enabled ? t("停用") : t("启用")}</button> : null}{latestVersion ? <button onClick={() => { setMenuOpen(false); void run(() => updatePlugin(id)); }}>{t("更新")}</button> : null}<button onClick={() => { if (window.confirm(t("卸载插件「{name}」？", { name }))) void deletePlugin(id).then(() => openPlugins()).catch(e => setError(e instanceof Error ? e.message : String(e))); }}>{t("卸载插件")}</button></div> : null}</div>
+      <div className="plugin-identity-menu"><button className="hob-icon-btn" title={t("更多")} aria-label={t("更多")} onClick={() => setMenuOpen(value => !value)}><Icon name="more" size={17} /></button>{menuOpen ? <div className="plugin-menu">{!item.plugin.needsApproval ? <button onClick={() => void run(async () => { if (item.plugin.enabled || !item.vault || confirmVaultSwitch(name, id, (await loadPlugins()).plugins)) await patchPlugin(id, { enabled: !item.plugin.enabled }); })}>{item.plugin.enabled ? t("停用") : t("启用")}</button> : null}{latestVersion ? <button onClick={() => { setMenuOpen(false); void run(() => updatePlugin(id)); }}>{t("更新")}</button> : null}<button onClick={() => { if (window.confirm(t("卸载插件「{name}」？", { name }))) void deletePlugin(id).then(() => openPlugins()).catch(e => setError(e instanceof Error ? e.message : String(e))); }}>{t("卸载插件")}</button></div> : null}</div>
     </div>
     <Description text={detailDesc} />
     {error && <div className="badline" role="alert">{error}</div>}

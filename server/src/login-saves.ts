@@ -1,6 +1,6 @@
 import { freezeCard } from "simple-intelligent-ui";
 import { sendName, t } from "../../shared/i18n.ts";
-import type { Card, CardActionRequest, CardRecord, FillLoginCandidate, LoginEntryProvider, Place } from "../../shared/types.ts";
+import type { Card, CardActionRequest, CardRecord, FillLoginCandidate, Place } from "../../shared/types.ts";
 import { nextCardVersion } from "./app-cards.ts";
 import { publicCardRecord } from "./cards.ts";
 import { userDb } from "./db.ts";
@@ -22,19 +22,15 @@ interface SeenLogin { screen: string; url: string; username: string; password: s
 /** 用户在登录卡上填的：登录成功才存 */
 export interface ExpectedLogin { candidate: Pick<FillLoginCandidate, "provider" | "id" | "providerName" | "uris">; autoSubmit: boolean; half?: boolean; approvalId: string; assistantId: string; screenId: string; host: string; pageUrl?: string; site: string; username: string; password: string; provider: string; notes?: string }
 /** 一张问要不要保存的卡。密码只在这里，不进卡片记录 */
-interface Pending { cardId: string; assistantId: string; url: string; host: string; username: string; password: string; providers: LoginEntryProvider[]; existing?: { provider: string; id: string; username: string }; timer: NodeJS.Timeout }
+interface Pending { cardId: string; assistantId: string; url: string; host: string; username: string; password: string; existing?: { provider: string; id: string; username: string }; timer: NodeJS.Timeout }
 
 /** 确认卡（confirm）里保存登录的那一件 */
 export const LOGIN_SAVE = "logins.save";
 
 const local = (host: string) => { const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""); return !name.includes(".") || /\.(?:local|lan|internal|test|localhost)$/i.test(name) || (/^[\d.]+$|:/.test(name) && !isPublicAddress(name)); };
 
-function saveCard({ host, username, providers, existing }: Pending, now: { username?: string; provider?: string; error?: string } = {}): Card {
-  const provider = now.provider ?? existing?.provider ?? providers[0]!.provider;
-  const fields = [
-    ...(username ? [] : [{ tag: "input" as const, name: "username", label: t("用户名"), placeholder: t("用户名或邮箱"), required: true, ...(now.username ? { default_value: now.username } : {}) }]),
-    ...(providers.length > 1 ? [{ tag: "select_static" as const, name: "provider", label: t("保存到"), options: providers.map((item) => ({ text: item.providerName, value: item.provider })), initial_option: provider }] : []),
-  ];
+function saveCard({ host, username, existing }: Pending, now: { username?: string; error?: string } = {}): Card {
+  const fields = username ? [] : [{ tag: "input" as const, name: "username", label: t("用户名"), placeholder: t("用户名或邮箱"), required: true, ...(now.username ? { default_value: now.username } : {}) }];
   const acts = [button(t("不用"), "cancel"), { ...button(existing ? t("更新") : t("保存"), "confirm", "primary_filled"), ...(fields.length ? { form_action_type: "submit" as const } : {}) }];
   return {
     schema: "2.0",
@@ -117,7 +113,7 @@ export class LoginSaves {
     if (card) {
       this.forget(card.approvalId);
       try { this.settle(card, await this.store(card.assistantId, { ...card, username: card.username })); return; }
-      catch { /* 没存上：下面改成问用户，他能换一个密码库再试 */ }
+      catch { /* 没存上：下面改成问用户，他可以再试 */ }
     } else if (assistant && local(host) && !this.told(meta.assistantId, password)) return; // 助手在试自己做的网页
     await this.ask(meta.assistantId, screen, url, host, username, password, old);
   }
@@ -135,27 +131,21 @@ export class LoginSaves {
     }
     if (kind !== "confirm") return { status: 400, body: { error: t("卡片操作无效") } };
     if (this.saving.has(record.id)) return { status: 409, body: { error: t("正在处理中，请稍候") } };
-    const values = { ...record.values, ...input.form_value } as { username?: unknown; provider?: unknown };
-    const username = String(values.username ?? entry.username).trim(), provider = String(values.provider || entry.existing?.provider || entry.providers[0]!.provider);
-    const again = (error: string) => ({ status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: saveCard(entry, { username, provider, error }) })) } });
+    const username = String({ ...record.values, ...input.form_value }.username ?? entry.username).trim();
+    const again = (error: string) => ({ status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: saveCard(entry, { username, error }) })) } });
     if (!username) return again(t("请填写用户名。"));
     this.saving.add(record.id);
     try {
-      const text = await this.store(entry.assistantId, { host: entry.host, pageUrl: entry.url, site: "", username, password: entry.password, provider, existing: entry.existing?.provider === provider && username === entry.username ? entry.existing.id : undefined });
-      this.remember(provider, entry);
+      // 出卡以后用户可能换了密码库，按现在用着的存
+      const saves = (id?: string) => this.runtime.plugins.credentialProviders(entry.assistantId, "save").some((item) => item.pluginId === id);
+      const existing = saves(entry.existing?.provider) ? entry.existing : undefined;
+      const text = await this.store(entry.assistantId, { host: entry.host, pageUrl: entry.url, site: "", username, password: entry.password, provider: existing?.provider ?? entryProviders(this.runtime, entry.assistantId)[0]?.provider, existing: existing?.id });
       this.drop(entry);
       return { status: 200, body: { card: await finish(this.runtime, record, `用户保存了 ${entry.host} 的登录（账号 ${username}）：${text}。以后登录这个网站，调 login 就能用。`, { result: { ...result, buttonText: text }, card: { ...record.card, header: { ...record.card.header!, subtitle: username }, body: { elements: [] } } }) } };
     } catch (error) {
-      // 卡留着，写上原因，用户可以再试或者换一个密码库
+      // 卡留着，写上原因，用户可以再试
       return again(hideSecrets(error, [entry.password]));
     } finally { this.saving.delete(record.id); }
-  }
-
-  /** 没设过「新登录存到」的，选过一次别的密码库，以后默认存那里 */
-  private remember(provider: string, { existing, providers }: Pending): void {
-    const { settings, bus } = this.runtime;
-    if (existing || provider === providers[0]!.provider || settings.settings.general.passwordsSaveTo !== undefined) return;
-    if (settings.patch(settings.get().revision, { general: { passwordsSaveTo: provider } })) bus.emit({ type: "settings", settings: settings.get() });
   }
 
   private skips(): Record<string, number> {
@@ -195,8 +185,9 @@ export class LoginSaves {
 
   /** 密码库里没有，或者密码变了，才问 */
   private async ask(assistantId: string, screenId: string, url: string, host: string, username: string, password: string, old?: string): Promise<void> {
-    const { runtime } = this, providers = entryProviders(runtime, assistantId);
-    if (!providers.length) return;
+    const { runtime } = this;
+    // 没连上的也照常问，保存时再说
+    if (!entryProviders(runtime, assistantId).length && !runtime.plugins.vaultName(assistantId)) return;
     let existing: Pending["existing"];
     const same = (name: string) => !username || name.trim().toLowerCase() === username.toLowerCase();
     // 密码库暂时读不到：照常问，保存时再说
@@ -216,7 +207,7 @@ export class LoginSaves {
     const open = [...this.pending.values()].find((item) => item.assistantId === assistantId && item.host === host && item.username === name);
     if (open) return void Object.assign(open, { url, password });
     const entry: Pending = {
-      cardId: newId("c-"), assistantId, url, host, username: name, password, providers, ...(existing ? { existing } : {}),
+      cardId: newId("c-"), assistantId, url, host, username: name, password, ...(existing ? { existing } : {}),
       timer: setTimeout(() => { this.drop(entry); const card = runtime.store.card(entry.cardId); if (card?.status === "open") this.expire(card); }, DAY).unref(),
     };
     this.pending.add(entry);
@@ -226,9 +217,12 @@ export class LoginSaves {
   }
 
   /** 存进密码库；同网站同用户名的更新原来那条。返回给界面看的一句 */
-  private async store(assistantId: string, login: { host: string; pageUrl?: string; site: string; username: string; password: string; provider: string; notes?: string; existing?: string }): Promise<string> {
+  private async store(assistantId: string, login: { host: string; pageUrl?: string; site: string; username: string; password: string; provider?: string; notes?: string; existing?: string }): Promise<string> {
     const { plugins } = this.runtime, provider = plugins.credentialProviders(assistantId, "save").find((item) => item.pluginId === login.provider);
-    if (!provider) throw new Error(t("这个密码库现在不能保存，请选择其他密码库。"));
+    if (!provider) {
+      const name = plugins.vaultName(assistantId);
+      throw new Error(name ? t("{provider}暂时连不上，请稍后再试。", { provider: sendName(name).trimStart() }) : t("密码库没有启用，请到「设置 → 密码」启用后再保存。"));
+    }
     const found = await findMatchingCredential(this.runtime, assistantId, provider.pluginId, login.pageUrl, login.host, login.username);
     const id = found?.id ?? login.existing;
     const saved = await plugins.callCredential(provider, {
@@ -241,7 +235,7 @@ export class LoginSaves {
     }).catch((error) => {
       // 插件的报错多半是技术细节，记在日志里；给用户的话说能做什么
       console.error(`${provider.providerName} 没有保存：${hideSecrets(error, [login.password])}`);
-      throw new Error(t("{provider}没有保存成功，请稍后再试，或选择其他密码库。", { provider: sendName(provider.providerName).trimStart() }));
+      throw new Error(t("{provider}没有保存成功，请稍后再试。", { provider: sendName(provider.providerName).trimStart() }));
     });
     if (!id && typeof saved?.id !== "string") throw new Error(t("密码库没有返回保存结果。"));
     return id ? t("已更新{provider}里的密码", { provider: sendName(provider.providerName) }) : t("已存进{provider}", { provider: sendName(provider.providerName, false) });

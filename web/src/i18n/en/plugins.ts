@@ -69,6 +69,8 @@ export const pluginsEn = {
   "「{name}」没有更新：{error}（上次更新 {time}）": "“{name}” was not updated: {error} (last updated {time})",
   "「{name}」读取失败：{error}": "Could not read “{name}”: {error}",
   "{name}（已移除）": "{name} (removed)",
+  "启用{name}后，{other}会停用，已保存的登录会保留。": "Turning on {name} turns off {other}. Saved logins are kept.",
+  "自带密码库": "the built-in vault",
   "插件": "Plugins",
   "{n} 个插件有新版本": { one: "{n} plugin has an update", other: "{n} plugins have updates" },
   "市场": "Marketplace",

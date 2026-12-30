@@ -93,7 +93,7 @@ import {
 import { readZip } from "./zip.ts";
 import { avatarSeriesDirName, canGenerateAvatars, getAvatarSeries } from "../../shared/avatar-series.ts";
 import { thumbnail } from "./thumbs.ts";
-import { pluginToolName } from "./plugin-host.ts";
+import { PluginHost, pluginToolName } from "./plugin-host.ts";
 import { completePluginOAuth, disconnectPluginOAuth, handBackPluginOAuth, pendingPluginOAuthId, pluginOAuthClient, startPluginOAuth } from "./plugin-oauth.ts";
 import type { PluginPatch } from "../../shared/types.ts";
 import { imageConfigured, imageKey } from "./image.ts";
@@ -1327,6 +1327,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     const hooks = runtime.plugins.hooks.view(id);
     return {
       ...view,
+      ...(runtime.plugins.isVault(id) ? { vault: true } : {}),
       credentialRoles,
       ...(supportsPasskeys ? { supportsPasskeys: true } : {}),
       ...(login ? { login } : {}),
@@ -1566,7 +1567,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
           ...(source.error ? { error: userError(source.error) } : {}),
           refreshing: store.sources.isRefreshing(source.id),
         })),
-        plugins: store.catalog().filter(p => p.error || offersPlugin(options.home, p.manifest)).map(({ path: _path, ...p }) => ({ ...p, ...(p.error ? { error: userError(p.error) } : {}), installed: installed.some(item => item.id === p.id && item.source === p.source) })),
+        plugins: store.catalog().filter(p => p.error || offersPlugin(options.home, p.manifest)).map(({ path: _path, ...p }) => ({ ...p, ...(p.error ? { error: userError(p.error) } : {}), installed: installed.some(item => item.id === p.id && item.source === p.source), ...(PluginHost.offersVault(p.id, p.manifest) ? { vault: true } : {}) })),
         apps,
       });
     } catch (error) { return c.json({ error: pluginError(error) }, 500); }
@@ -1630,6 +1631,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       if (typeof body.id !== "string") throw new Error("缺少插件 id");
       runtime.plugins.store.addCustom(body.id, body.server);
       await runtime.plugins.reload(body.id);
+      await runtime.plugins.keepOneVault(body.id, true);
       return c.json(pluginView(body.id));
     } catch (error) { return c.json({ error: pluginError(error) }, 400); }
   });
@@ -1643,6 +1645,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       runtime.plugins.store.install(id, false, false, body.source, staged);
       refreshAvatarSeries();
       await runtime.plugins.reload(id);
+      await runtime.plugins.keepOneVault(id, true);
       await runtime.providerPlugins.onPluginStateChanged(id);
       return c.json(pluginView(id));
     } catch (error) { return c.json({ error: pluginError(error) }, 400); }
@@ -1668,6 +1671,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       const installed = installPluginZipEntries(runtime.plugins.store, entries);
       refreshAvatarSeries();
       await runtime.plugins.reload(installed.id);
+      await runtime.plugins.keepOneVault(installed.id, installed.enabled);
       await runtime.providerPlugins.onPluginStateChanged(installed.id);
       router.releaseSessions();
       return c.json(pluginView(installed.id));
@@ -1710,6 +1714,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       runtime.plugins.store.patch(id, body);
       if (runtime.plugins.store.get(id).enabled !== enabled) {
         await runtime.plugins.reload(id);
+        await runtime.plugins.keepOneVault(id, !enabled);
         await runtime.providerPlugins.onPluginStateChanged(id);
       } else if (runtime.plugins.store.runMode(id) !== runMode) {
         await runtime.plugins.syncRunMode(id);
@@ -1755,6 +1760,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       const id = c.req.param("id");
       // 它声明的头像系列名下生成的图（avatars/<插件 id>__<系列 id>/）跟插件一起删
       const seriesIds = pluginSeriesIds(options.home, id);
+      if (runtime.plugins.store.get(id).enabled) await runtime.plugins.keepOneVault(id, false);
       await runtime.plugins.stopPlugin(id);
       await runtime.providerPlugins.onPluginRemoved(id);
       runtime.plugins.store.remove(id);

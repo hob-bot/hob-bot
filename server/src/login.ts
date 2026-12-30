@@ -338,8 +338,9 @@ function selfTitle(site: string): string {
   return t("需要登录：{site}", { site: loginSiteLabel(site) });
 }
 
+/** 新登录存到哪个密码库。只有一个；接口上是列表，发布过的 App 按列表读 */
 export function entryProviders(runtime: HobRuntime, assistantId: string, preferredProvider?: string): LoginEntryApproval["providers"] {
-  return selectEntryProviders(runtime, assistantId, preferredProvider ? { preferredProvider } : {});
+  return selectEntryProviders(runtime, assistantId, preferredProvider ? { preferredProvider } : {}).slice(0, 1);
 }
 
 /** 两个主机是不是同一个网站：一个是另一个的子域名，或者最后两段相同（accounts.example.com 和 docs.example.com）。 */
@@ -1238,9 +1239,9 @@ export async function findMatchingCredential(
   const failure = query.requestedProviderFailure;
   if (failure) {
     const provider = sendName(failure.providerName).trimStart();
-    throw new Error(failure.status === "locked" ? t("{provider}已锁定，请解锁后再保存，或选择其他密码库。", { provider })
-      : failure.status === "needs_login" ? t("{provider}的登录已失效，请重新登录后再保存，或选择其他密码库。", { provider })
-      : t("{provider}暂时连不上，请稍后再试，或选择其他密码库。", { provider }));
+    throw new Error(failure.status === "locked" ? t("{provider}已锁定，请解锁后再保存。", { provider })
+      : failure.status === "needs_login" ? t("{provider}的登录已失效，请重新登录后再保存。", { provider })
+      : t("{provider}暂时连不上，请稍后再试。", { provider }));
   }
   const hit = query.matched.find((candidate) => candidate.provider === pluginId && candidate.username.trim().toLowerCase() === cleanUser);
   return hit ? { id: hit.id, name: hit.name, uris: hit.uris } : undefined;

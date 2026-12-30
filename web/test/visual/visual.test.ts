@@ -99,7 +99,7 @@ const VIEWS: View[] = [
   { id: "discover", scene: "s1", hash: "#/feed", size: MOBILE, ready: ".feedpage .idea" },
   { id: "discover-dark", scene: "s1", query: "&dark=1", hash: "#/feed", size: MOBILE, ready: ".feedpage .idea" },
   // 登录成功后问要不要保存：对话里一张通用的确认卡
-  { id: "login-save", scene: "setup-cards", query: "&card=login-save-two", hash: "#/chat/hob", size: DESKTOP, ready: ".hc-head" },
+  { id: "login-save", scene: "setup-cards", query: "&card=login-save", hash: "#/chat/hob", size: DESKTOP, ready: ".hc-head" },
   { id: "login-save", scene: "setup-cards", query: "&card=login-save-error", hash: "#/chat/hob", size: MOBILE, ready: ".hc-head" },
   // 多用户才有的：登录页、注册页宽屏分两栏、手机是一张卡；账号页；主人管其他用户的那一页；普通用户的服务商页，只有管理员提供的那一家
   ...[DESKTOP, MOBILE].flatMap((size): View[] => [

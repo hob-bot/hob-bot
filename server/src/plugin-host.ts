@@ -372,9 +372,29 @@ export class PluginHost {
   supportsPasskeys(pluginId: string): boolean {
     return (["list", "secret", "save"] as PluginCredentialRole[]).every((role) => this.providersForPlugin(pluginId, role).some((provider) => provider.passkeys));
   }
+  /** 装之前就看得出是密码库的：自带的、Bitwarden，或者清单里写了 credentials: true */
+  static offersVault(id: string, manifest: unknown): boolean {
+    const ext = isObject(manifest) && isObject(manifest.extensions) ? manifest.extensions["com.hob.plugins"] : undefined;
+    return id === "vault" || id === "bitwarden" || (isObject(ext) && ext.credentials === true);
+  }
+  isVault(id: string): boolean {
+    const plugin = this.store.list().find((item) => item.id === id);
+    return Boolean(plugin && this.isKnownCredentialPlugin(plugin));
+  }
+  /** 这个助手在用的密码库的名字，没连上的也算 */
+  vaultName(assistantId: string): string | undefined {
+    const plugin = this.store.list().find((item) => item.enabled && (!item.assistants || item.assistants.includes(assistantId)) && this.isKnownCredentialPlugin(item));
+    return plugin && this.displayName(plugin.id);
+  }
+  /** 密码库同时只用一个：启用一个，别的就停用；外接的停用或卸载了，换回自带的 */
+  async keepOneVault(id: string, enabled: boolean): Promise<void> {
+    if (!this.isVault(id)) return;
+    const others = this.store.list().filter((item) => item.id !== id && this.isKnownCredentialPlugin(item));
+    const next = enabled ? others.filter((item) => item.enabled) : others.some((item) => item.enabled) ? [] : others.filter((item) => item.id === "vault");
+    for (const item of next) { this.store.patch(item.id, { enabled: !enabled }); await this.reload(item.id); }
+  }
   private isKnownCredentialPlugin(plugin: InstalledPlugin): boolean {
     if (this.knownCredentialPlugins.has(plugin.id)) return true;
-    if (plugin.id === "vault" || plugin.id === "bitwarden") return true;
     if (plugin.fillTotp !== undefined || plugin.usePasskeys !== undefined) return true;
     for (const service of this.services.values()) {
       if (service.pluginId !== plugin.id) continue;
@@ -383,12 +403,9 @@ export class PluginHost {
         return true;
       }
     }
-    try {
-      const { manifest } = this.store.files(plugin.id);
-      const ext = isObject(manifest.extensions) ? manifest.extensions["com.hob.plugins"] : undefined;
-      if (isObject(ext) && ext.credentials === true) return true;
-    } catch { /* manifest 不可读时忽略 */ }
-    return false;
+    let manifest: unknown;
+    try { manifest = this.store.files(plugin.id).manifest; } catch { /* manifest 不可读时忽略 */ }
+    return PluginHost.offersVault(plugin.id, manifest);
   }
   private capabilitiesForPlugin(pluginId: string): CredentialProviderCapabilities {
     return {

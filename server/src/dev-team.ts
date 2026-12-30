@@ -10,6 +10,8 @@ import type { Assistant, Group } from "../../shared/types.ts";
 import { userDb } from "./db.ts";
 import type { CreateGroupInput } from "./groups.ts";
 import type { Store } from "./store.ts";
+import { listPasswords } from "./passwords.ts";
+import type { PluginHost } from "./plugin-host.ts";
 import type { PluginStore } from "./plugin-store.ts";
 
 export interface DevTeamRole {
@@ -129,6 +131,21 @@ export function seedBuiltinVault(plugins: PluginStore, onUpdated?: (id: string) 
   } catch (error) {
     console.error("安装自带密码库失败，下次启动再试：", error instanceof Error ? error.message : error);
   }
+}
+
+/**
+ * 密码库同时只用一个，以前能两个一起开着。自带的从没存过登录、外接的已经配好、所有助手都能用的，只留外接的；
+ * 存过登录的不动，两边都还能用，等用户自己换。
+ */
+export async function leaveOneVault(plugins: PluginHost): Promise<void> {
+  const { store } = plugins, on = store.list().filter((plugin) => plugin.enabled && plugins.isVault(plugin.id));
+  if (!on.some(({ id }) => id === "vault")) return;
+  try {
+    const ready = on.some((plugin) => { if (plugin.id === "vault" || plugin.assistants) return false; const { missing, profiles } = store.view(plugin.id); return !missing.length && profiles?.length !== 0; });
+    if (!ready) return;
+    const { logins, deleted } = await listPasswords(store.home);
+    if (!logins.length && !deleted.length) store.patch("vault", { enabled: false });
+  } catch (error) { console.error("检查密码库失败，两个都保持开着：", error instanceof Error ? error.message : error); }
 }
 
 export const DEFAULT_BUNDLED_PLUGINS = ["github"] as const;

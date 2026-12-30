@@ -352,6 +352,8 @@ export interface PluginView {
   config: Record<string, Record<string, unknown>>;
   profiles?: PluginProfileView[];
   missing: string[];
+  /** 密码库（自带的、Bitwarden 等）：同时只用一个，启用它会停用另外的 */
+  vault?: boolean;
   credentialRoles?: PluginCredentialRole[];
   /** 这个凭据插件的 list / secret / save 都声明了 passkeys: true：能存取通行密钥 */
   supportsPasskeys?: boolean;
@@ -478,7 +480,7 @@ export interface AppUploadPreview {
   manifest: AppManifestView;
 }
 export interface PluginCatalogView {
-  plugins: { id: string; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; community?: CommunityView; error?: string }[];
+  plugins: { id: string; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; vault?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; community?: CommunityView; error?: string }[];
   apps?: CatalogAppItem[];
   sources?: PluginSourceView[];
 }

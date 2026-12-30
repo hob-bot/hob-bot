@@ -767,7 +767,7 @@ describe("候选排序与来源复用安全边界（不扩大授权、页签、�
     } as any;
 
     // 查 bitwarden 失败时不串去返回 vault 的条目，也不说没有：照着存会多出一条重复的
-    expect(await findMatchingCredential(runtime, "hob", "bitwarden", "https://forum.example.net/login", "forum.example.net", "lin@example.com").catch((error: Error) => error.message)).toBe("Bitwarden 已锁定，请解锁后再保存，或选择其他密码库。");
+    expect(await findMatchingCredential(runtime, "hob", "bitwarden", "https://forum.example.net/login", "forum.example.net", "lin@example.com").catch((error: Error) => error.message)).toBe("Bitwarden 已锁定，请解锁后再保存。");
     // 查 vault 正常命中
     expect(await findMatchingCredential(runtime, "hob", "vault", "https://forum.example.net/login", "forum.example.net", "lin@example.com")).toMatchObject({ id: "v-1" });
   });

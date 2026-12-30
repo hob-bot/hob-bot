@@ -21,7 +21,7 @@ import { PluginDetail } from "./PluginDetail.tsx";
 import { AppMarketCard, AppMarketDetail, PluginInstallView, PluginPreInstallDetail, type CatalogPluginItem } from "./PluginMarketViews.tsx";
 import { Select } from "./Select.tsx";
 import { DelayedSkeleton } from "./Skeleton.tsx";
-import { categoryName, hasProviderContribution, hobExtension, isUnofficialPlugin, needsOwnMachine, pluginDescription, pluginName, pluginOverallStatus, pluginPublisher, pluginSummaryText, pluginUpdateVersion, type PluginBadgeStatus } from "./plugin-meta.ts";
+import { categoryName, confirmVaultSwitch, hasProviderContribution, hobExtension, isUnofficialPlugin, needsOwnMachine, pluginDescription, pluginName, pluginOverallStatus, pluginPublisher, pluginSummaryText, pluginUpdateVersion, type PluginBadgeStatus } from "./plugin-meta.ts";
 import { MARKET_PAGE_SIZE, filterMarket, pluginCategories } from "./plugin-market.ts";
 import "./plugins.css";
 
@@ -358,6 +358,7 @@ export function Plugins({ narrow, leaving }: { narrow: boolean; leaving: boolean
     }
   }, [catalog, sourceFilter]);
   const startInstall = async (item: CatalogPluginItem) => {
+    if (item.vault && !confirmVaultSwitch(pluginName(item.manifest, item.id), item.id, view?.plugins)) return;
     const providerPlugin = hasProviderContribution(item.manifest, item.hasProviders);
     if (providerPlugin) {
       clearPluginInstallProgress(item.id);
