@@ -520,10 +520,14 @@ export async function moveGroupPins() {
 
 /** 演示和截图可以用 ?dark=1 / ?light=1 固定主题（不然跟随系统）。 */
 const themeFromUrl = params.get("dark") === "1" ? "dark" : params.get("light") === "1" ? "light" : undefined;
-/** 手机打开先看首页；演示和测试可以用 ?tab=chats / ?tab=me 指定。 */
+/** 手机打开时先进哪一页：首页或对话。和配色一样只存在这台设备的浏览器里。 */
+export type StartTab = "home" | "chats";
+export const startTab = (): StartTab => (loadUi().startTab === "chats" ? "chats" : "home");
+export const setStartTab = (tab: StartTab) => saveUi({ startTab: tab });
+/** 演示和测试可以用 ?tab=chats / ?tab=me 指定。 */
 function initialTab(): MobileTab {
   const tab = params.get("tab");
-  return tab === "chats" || tab === "feed" || tab === "apps" || tab === "me" ? tab : "home";
+  return tab === "chats" || tab === "feed" || tab === "apps" || tab === "me" ? tab : startTab();
 }
 
 /** 打开页面时地址里的 hash；读一次，后面 history 会改写地址。 */
