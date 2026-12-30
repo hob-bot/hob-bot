@@ -480,7 +480,8 @@ export interface AppUploadPreview {
   manifest: AppManifestView;
 }
 export interface PluginCatalogView {
-  plugins: { id: string; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; vault?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; community?: CommunityView; error?: string }[];
+  /** lean：列表里的瘦身版，manifest 只有列表要用的几样；全的取 GET /api/plugins/catalog/:id */
+  plugins: { id: string; lean?: true; version: string; manifest: Record<string, unknown>; installed: boolean; hasProviders?: boolean; vault?: boolean; source?: string; sourceName?: string; sourceSubtitle?: string; community?: CommunityView; error?: string }[];
   apps?: CatalogAppItem[];
   sources?: PluginSourceView[];
 }
@@ -1073,6 +1074,7 @@ export type RouterActivity = {
 };
 
 export interface AssistantSummary extends Assistant {
+  lean?: true; // 首屏里的瘦身版：没带 dutyLong 和 instructions（不等于没填），全的在助手档案里
   last?: { text: string; at: Iso }; // 对话最后一条（列表第二行）
   unread: number; // 未读条数（>0 时大头像右上角橙点）
   readAt?: Iso; // 上次看这个助手的时间：之前结束的任务不再挂完成/受阻标记
@@ -1290,6 +1292,7 @@ export interface RoutineTick {
 }
 
 export interface Routine {
+  lean?: true; // 列表里的瘦身版：instruction 和检查脚本是空的，runs 只有最近一次；全的取 GET /api/routines/:id
   id: string;
   assistantId: string; // 谁来做
   groupId?: string; // 结果发到的群或话题
@@ -1460,6 +1463,7 @@ export interface JobAppPublish {
 
 export interface Job {
   origin?: "proactive";
+  lean?: true; // 列表里的瘦身版：instruction 是空的，summary 只有开头，activity 只有最后几行；全的在任务过程接口里
   id: string; // "t-" + 4 位以上
   assistantId: string;
   assistantName?: string; // 建任务时的助手名：助手归档后，任务详情里照样显示

@@ -432,6 +432,9 @@ export interface HobApi {
   openDesktopBrowser(target: string | { assistantId?: string; screen?: string; url?: string; reload?: boolean }): Promise<{ ok: true }>;
   plugins(): Promise<PluginsView>;
   pluginCatalog(): Promise<PluginCatalogView>;
+  catalogPlugin(id: string, source?: string): Promise<PluginCatalogView["plugins"][number]>;
+  routine(id: string): Promise<{ routine: Routine }>;
+  avatarGen(): Promise<AvatarGenView>;
   installPlugin(id: string, source?: string): Promise<PluginView>;
   addPluginSource(url: string): Promise<import("../../shared/types.ts").PluginSourceView>;
   deletePluginSource(id: string): Promise<{ ok: true }>;
@@ -716,7 +719,7 @@ export const realApi: HobApi = {
   me: () => req<Me>("api/me"),
   login: (password) => req<void>("api/login", json({ password })),
   logout: () => req<void>("api/logout", { method: "POST" }),
-  bootstrap: () => req<Bootstrap>("api/bootstrap"),
+  bootstrap: () => req<Bootstrap>("api/bootstrap?lean=1"),
   settings: () => req<SettingsFile>("api/settings"),
   rules: () => req<{ rules: Rule[] }>("api/rules"),
   saveRules: (rules) => req<{ rules: Rule[] }>("api/rules", json({ rules }, "PUT")),
@@ -874,7 +877,8 @@ export const realApi: HobApi = {
     return req<{ ok: true }>("api/desktop/browser", json(body));
   },
   plugins: () => req<PluginsView>("api/plugins"),
-  pluginCatalog: () => req<PluginCatalogView>("api/plugins/catalog"),
+  pluginCatalog: () => req<PluginCatalogView>("api/plugins/catalog?lean=1"),
+  catalogPlugin: (id, source) => req<PluginCatalogView["plugins"][number]>(`api/plugins/catalog/${encodeURIComponent(id)}${source ? `?source=${encodeURIComponent(source)}` : ""}`),
   installPlugin: (id, source) => req<PluginView>(`api/plugins/${encodeURIComponent(id)}/install`, json({ source })),
   addPluginSource: (url) => req<import("../../shared/types.ts").PluginSourceView>("api/plugins/sources", json({ url })),
   deletePluginSource: (id) => req<{ ok: true }>(`api/plugins/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
@@ -1065,6 +1069,7 @@ export const realApi: HobApi = {
     req<{ assistant: AssistantSummary; written: boolean; error?: string }>(`api/assistants/${encodeURIComponent(assistantId)}/look`, json({ rewrite })),
   deleteFace: (faceId) => req<{ ok: true; faces: Face[] }>(`api/faces/${encodeURIComponent(faceId)}`, { method: "DELETE" }),
   createAvatarFace: (assistantId) => req<{ faces: Face[]; assistant: AssistantSummary; error?: string }>("api/faces", json({ assistantId })),
+  avatarGen: () => req<AvatarGenView>("api/avatars"),
   avatarGenRetry: (runId) => req<{ run: AvatarGenRun }>(`api/avatar-gen/${encodeURIComponent(runId)}/retry`, json({})),
   avatarNoticeDismiss: () => req<{ ok: true }>("api/avatar-series/notice", json({})),
   /** 自己设计一整套系列：开始 / 存选角表 / 重新选角 / 定基准 / 重画 / 画其余的 / 启用；删掉整套。都返回整份头像视图。 */
@@ -1132,6 +1137,7 @@ export const realApi: HobApi = {
   dismissDraft: (draftId) =>
     req<void>(`api/drafts/${encodeURIComponent(draftId)}/dismiss`, { method: "POST" }),
   createRoutine: (body) => req<{ routine: Routine }>("api/routines", json(body)),
+  routine: (id) => req<{ routine: Routine }>(`api/routines/${encodeURIComponent(id)}`),
   patchRoutine: (routineId, patch) =>
     req<void>(`api/routines/${encodeURIComponent(routineId)}`, {
       method: "PATCH",
@@ -1199,7 +1205,7 @@ export const realApi: HobApi = {
     );
   },
   jobs: (query = {}) => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ lean: "1" });
     if (query.assistantId) params.set("assistantId", query.assistantId);
     if (query.groupId) params.set("groupId", query.groupId);
     if (query.topicId) params.set("topicId", query.topicId);
@@ -1207,8 +1213,7 @@ export const realApi: HobApi = {
     if (query.status) params.set("status", query.status);
     if (query.before) params.set("before", query.before);
     if (query.limit) params.set("limit", String(query.limit));
-    const qs = params.toString();
-    return req<JobsPage>(`api/jobs${qs ? `?${qs}` : ""}`);
+    return req<JobsPage>(`api/jobs?${params}`);
   },
   upload: async (file, target) => {
     const form = new FormData();

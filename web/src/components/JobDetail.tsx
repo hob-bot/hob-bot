@@ -413,7 +413,7 @@ function RoundBodyView({ part, last, index }: RoundProps) {
       {files.length ? <OutputFiles paths={files} /> : null}
       <Details>
         {brief}
-        {job.summary ? (
+        {job.summary && !job.lean ? (
           <Disclosure label={t("结论")} count={charCount(job.summary)} open={Boolean(open.report)} onToggle={() => setOpen((prev) => ({ ...prev, report: !prev.report }))}>
             {() => <Markdown className="run-report md" text={job.summary!} />}
           </Disclosure>

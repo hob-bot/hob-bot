@@ -12,7 +12,7 @@ import { prefersReducedMotion } from "../motion.ts";
 import { fmtWhen } from "../util.ts";
 import { canHost, hasAccount } from "../account.ts";
 import { MarketExtra } from "../hosted.tsx";
-import { addCustomPlugin, addPluginSource, cancelAppUpload, clearPluginInstallProgress, deletePluginSource, installLocalApp, refreshPluginSources, closePlugins, installMarketApp, installPlugin, updatePlugin, loadPluginCatalog, loadPlugins, openApp, openPlugins, uploadPluginZip, useApp, MOCK, type PluginPage } from "../store.ts";
+import { addCustomPlugin, addPluginSource, cancelAppUpload, clearPluginInstallProgress, deletePluginSource, installLocalApp, refreshPluginSources, closePlugins, installMarketApp, installPlugin, updatePlugin, loadPluginCatalog, loadCatalogPlugin, loadPlugins, openApp, openPlugins, uploadPluginZip, useApp, MOCK, type PluginPage } from "../store.ts";
 import type { AppUploadPreview } from "../../../shared/types.ts";
 import { DialogShell } from "./DialogShell.tsx";
 import { EmptyState, FilterEmpty } from "./EmptyState.tsx";
@@ -387,6 +387,16 @@ export function Plugins({ narrow, leaving }: { narrow: boolean; leaving: boolean
       setInstallBusy(false);
     }
   };
+  // 列表里没有介绍、风险说明和要填的配置，点开一个再取
+  useEffect(() => {
+    if (!marketDetail?.lean) return;
+    let live = true;
+    const { lean: _lean, ...listed } = marketDetail;
+    void loadCatalogPlugin(marketDetail.id, marketDetail.source)
+      .catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); return listed; })
+      .then((full) => { if (live) setMarketDetail(full); });
+    return () => { live = false; };
+  }, [marketDetail]);
   const installed = sortInstalled(view?.plugins ?? []);
   const catalogPlugins = (catalog?.plugins ?? []).filter((item) => !isBuiltinVault(item.id, item.source));
   const installedPluginMatch = Boolean(s.pluginId && view?.plugins.some((item) => item.plugin.id === s.pluginId));
@@ -756,7 +766,7 @@ export function Plugins({ narrow, leaving }: { narrow: boolean; leaving: boolean
   return <main className={`setpage plugins${narrow ? " narrow" : ""}${leaving ? " leaving" : ""}`}>
     {narrow ? <div className="sethead"><button className="hob-icon-btn" title={inSubView ? t("返回插件") : t("返回 Hob")} aria-label={inSubView ? t("返回插件") : t("返回 Hob")} onClick={() => installing ? (clearPluginInstallProgress(installing.item.id), setInstalling(null)) : marketAppDetail ? setMarketAppDetail(null) : marketDetail ? setMarketDetail(null) : uploadApp ? cancelUploadApp() : s.pluginId ? openPlugins() : closePlugins()}><Icon name="left" size={17} /></button><span className="t">{t("插件")}</span>{!inSubView && (s.pluginPage === "market" ? plus : s.pluginPage === "installed" ? <button className="hob-icon-btn" title={t("添加自定义 MCP")} aria-label={t("添加自定义 MCP")} onClick={() => openPlugins(null, "new")}><Icon name="plus" size={18} /></button> : null)}</div> : null}
     {(!narrow || !inSubView) ? <PluginNav narrow={narrow} page={s.pluginPage} pluginId={s.pluginId} view={view} catalog={catalog} marketCount={marketTabCount} pluginUpdates={s.pluginUpdates} onSelectMarket={() => { setMarketDetail(null); setMarketAppDetail(null); setUploadApp(null); if (installing) { clearPluginInstallProgress(installing.item.id); setInstalling(null); } }} /> : null}
-    <section ref={mainRef} className="setmain plugin-main">{waitingForPluginLink ? <div className="plugin-content"><DelayedSkeleton kind="detail" /></div> : s.pluginId ? <PluginDetail id={s.pluginId} /> : installing ? <PluginInstallView item={installing.item} progress={s.pluginInstall[installing.item.id]} host={view?.providerHost} done={installing.done} error={installing.error} onBack={() => { clearPluginInstallProgress(installing.item.id); setInstalling(null); }} onOpenPlugin={() => { const id = installing.item.id; clearPluginInstallProgress(id); setInstalling(null); openPlugins(id); }} onRetry={() => void startInstall(installing.item)} /> : uploadItem && uploadApp ? <AppMarketDetail item={uploadItem} sourceLabel={t("本地文件")} assistants={s.assistants} busy={uploadBusy} error={error || undefined} iconUrl={uploadApp.manifest.icon ? appUrl(`api/apps/staging/${encodeURIComponent(uploadApp.id)}/icon`) : undefined} onBack={cancelUploadApp} backLabel={t("取消")} onInstall={(opts) => void installUploadApp(opts)} /> : marketAppDetail ? <AppMarketDetail item={marketAppDetail} sourceLabel={sourceName({ id: marketAppDetail.source, name: marketAppDetail.sourceName })} assistants={s.assistants} busy={installBusy} error={error} onBack={() => setMarketAppDetail(null)} onInstall={(opts) => void startInstallApp(marketAppDetail, opts)} /> : marketDetail ? <PluginPreInstallDetail item={marketDetail} sourceLabel={sourceName({ id: marketDetail.source ?? "", name: marketDetail.sourceName ?? "" })} sourceSubtitle={marketDetail.sourceSubtitle} error={error} busy={installBusy} onBack={() => setMarketDetail(null)} onInstall={() => void startInstall(marketDetail)} /> : <div className="plugin-content">{landing}</div>}</section>
+    <section ref={mainRef} className="setmain plugin-main">{waitingForPluginLink ? <div className="plugin-content"><DelayedSkeleton kind="detail" /></div> : s.pluginId ? <PluginDetail id={s.pluginId} /> : installing ? <PluginInstallView item={installing.item} progress={s.pluginInstall[installing.item.id]} host={view?.providerHost} done={installing.done} error={installing.error} onBack={() => { clearPluginInstallProgress(installing.item.id); setInstalling(null); }} onOpenPlugin={() => { const id = installing.item.id; clearPluginInstallProgress(id); setInstalling(null); openPlugins(id); }} onRetry={() => void startInstall(installing.item)} /> : uploadItem && uploadApp ? <AppMarketDetail item={uploadItem} sourceLabel={t("本地文件")} assistants={s.assistants} busy={uploadBusy} error={error || undefined} iconUrl={uploadApp.manifest.icon ? appUrl(`api/apps/staging/${encodeURIComponent(uploadApp.id)}/icon`) : undefined} onBack={cancelUploadApp} backLabel={t("取消")} onInstall={(opts) => void installUploadApp(opts)} /> : marketAppDetail ? <AppMarketDetail item={marketAppDetail} sourceLabel={sourceName({ id: marketAppDetail.source, name: marketAppDetail.sourceName })} assistants={s.assistants} busy={installBusy} error={error} onBack={() => setMarketAppDetail(null)} onInstall={(opts) => void startInstallApp(marketAppDetail, opts)} /> : marketDetail?.lean ? <div className="plugin-content"><DelayedSkeleton kind="detail" /></div>: marketDetail ? <PluginPreInstallDetail item={marketDetail} sourceLabel={sourceName({ id: marketDetail.source ?? "", name: marketDetail.sourceName ?? "" })} sourceSubtitle={marketDetail.sourceSubtitle} error={error} busy={installBusy} onBack={() => setMarketDetail(null)} onInstall={() => void startInstall(marketDetail)} /> : <div className="plugin-content">{landing}</div>}</section>
     {sourceDialog && <SourceDialog sources={sources} refresh={refresh} onClose={() => setSourceDialog(false)} />}
   </main>;
 }

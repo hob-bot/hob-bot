@@ -55,6 +55,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "模型 {ref} 不在已配置的服务商里。": "Model {ref} is not available from a configured provider.",
   "模型 {ref} 不在可分派的模型列表中。": "Model {ref} isn't in this assistant's allowed models.",
   "定时任务不存在：{id}": "Schedule not found: {id}.",
+  "市场里没有这个插件": "This plugin is not in the marketplace.",
   "定时处理失败：{items}": "Failed to create schedules: {items}",
   "我是{assistant}，负责{duty}。": "I am {assistant}, responsible for {duty}.",
   "由 Hob 创建": "created by Hob",

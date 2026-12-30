@@ -618,6 +618,7 @@ export const conversationEn: Record<string, TranslationEntry> = {
   "无法加载对话：{error}": "Couldn't load the conversation: {error}",
   "无法加载群消息：{error}": "Couldn't load group messages: {error}",
   "无法加载档案：{error}": "Couldn't load the profile: {error}",
+  "无法加载定时任务：{error}": "Couldn't load the schedule: {error}",
   "提交失败：{error}": "Couldn't submit: {error}",
   "创建助手失败：{error}": "Couldn't create the assistant: {error}",
   "归档失败：{error}": "Couldn't archive the assistant: {error}",

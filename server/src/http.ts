@@ -8,6 +8,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, write
 import { basename, dirname, extname, join } from "node:path";
 import { findReleaseAsset, readWebVersion } from "./web-release.ts";
 import { Hono, type Context } from "hono";
+import { leanBootstrap, leanCatalogPlugin, leanJob } from "./lean.ts";
 import { runInUserContext } from "./user-context.ts";
 import { getMimeType } from "hono/utils/mime";
 import { streamSSE } from "hono/streaming";
@@ -420,10 +421,12 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
 
   singleAuthRoutes(app, runtime, options.home);
 
+  const lean = (c: Context) => c.req.query("lean") === "1";
   app.get("/api/bootstrap", (c) => {
     const version = options.webDir ? readWebVersion(options.webDir) : undefined;
     const cursor = runtime.events.cursor();
-    return c.json({ ...router.bootstrap(), cursor, ...(version ? { webVersion: version } : {}) });
+    const boot = router.bootstrap();
+    return c.json({ ...(lean(c) ? leanBootstrap(boot, new Date(Date.now() - 24 * 3600_000).toISOString()) : boot), cursor, ...(version ? { webVersion: version } : {}) });
   });
 
   app.get("/api/history/search", async (c) => {
@@ -1335,7 +1338,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       ...(hooks.length ? { hooks } : {}),
       skills: runtime.plugins.store.skills(id),
       autoLogins: readLoginAuto(options.home).filter((entry) => entry.provider === id),
-      services: services.map(({ login: _login, ...service }) => ({ ...service, tools: service.tools.filter(tool => !appOnly(tool) && !hookOnly.has(`${service.name}/${tool.name}`)).map(tool => ({ ...tool, toolName: pluginToolName(id, tool.name), enabled: view.plugin.tools[tool.name]?.enabled !== false })) })),
+      // 参数格式是给模型看的，界面不画，不带（留个空的，旧版 App 要有这一项才认）
+      services: services.map(({ login: _login, ...service }) => ({ ...service, tools: service.tools.filter(tool => !appOnly(tool) && !hookOnly.has(`${service.name}/${tool.name}`)).map(tool => ({ name: tool.name, title: tool.title, description: tool.description, annotations: tool.annotations, inputSchema: {}, toolName: pluginToolName(id, tool.name), enabled: view.plugin.tools[tool.name]?.enabled !== false })) })),
       ...(hasDeclaredProviders ? { providers, providerHost: runtime.providerPlugins.hostStatus() } : {}),
     };
   };
@@ -1529,11 +1533,21 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       return c.json({ error: pluginError(error) }, 400);
     }
   });
+  const catalogPlugins = () => {
+    const store = runtime.plugins.store, installed = store.list();
+    return store.catalog().filter(p => p.error || offersPlugin(options.home, p.manifest)).map(({ path: _path, ...p }) => ({ ...p, ...(p.error ? { error: userError(p.error) } : {}), installed: installed.some(item => item.id === p.id && item.source === p.source), ...(PluginHost.offersVault(p.id, p.manifest) ? { vault: true as const } : {}) }));
+  };
+  app.get("/api/plugins/catalog/:id", async (c) => {
+    try {
+      await runtime.plugins.store.sources.open();
+      const source = c.req.query("source"), item = catalogPlugins().find((one) => one.id === c.req.param("id") && (!source || one.source === source));
+      return item ? c.json(item) : c.json({ error: "市场里没有这个插件" }, 404);
+    } catch (error) { return c.json({ error: pluginError(error) }, 500); }
+  });
   app.get("/api/plugins/catalog", async (c) => {
     try {
       const store = runtime.plugins.store;
       await store.sources.open();
-      const installed = store.list();
       const installedApps = runtime.apps.list();
       const sourceList = store.sources.list();
       const sourceById = new Map(sourceList.map((s) => [s.id, s]));
@@ -1567,7 +1581,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
           ...(source.error ? { error: userError(source.error) } : {}),
           refreshing: store.sources.isRefreshing(source.id),
         })),
-        plugins: store.catalog().filter(p => p.error || offersPlugin(options.home, p.manifest)).map(({ path: _path, ...p }) => ({ ...p, ...(p.error ? { error: userError(p.error) } : {}), installed: installed.some(item => item.id === p.id && item.source === p.source), ...(PluginHost.offersVault(p.id, p.manifest) ? { vault: true } : {}) })),
+        plugins: catalogPlugins().map((item) => lean(c) ? leanCatalogPlugin(item) : item),
         apps,
       });
     } catch (error) { return c.json({ error: pluginError(error) }, 500); }
@@ -2299,6 +2313,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     const ext = extname(file).toLowerCase();
     return c.body(readFileSync(path), 200, { "content-type": ext === ".webp" ? "image/webp" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "image/png", "cache-control": "private, max-age=86400" });
   };
+  app.get("/api/avatars", (c) => c.json(runtime.avatarGen.view()));
   app.get("/api/avatars/:seriesId/runs/:file", (c) => {
     const seriesId = c.req.param("seriesId");
     if (!AVATAR_SERIES_ID.test(seriesId)) return c.json({ error: "文件不存在" }, 404);
@@ -2488,8 +2503,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     }
     const limit = Number(c.req.query("limit") ?? 30);
     const exact = c.req.query("exact") === "1" || c.req.query("exact") === "true";
-    return c.json(
-      jobs.page({
+    const page = jobs.page({
         ...(assistantId ? { assistantId } : {}),
         ...(c.req.query("groupId") ? { groupId: c.req.query("groupId")! } : {}),
         ...(c.req.query("topicId") ? { topicId: c.req.query("topicId")! } : {}),
@@ -2497,8 +2511,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
         ...(status ? { status: status as JobStatus } : {}),
         ...(c.req.query("before") ? { before: c.req.query("before")! } : {}),
         ...(Number.isFinite(limit) ? { limit } : {}),
-      }),
-    );
+      });
+    return c.json(lean(c) ? { ...page, jobs: page.jobs.map(leanJob) } : page);
   });
 
   // 任务详情：从任务会话推导完整过程；在跑时带上任务会话的上下文比例和压缩态
@@ -3443,6 +3457,11 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
     }
+  });
+
+  app.get("/api/routines/:id", (c) => {
+    const routine = store.routine(c.req.param("id"));
+    return routine ? c.json({ routine }) : c.json({ error: `定时任务不存在：${c.req.param("id")}` }, 404);
   });
 
   app.patch("/api/routines/:id", async (c) => {

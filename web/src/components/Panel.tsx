@@ -97,6 +97,7 @@ import {
   type AssistantPick,
   type PanelPage,
   ensureFeedWatch,
+  loadRoutine,
 } from "../store.ts";
 import { cronText, fmtElapsed, fmtWhen, parseCron, routineRunUsage, scheduleCron, timePointText, WEEK, type Schedule } from "../util.ts";
 import { CollapsePanelButton, PanelHead } from "./PanelHead.tsx";
@@ -1409,7 +1410,10 @@ function RoutineEditor({ id }: { id: string }) {
   const place = s.groups.find((group) => group.id === r?.groupId);
   const group = s.groups.find((item) => item.id === (place?.parentId ?? place?.id));
   const [scriptOpen, setScriptOpen] = useState(false);
+  useEffect(() => { if (r?.lean) void loadRoutine(id); }, [id, r?.lean]);
   if (!r) return <Empty>{t("这个定时任务已不存在。")}</Empty>;
+  // 任务内容没到之前不给编辑，不然空的会被存回去
+  if (r.lean) return <DelayedSkeleton kind="list" compact count={3} />;
 
   return (
     <>

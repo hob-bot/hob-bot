@@ -404,7 +404,7 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
   - 打开的应用里「谁能打开」是三段（只有我 / 有密钥的人 / 任何人）；选「有密钥的人」时下面多一组：复制带密钥的链接（复制后提示已复制）、密钥本身（等宽字、默认打码、点眼睛显示）、换一个密钥（先确认发出去的链接都会失效）。应用列表和对话里的应用卡上，「公开」和「凭密钥」都有标记。
   - 打开的应用最上面一行是「图标」（现在的图标和「换图标」），弹层里是预设图标网格（每个都画成最终的样子）、一行底色、上传一张图片和「用默认」；应用列表、右栏、首页应用模块和对话里的应用卡都用同一个小方块（`web/src/components/AppIcon.tsx`）：图片 `object-fit: cover` 填满圆角，预设是白色线条画在带色的方块上。
   - 应用列表（`#/apps`）、打开的应用、对话里的 `app` 卡片和助手资料欄的「应用」都用 `AppSummary.url` 显示和打开，不再写死 `/apps/<id>/`。
-  - 地址打不开（`unavailable`，或者打开列表／设置页时探 `/.hob/ping` 探不通）时不放一个点了打不开的链接，也不嵌 iframe：按钮换成「地址打不开」，点了去设置 → 应用。
+  - 地址打不开（`unavailable`，或者打开这个应用时探它的 `/.hob/ping` 探不通；列表不探，一个应用探不通也不影响别的）时不放一个点了打不开的链接，也不嵌 iframe：按钮换成「地址打不开」，点了去设置 → 应用。
   - 嵌着打开时 iframe 带 `allow-scripts allow-forms allow-same-origin`：私有应用要用自己的 cookie 和 localStorage。应用地址和 Hob 不在同一个站点（主机名最后两段不同）时不嵌，改成新窗口打开，跳站的 iframe 里的 cookie 会被浏览器当第三方 cookie 拦掉。
   - 设置 → 应用只显示，不能改：现在的方式、应用端口、对外地址、探测结果和探不通时的可能原因，四种方式各一段 `config.json`，Caddy 和 nginx 各一段反代样例；同源方式一直显示那句提醒。
   - 打开的应用在地址和输出之间有一组「数据」（浅灰圆角底色，小标题灰字）：今天 / 7 天 / 30 天三列写访问次数和人数，下面一行小字写最近一次访问、请求数和出错数（出错为 0 时不写）、这次运行了多久、7 天重启次数，再下面是一条手写的 14 天访问柱状图（CSS，不加图表库）。没有数据时不画柱子，写「还没有人访问过」；没有网页的应用只显示运行数据。
@@ -1028,6 +1028,7 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
 - 登录：`POST /api/login {password}` → HttpOnly cookie（签名随机 token，密钥是 `config.json` 里的 `cookieSecret`）；App 用 `POST /api/auth/app/password` 拿同样的 token 放进 `Authorization: Bearer`。其余 `/api/*` 都要登录。同一个地址 10 分钟内输错 10 次就回 429。
 - REST（详见 `shared/types.ts` 的 `Api` 注释）：
   - `GET /api/bootstrap` → 助手列表（带最后一句、未读、是否在忙）、全部助手话题摘要（`assistantTopics`）、在跑和最近的任务、定时、未答审批、设置（带 revision）、版本检查结果（`update`，有结果时返回）、可更新插件列表（`pluginUpdates`，只算来自插件源且源版本较新的已安装插件）
+    - **需要什么拿什么**（`server/src/lean.ts`）：网页和新版 App 在 `/api/bootstrap`、`/api/jobs`、`/api/plugins/catalog` 上带 `lean=1`，列表只给画得到的，长的正文点开再取。瘦过的带 `lean: true`：任务没有任务内容、结论只有开头、过程只有最后几行（全的在 `GET /api/jobs/:id/transcript`）；定时任务没有任务内容、检查脚本和历史，运行记录只有最近一次（全的在 `GET /api/routines/:id`）；助手没有长职责和补充提示词（在 `/api/assistants/:id/profile`）；转交只给还在进行的和 24 小时内结束的（别的跟着那一页对话来）；头像生成过程不带（`GET /api/avatars`）；市场条目没有介绍、风险说明和配置（`GET /api/plugins/catalog/:id?source=`）。编辑页见到 `lean` 要先取全的再让改，不然空的会被存回去。不带 `lean` 的照旧给全，旧版 App 靠它。加新的列表字段时先想列表画不画它；同一次打开里已经在取的不要再取一遍
   - `GET /api/settings` / `PUT /api/settings {revision, patch}` → 读 / 按节合并写设置
   - `GET /api/providers` → 已配的服务商、引擎自带的服务商目录、整份设置，以及每个已配置服务商的模型和思考档（`models`，键是服务商 id；内置服务商列出引擎目录里的全部模型）；`POST /api/providers/test` 测试连接（内置服务商发起少量模型调用，兼容接口访问模型列表，失败不保存配置）
   - `PUT /api/models/thinking {ref, levels}` → 存一个模型的自定义思考档（`null` = 恢复默认），返回新 revision 的整份设置和这个模型现在的思考档、`PUT /api/providers/:id`（新建或改，Key 可选留空沿用）、`DELETE /api/providers/:id`、`POST /api/providers/discover {api, baseUrl, apiKey?, id?}`（从兼容接口拉模型列表）、`GET /api/providers/import`（本机能导入的服务商，不带 Key）、`POST /api/providers/import {ids}`（导入所选，同 id 覆盖）

@@ -9119,6 +9119,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       plugins: pluginCatalog.map(p => ({ ...p, source: p.source ?? "official", sourceName: p.sourceName ?? "Hob 官方", installed: pluginViews.some(v => v.plugin.id === p.id && v.plugin.source === (p.source ?? "official")) })),
       apps: pluginAppsCatalog,
     }),
+    catalogPlugin: async (id, source) => {
+      const found = pluginCatalog.find((item) => item.id === id && (!source || (item.source ?? "official") === source));
+      if (!found) throw new Error("市场里没有这个插件");
+      return clone(found);
+    },
     refreshPluginSources: async () => ({ ok: true }),
     addPluginSource: async url => { const source = { id: `source-${pluginSources.length}`, url, name: url }; pluginSources.push(source); return clone(source); },
     deletePluginSource: async id => { const index = pluginSources.findIndex(source => source.id === id); if (index >= 0) pluginSources.splice(index, 1); return { ok: true as const }; },
@@ -10640,6 +10645,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       return { ok: true as const, faces: clone(db.faces) };
     },
     // 头像生成的重试（演示）：见上面的 startAvatarGen
+    avatarGen: async () => clone(db.avatars),
     avatarGenRetry: async (runId) => {
       const previous = db.avatars.runs.find((run) => run.id === runId);
       if (!previous) throw new ApiError(404, "生成记录不存在。");
@@ -11259,6 +11265,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       db.routines.push(r);
       emit({ type: "routine", routine: clone(r) });
       return { routine: clone(r) };
+    },
+    routine: async (id) => {
+      const routine = db.routines.find((item) => item.id === id);
+      if (!routine) throw new Error("定时任务不存在");
+      return { routine: clone(routine) };
     },
     patchRoutine: async (routineId, patch) => {
       const r = db.routines.find((x) => x.id === routineId);

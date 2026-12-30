@@ -284,6 +284,8 @@ export interface State {
   appsSettingsLoading: boolean;
   appsSettingsError: string | null;
   appsProbe: AppsProbe | null;
+  /** 最近打开的那个应用的地址通不通 */
+  appProbe: (AppsProbe & { id: string }) | null;
   backupTick: number;
   settingsTick: number;
   /** 入站 Webhook 变了（设置页按它重拉） */
@@ -614,6 +616,7 @@ function initial(): State {
     appsSettingsLoading: false,
     appsSettingsError: null,
     appsProbe: null,
+    appProbe: null,
     backupTick: 0,
     settingsTick: 0,
     webhookTick: 0,
@@ -1325,6 +1328,7 @@ export const stageBackupRestore = (body: import("../../shared/types.ts").BackupR
 export const cancelBackupRestore = () => api.cancelBackupRestore();
 export const loadPlugins = () => api.plugins();
 export const loadPluginCatalog = () => api.pluginCatalog();
+export const loadCatalogPlugin = (id: string, source?: string) => api.catalogPlugin(id, source);
 export const installPlugin = (id: string, source?: string) => api.installPlugin(id, source);
 export const addPluginSource = (url: string) => api.addPluginSource(url);
 export const deletePluginSource = (id: string) => api.deletePluginSource(id);
@@ -1901,6 +1905,14 @@ function scheduleMermaidPreload() {
   }
 }
 
+const opened = (kind: "job" | "routine", id: string) => state.panelStack.some((page) => page.kind === kind && page.id === id);
+
+/** 列表和首屏给的是瘦身版的任务：正开着详情的那个，手上的全文先留着（详情自己会重取） */
+function keepOpened(job: Job): Job {
+  const old = job.lean && opened("job", job.id) ? state.jobs[job.id] : undefined;
+  return old && !old.lean ? { ...job, lean: undefined, instruction: old.instruction, summary: old.summary, activity: old.activity } : job;
+}
+
 async function loadBootstrap(reconnect = false) {
   try {
     const boot = await api.bootstrap();
@@ -1915,9 +1927,13 @@ async function loadBootstrap(reconnect = false) {
       offline: null,
       assistants: mergeAssistantSummaries(boot.assistants),
       assistantTopics: mergeAssistantTopicSummaries(boot.assistantTopics ?? []),
-      jobs: index(boot.jobs),
+      jobs: index(boot.jobs.map(keepOpened)),
       delegations: index(boot.delegations ?? []),
-      routines: boot.routines,
+      // 正开着编辑的那条先留着手上的全文，下面再重取
+      routines: boot.routines.map((one) => {
+        const old = one.lean && opened("routine", one.id) ? state.routines.find((r) => r.id === one.id) : undefined;
+        return old && !old.lean ? { ...one, lean: undefined, instruction: old.instruction, runs: old.runs, check: old.check, checks: old.checks } : one;
+      }),
       approvals: index(boot.approvals),
       ideas: boot.ideas ?? [],
       ...(reconnect ? {} : { cards: {} }),
@@ -1925,7 +1941,8 @@ async function loadBootstrap(reconnect = false) {
       desktop: boot.desktop ?? null,
       pluginUpdates: boot.pluginUpdates ?? [],
       appUpdates: boot.appUpdates ?? [],
-      avatarGen: applyAvatarGenView(boot.avatars ?? { generated: [], runs: [], series: [], seriesErrors: [] }),
+      // 生成过程不在首屏里，系列页自己取
+      avatarGen: applyAvatarGenView({ ...(boot.avatars ?? { generated: [], series: [], seriesErrors: [] }), runs: boot.avatars?.runs.length ? boot.avatars.runs : state.avatarGen.runs }),
       faces: applyFaces(boot.faces ?? []),
       // 登记表到了：开着的系列子页按真正的名字重算一遍标题（启动时登记表还没到，可能算成了火苗的名字）
       ...(state.sub?.kind === "avatarSeries" ? { sub: { ...state.sub, title: avatarName(getAvatarSeries(state.sub.id)) } } : {}),
@@ -2016,6 +2033,8 @@ async function loadBootstrap(reconnect = false) {
     // 刷新前开着的任务页：内容要自己拉
     const top = state.panelStack.at(-1);
     if (top?.kind === "job") void loadTranscript(top.id);
+    if (reconnect && top?.kind === "routine" && state.routines.some((r) => r.id === top.id && !r.lean)) void loadRoutine(top.id);
+    if (state.sub?.kind.startsWith("avatarSeries")) void loadAvatarRuns();
     if (top?.kind === "turn") void loadTurnTranscript(top.assistantId, top.itemId, { topicId: top.topicId, groupId: top.groupId });
     if (top?.kind === "jobs" && !state.worklog) void loadWorklog();
     if (top?.kind === "watch") void loadFeedWatch();
@@ -2572,6 +2591,8 @@ export function isTargetUnread(target: string): boolean {
 
 /** 页面在前台且聚焦正看着某个对话时才静默该对话推送（服务端根据这个决定）。状态未变不重复发；force 用于 SSE 重连补报。 */
 export function reportVisibility(opts?: { force?: boolean; visible?: boolean; keepalive?: boolean }): void {
+  // 刚打开页面：等实时连接接上时一起报（那次是 force），不先报一遍
+  if (!lastReportedVisibility && !opts?.force) return;
   const visible = opts?.visible ?? pageVisible();
   const target = activeTarget(state);
   // 换了对话（或刚打开页面）：通知中心里这个对话的通知收掉，用户已经在这儿看着了
@@ -2826,7 +2847,7 @@ export async function selectGroup(id: string, nav = true, keepStack = false, for
     set((s) => ({ groups: s.groups.map((x) => (x.id === id ? { ...x, unread: 0 } : x)) }));
     void api.markGroupRead(id).catch(() => {});
   }
-  if (!skipLoad && !opensTopics) await loadGroupItems(id);
+  if (!skipLoad && !opensTopics) await openGroupItems(id);
 }
 
 /** 手机上从话题列表进综合：还是这个群，手机切到对话页。 */
@@ -3027,24 +3048,32 @@ export async function select(id: string, nav = true, keepStack = false, forceCha
     markAssistantRead(id);
   }
   if (!opensTopics) {
-    await Promise.all([skipLoad ? Promise.resolve() : loadItems(id), loadProfile(id)]);
+    await Promise.all([skipLoad ? Promise.resolve() : openItems(id), openProfile(id)]);
   }
 }
+
+/** 刷新页面时对话区先露出来就开始取了，随后选中这段对话的等这一次，不再取一遍 */
+const firstLoads = new Map<string, Promise<void>>();
+function openItems(id: string, topicId?: string): Promise<void> {
+  const key = assistantSessionKey(id, topicId);
+  return (state.itemPages[key]?.initLoading && firstLoads.get(key)) || loadItems(id, topicId);
+}
+const openGroupItems = (id: string): Promise<void> => (state.groupPages[id]?.initLoading && firstLoads.get(`group:${id}`)) || loadGroupItems(id);
 
 /** 窄屏停在话题列表时跳过了对话消息预拉；切回宽屏直接露出对话区时补拉一次，避免空消息区。 */
 export function ensureVisibleChatLoaded() {
   if (state.gsel) {
     if (state.groupItems[state.gsel] === undefined && !state.groupPages[state.gsel]?.initLoading) {
-      void loadGroupItems(state.gsel);
+      firstLoads.set(`group:${state.gsel}`, loadGroupItems(state.gsel));
     }
     return;
   }
   if (state.sel && !state.newTopic) {
     const key = assistantSessionKey(state.sel, state.tsel);
     if (state.items[key] === undefined && !state.itemPages[key]?.initLoading) {
-      void loadItems(state.sel, state.tsel ?? undefined);
+      firstLoads.set(key, loadItems(state.sel, state.tsel ?? undefined));
     }
-    if (!state.profiles[state.sel]) void loadProfile(state.sel);
+    if (!state.profiles[state.sel]) void openProfile(state.sel);
   }
 }
 
@@ -3079,7 +3108,7 @@ export async function openAssistantTopic(aid: string, tid: string, nav = true, k
   if (topic && (topic.unread > 0 || hasUnseenSessionEnd(aid, tid, topic.readAt))) {
     markAssistantTopicRead(aid, tid);
   }
-  await Promise.all([skipLoad ? Promise.resolve() : loadItems(aid, tid), loadProfile(aid)]);
+  await Promise.all([skipLoad ? Promise.resolve() : openItems(aid, tid), openProfile(aid)]);
 }
 
 /** 点「创建新话题」进入空白新话题页（此时不发创建请求；未发送离开不留空话题）。 */
@@ -3466,14 +3495,23 @@ export function loadNewerGroupItems(id: string, retry = false): Promise<void> {
   return work;
 }
 
-export async function loadProfile(id: string) {
-  try {
-    const p = await api.profile(id);
-    set((s) => ({ profiles: { ...s.profiles, [id]: p } }));
-  } catch (e) {
-    set({ notice: t("无法加载档案：{error}", { error: errText(e) }) });
-  }
+const profileLoads = new Map<string, Promise<void>>();
+
+export function loadProfile(id: string): Promise<void> {
+  const work = (async () => {
+    try {
+      const p = await api.profile(id);
+      set((s) => ({ profiles: { ...s.profiles, [id]: p } }));
+    } catch (e) {
+      set({ notice: t("无法加载档案：{error}", { error: errText(e) }) });
+    }
+  })().finally(() => { if (profileLoads.get(id) === work) profileLoads.delete(id); });
+  profileLoads.set(id, work);
+  return work;
 }
+
+/** 打开对话时用：已经在取的就等那一次（改动之后要重取的直接用 loadProfile） */
+const openProfile = (id: string) => profileLoads.get(id) ?? loadProfile(id);
 
 /* ---------------- 发消息 ---------------- */
 
@@ -4348,6 +4386,16 @@ export async function createRoutine(body: Omit<Routine, "id" | "createdAt" | "ru
   }
 }
 
+/** 列表里的定时任务不带任务内容和检查脚本，打开时取全的。 */
+export async function loadRoutine(id: string) {
+  try {
+    const { routine } = await api.routine(id);
+    set((s) => ({ routines: upsert(s.routines, routine) }));
+  } catch (e) {
+    set({ notice: t("无法加载定时任务：{error}", { error: errText(e) }) });
+  }
+}
+
 export async function deleteRoutine(id: string) {
   try {
     await api.deleteRoutine(id);
@@ -4437,6 +4485,9 @@ export async function createAssistantFace(assistantId: string): Promise<{ error:
     return { error: errText(e) };
   }
 }
+
+/** 头像的生成过程：系列页打开时才取。 */
+export const loadAvatarRuns = () => avatarViewCall(() => api.avatarGen());
 
 /** 头像生成的重试：失败返回原因（接口原话），成功返回 null；进度靠 avatar-gen 事件推进。 */
 export async function retryAvatarGen(runId: string): Promise<string | null> {
@@ -4862,7 +4913,7 @@ function applyJobsPage(page: JobsPage, assistantId: string | null, status: JobSt
     const jobs = s.worklog && s.worklog.assistantId === assistantId && s.worklog.status === status ? [...s.worklog.jobs, ...page.jobs.filter((job) => !known.has(job.id))] : page.jobs;
     return {
       worklog: { jobs, assistantId, status, hasMore: page.hasMore, loading: false },
-      jobs: { ...s.jobs, ...index(page.jobs) },
+      jobs: { ...s.jobs, ...index(page.jobs.map(keepOpened)) },
     };
   });
 }
@@ -5675,30 +5726,33 @@ export async function runStorageCleanup(): Promise<CleanupRunResult | null> {
 
 const PROBE_TIMEOUT_MS = 6_000;
 
-/**
- * 去应用地址的 /.hob/ping 探一下：探得通说明浏览器到得了应用（端口映射、反代、证书都对）。
- * 结果放进 store，应用的「打开」按钮据此换成「地址打不开」。
- */
-export async function probeApps() {
-  await loadAppsSettings();
-  const info = state.appsSettings;
-  if (!info?.probe) { set({ appsProbe: null }); return; }
-  if (MOCK) {
-    // 演示里 ?mock=1&appsProbe=bad 看探不通的样子
-    set({ appsProbe: params.get("appsProbe") === "bad"
-      ? { ok: false, at: new Date().toISOString(), error: t("连接超时（6 秒）") }
-      : { ok: true, at: new Date().toISOString() } });
-    return;
-  }
+/** 去应用地址的 /.hob/ping 探一下：探得通说明浏览器到得了应用（端口映射、反代、证书都对）。 */
+async function ping(url: string): Promise<AppsProbe> {
+  const at = new Date().toISOString();
+  // 演示里 ?mock=1&appsProbe=bad 看探不通的样子
+  if (MOCK) return params.get("appsProbe") === "bad" ? { ok: false, at, error: t("连接超时（6 秒）") } : { ok: true, at };
   try {
-    const response = await fetch(info.probe, { mode: "cors", cache: "no-store", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+    const response = await fetch(url, { mode: "cors", cache: "no-store", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     const body = (await response.json().catch(() => null)) as { hob?: unknown } | null;
-    set({ appsProbe: response.ok && body?.hob === true ? { ok: true, at: new Date().toISOString() } : { ok: false, at: new Date().toISOString(), error: t("地址回了 {status}，不是 Hob 的应用地址。", { status: response.status }) } });
+    return response.ok && body?.hob === true ? { ok: true, at } : { ok: false, at, error: t("地址回了 {status}，不是 Hob 的应用地址。", { status: response.status }) };
   } catch (error) {
     // 浏览器只给一句 Failed to fetch：网络不通、连接被拒、跨源被拦都是这句，原因留给设置页上的那几条
     const timeout = error instanceof DOMException && error.name === "TimeoutError";
-    set({ appsProbe: { ok: false, at: new Date().toISOString(), error: timeout ? t("6 秒内没有回应。") : t("请求没有成功。") } });
+    return { ok: false, at, error: timeout ? t("6 秒内没有回应。") : t("请求没有成功。") };
   }
+}
+
+/** 设置 → 应用：拿一个应用的地址试配置对不对，结果只在那一页用。 */
+export async function probeApps() {
+  await loadAppsSettings();
+  const url = state.appsSettings?.probe;
+  set({ appsProbe: url ? await ping(url) : null });
+}
+
+/** 打开一个应用时探它自己的地址，不影响别的应用。 */
+export async function probeApp(id: string, url: string) {
+  const result = await ping(new URL(".hob/ping", url).href);
+  set({ appProbe: { id, ...result } });
 }
 
 export function openApps() {
@@ -6240,7 +6294,7 @@ export function openGroupSheet(id: string) {
 
 export function openAssistantSheet(id: string) {
   set({ sel: id, tsel: null, sheet: true, panelStack: [] });
-  if (!state.profiles[id]) void loadProfile(id);
+  if (!state.profiles[id]) void openProfile(id);
 }
 
 export function closeSheet() {

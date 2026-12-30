@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   openAppId: null as string | null,
   appLog: null as AppLogLine[] | null,
   appKey: null as { id: string; key: string; url?: string } | null,
-  appsProbe: null as { ok: boolean; at: string; error?: string } | null,
+  appProbe: null as { id: string; ok: boolean; at: string; error?: string } | null,
 }));
 
 vi.mock("react-dom", async () => {
@@ -26,7 +26,7 @@ vi.mock("../store.ts", () => ({
   useAppSelect: <T,>(fn: (s: typeof state) => T) => fn(state),
   shallow: Object.is,
   closeApp: vi.fn(), controlApp: vi.fn(), deleteApp: vi.fn(), getAppsListScroll: () => 0, goHome: vi.fn(), openApp: vi.fn(),
-  openSettingsSection: vi.fn(), probeApps: vi.fn(), loadPluginCatalog: vi.fn(), publishApp: vi.fn(),
+  openSettingsSection: vi.fn(), probeApp: vi.fn(), loadPluginCatalog: vi.fn(), publishApp: vi.fn(),
   setAppAccess: vi.fn(), setAppAutostart: vi.fn(), setAppsFilter: vi.fn(), setAppsListScroll: vi.fn(), setNotice: vi.fn(), showAppInChat: vi.fn(), loadAppKey: vi.fn(), resetAppKey: vi.fn(),
 }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }));
@@ -65,7 +65,7 @@ beforeEach(() => {
   state.openAppId = null;
   state.appLog = null;
   state.appKey = null;
-  state.appsProbe = null;
+  state.appProbe = null;
   state.appsFilter = null;
 });
 
@@ -112,7 +112,7 @@ describe("应用", () => {
   it("探测不通时，地址好的应用也换成「地址打不开」", () => {
     state.openAppId = "daka";
     state.appLog = [];
-    state.appsProbe = { ok: false, at: new Date().toISOString(), error: "连接超时" };
+    state.appProbe = { id: "daka", ok: false, at: new Date().toISOString(), error: "连接超时" };
     const html = renderToStaticMarkup(<Apps narrow={false} />);
     expect(html).not.toContain("<iframe");
     expect(html).toContain("连接超时");

@@ -12,7 +12,7 @@ import { Icon } from "../icons.tsx";
 import { MOCK_HOST, mockAppHtml } from "../mock-apps.ts";
 import { Avatar } from "../sprites.tsx";
 import {
-  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openPlugins, openSettingsSection, probeApps, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppIcon, setAppsFilter, setAppsListScroll, setNotice, setText, showAppInChat, updateMarketApp, useApp, useAppSelect,
+  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppIcon, setAppsFilter, setAppsListScroll, setNotice, setText, showAppInChat, updateMarketApp, useApp, useAppSelect,
   type AppsProbe,
 } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
@@ -32,8 +32,8 @@ function hobOrigin(): string {
   return typeof location === "undefined" ? "" : location.origin;
 }
 
-/** 地址打不开：服务端算不出地址，或者去探过、探不通。这时不放一个点了打不开的链接，也不嵌 iframe。 */
-function broken(app: AppSummary, probe: AppsProbe | null): boolean {
+/** 地址打不开：服务端算不出地址，或者打开它时探过、探不通（列表不探）。这时不放一个点了打不开的链接，也不嵌 iframe。 */
+function broken(app: AppSummary, probe?: AppsProbe | null): boolean {
   if (!app.web) return false;
   return Boolean(app.unavailable) || !app.url || probe?.ok === false;
 }
@@ -143,8 +143,6 @@ function AppWhere({ app }: { app: AppSummary }) {
 export function Apps({ narrow, tab }: { narrow: boolean; tab?: boolean }) {
   const s = useApp();
   const listRef = useRef<HTMLElement>(null);
-  // 列表打开时先探一下应用地址：探不通就把「打开」换成「地址打不开」
-  useEffect(() => { void probeApps(); }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -251,7 +249,7 @@ export function Apps({ narrow, tab }: { narrow: boolean; tab?: boolean }) {
 function AppRow({ app }: { app: AppSummary }) {
   const s = useApp();
   const address = appAddress(app);
-  const off = broken(app, s.appsProbe);
+  const off = broken(app);
   const update = (s.appUpdates ?? []).find((u) => u.id === app.id);
   return (
     <button className="app-row" onClick={() => openApp(app.id)}>
@@ -369,7 +367,8 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
   const canPublish = !app.computer && (!app.source || Boolean(app.source.modified));
   const assistant = s.assistants.find((a) => a.id === app.assistantId);
   const address = appAddress(app);
-  const off = broken(app, s.appsProbe);
+  const probe = s.appProbe?.id === app.id ? s.appProbe : null;
+  const off = broken(app, probe);
   const html = MOCK ? mockAppHtml(app.id) : undefined;
   const running = app.status === "running";
   const copy = () => void copyText(app.url ?? "").then((ok) => setNotice(ok ? t("已复制") : t("复制失败：浏览器不允许写入剪贴板")));
@@ -380,6 +379,9 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
     setUpdateDialogOpen(false);
     setMarketErr(null);
   }, [app.id]);
+  // 打开这一个时才探：浏览器到不了它的地址，就换成一句说明，不留一块打不开的网页
+  const reach = app.web && app.status === "running" && !app.unavailable ? app.url : undefined;
+  useEffect(() => { if (reach) void probeApp(app.id, reach); }, [app.id, reach]);
   const shot = MOCK && typeof location !== "undefined" ? new URLSearchParams(location.search).get("appShot") : null;
   const shotDone = useRef(false);
   useEffect(() => {
@@ -575,10 +577,13 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
       {off ? (
         <div className="app-frame-off app-frame-broken">
           <div className="app-broken-t">{away(app) ? t("电脑离线") : t("地址无法打开")}</div>
-          <p className="app-frame-why">{brokenWhy(app, s.appsProbe)}</p>
+          <p className="app-frame-why">{brokenWhy(app, probe)}</p>
           {away(app)
             ? <button className="hob-btn" onClick={() => openSettingsSection("computers")}>{t("查看电脑")}</button>
-            : <button className="hob-btn" onClick={() => openSettingsSection("apps")}>{t("在设置中查看配置方法")}</button>}
+            : <>
+                {reach ? <button className="hob-btn" onClick={() => void probeApp(app.id, reach)}>{t("重试")}</button> : null}
+                <button className="hob-btn" onClick={() => openSettingsSection("apps")}>{t("在设置中查看配置方法")}</button>
+              </>}
         </div>
       ) : !running ? <p className="app-frame-off">{t("应用没在运行")}</p>
       : !html && !canEmbed(app, hobOrigin()) ? (
@@ -614,7 +619,7 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
         {narrow ? null : <Status app={app} />}
         <span className="app-open-actions">
           {app.web && off && !away(app) ? (
-            <button className="hob-btn app-open-go" title={brokenWhy(app, s.appsProbe)} onClick={() => openSettingsSection("apps")}>
+            <button className="hob-btn app-open-go" title={brokenWhy(app, probe)} onClick={() => openSettingsSection("apps")}>
               <Icon name="info" size={15} />{narrow ? null : <span>{t("地址无法打开")}</span>}
             </button>
           ) : app.web && running && !off ? (
@@ -1079,7 +1084,6 @@ function AppKey({ app }: { app: AppSummary }) {
 /** 对话里的应用卡：助手启动一个应用时发的那张。内容按 appId 从应用列表实时取，状态变了卡片跟着变。 */
 export const AppCard = memo(function AppCard({ appId, fresh, itemId }: { appId: string; fresh: boolean; itemId: string }) {
   const app = useAppSelect((s) => s.apps.find((entry) => entry.id === appId));
-  const probe = useAppSelect((s) => s.appsProbe);
   if (!app) {
     return (
       <div className={`hov${fresh ? " enter" : ""}`} data-item-id={itemId}>
@@ -1087,7 +1091,7 @@ export const AppCard = memo(function AppCard({ appId, fresh, itemId }: { appId: 
       </div>
     );
   }
-  const off = broken(app, probe);
+  const off = broken(app);
   const address = appAddress(app);
   const open = () => openApp(app.id, true);
   return (
@@ -1124,12 +1128,11 @@ const SHOT_VIEW_WIDTH = 1024;
 
 /** 应用网页的缩略图（按电脑宽度排好再缩进框里，不能点，不出滚动条）；没网页、没在跑、地址打不开的不画。延迟至返回退场动画后挂载 iframe，防止返回首页瞬间并发初始化多个同源 iframe。 */
 export function AppShot({ app, className }: { app: AppSummary; className: string }) {
-  const probe = useAppSelect((s) => s.appsProbe);
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const html = MOCK ? mockAppHtml(app.id) : undefined;
-  const shot = Boolean(app.web) && app.status === "running" && !broken(app, probe) && (MOCK ? Boolean(html) : canEmbed(app, hobOrigin()));
+  const shot = Boolean(app.web) && app.status === "running" && !broken(app) && (MOCK ? Boolean(html) : canEmbed(app, hobOrigin()));
   useEffect(() => {
     if (!shot) {
       setReady(false);
@@ -1166,6 +1169,7 @@ export function AppShot({ app, className }: { app: AppSummary; className: string
         <iframe
           tabIndex={-1}
           scrolling="no"
+          loading="lazy"
           sandbox={html ? "" : "allow-scripts allow-forms allow-same-origin"}
           title=""
           style={{ width: SHOT_VIEW_WIDTH, height: size!.height / scale, transform: `scale(${scale})` }}
@@ -1186,7 +1190,7 @@ export function AssistantApps({ apps, showAssistant = false }: { apps: AppSummar
           key={app.id}
           leading={<AppIcon app={app} size={24} />}
           title={app.name}
-          detail={<>{showAssistant ? <>{s.assistants.find((a) => a.id === app.assistantId)?.name ?? app.assistantId} · </> : null}<Status app={app} />{app.autostart ? null : <> · {t("手动启动")}</>}{app.web && !away(app) ? (broken(app, s.appsProbe) ? <span className="app-broken"> · {t("地址无法打开")}</span> : <span className="app-addr"> · {appAddress(app)}</span>) : null}</>}
+          detail={<>{showAssistant ? <>{s.assistants.find((a) => a.id === app.assistantId)?.name ?? app.assistantId} · </> : null}<Status app={app} />{app.autostart ? null : <> · {t("手动启动")}</>}{app.web && !away(app) ? (broken(app) ? <span className="app-broken"> · {t("地址无法打开")}</span> : <span className="app-addr"> · {appAddress(app)}</span>) : null}</>}
           onClick={() => openApp(app.id, true)}
         />
       ))}
