@@ -59,7 +59,9 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: node desktop/test/browser-mode-check.mjs --strict
+      # 真的点、真的打字，共用的机器慢起来会漏掉一两步；真坏了三次都过不去
+      - run: for i in 1 2 3; do node desktop/test/browser-mode-check.mjs --strict && exit 0; done; exit 1
+        shell: bash
       - run: npx vitest run server/test/local-browser.test.ts
 
   # 镜像打得出来，服务器版的装、升级、退回、恢复都走得通

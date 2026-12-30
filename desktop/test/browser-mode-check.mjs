@@ -46,7 +46,7 @@ const out = { platform: process.platform };
 try {
   const { port } = await new Promise((resolve, reject) => { service.once("message", resolve); service.once("exit", () => reject(new Error(`服务没有起来：${log}`))); });
   const api = async (method, url, body) => { const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { ...auth, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: res.status, body: res.headers.get("content-type")?.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer()) }; };
-  const open = (url) => { const ws = new WebSocket(`ws://127.0.0.1:${port}${url}`, { headers: auth }); return new Promise((resolve, reject) => { ws.once("open", () => resolve(ws)); ws.once("error", reject); }); };
+  const open = (url, onMessage) => { const ws = new WebSocket(`ws://127.0.0.1:${port}${url}`, { headers: auth }); if (onMessage) ws.on("message", onMessage); return new Promise((resolve, reject) => { ws.once("open", () => resolve(ws)); ws.once("error", reject); }); };
   const health = (await api("GET", "/api/health")).body;
   out.mode = health.mode; out.capabilities = health.capabilities; out.execStatus = (await api("POST", "/api/screens/hob/exec", { command: "id" })).status;
   let started = Date.now();
@@ -70,12 +70,11 @@ try {
   const ask = async (expression) => (await agent.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, session)).result?.value;
 
   // 人那一头：最小的 VNC 客户端
-  const vnc = await open("/vnc/hob");
   let stage = 0, frames = 0, bytes = 0;
   // SHOTS=目录 时把画面存下来，改工具条和弹框的样子时看
   const latest = {}, save = (name) => { if (process.env.SHOTS) for (const [part, data] of Object.entries(latest)) fs.writeFileSync(path.join(process.env.SHOTS, `${name}-${part}.jpg`), data); };
   const keep = (data) => { for (let at = 4, left = data.readUInt16BE(2); left > 0; left--) { const top = data.readUInt16BE(at + 2); at += 12; if (data[at] === 0x80) { at += 4; continue; } let size = 0, i = 0; for (; i < 3; i++) { const byte = data[at + 1 + i]; size |= (i === 2 ? byte : byte & 127) << (7 * i); if (i === 2 || !(byte & 128)) break; } at += 2 + i; latest[top ? "page" : "bar"] = Buffer.from(data.subarray(at, at + size)); at += size; } };
-  vnc.on("message", (data) => {
+  const vnc = await open("/vnc/hob", function (data) { const vnc = this;
     if (stage === 0) vnc.send(Buffer.from("RFB 003.008\n"));
     else if (stage === 1 || stage === 2) vnc.send(Buffer.from([1]));
     else if (stage === 3) { out.size = `${data.readUInt16BE(0)}x${data.readUInt16BE(2)}`; vnc.send(Buffer.from([3, 0, 0, 0, 0, 0, 5, 0, 3, 32])); }
@@ -89,7 +88,9 @@ try {
   const key = (down, keysym) => { const data = Buffer.from([4, down, 0, 0, 0, 0, 0, 0]); data.writeUInt32BE(keysym, 4); vnc.send(data); };
   const tap = (...keys) => { for (const k of keys) key(1, k); for (const k of keys.reverse()) key(0, k); };
   const type = (text) => { for (const char of text) tap(char.charCodeAt(0)); };
-  await sleep(400);
+  // 机器慢时画面要几秒才接通，没接通就点，后面全部落空
+  if (!await until(() => frames, 20_000)) throw new Error("画面没有接通");
+  await sleep(200);
 
   await click(900, 22); type(base); tap(0xff0d);
   out.addressBar = await until(async () => (await ask("document.title")) === "main");
