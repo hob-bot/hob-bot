@@ -371,7 +371,12 @@ export class BrowserView {
     if (result.value) for (const viewer of this.viewers) viewer.clipboard(result.value);
   }
 
-  paste(text) { return this.cdp.send("Input.insertText", { text }, this.focus ?? this.page); }
+  /** 和看画面的人打的字排同一个队：不排的话，网页处理得慢时会插进还没打完的字里 */
+  paste(text) {
+    const done = (this.keys ?? Promise.resolve()).then(() => this.cdp.send("Input.insertText", { text }, this.focus ?? this.page));
+    this.keys = done.catch(quiet);
+    return done;
+  }
 
   /** desktopd 的 actions（桌面坐标，和 VNC 一样） */
   async act(action) {

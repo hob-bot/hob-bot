@@ -95,9 +95,10 @@ try {
   out.addressBar = await until(async () => (await ask("document.title")) === "main");
   out.viewport = await ask("innerWidth+'x'+innerHeight");
   { const from = frames, sum = bytes; await sleep(2000); out.fps = Math.round((frames - from) / 2); out.mbPerSecond = Number(((bytes - sum) / 2e6).toFixed(2)); }
-  await inPage(100, 35); type("Hello, a@b.c"); await sleep(200);
+  // 网页处理按键慢的时候，粘贴也要接在打的字后面
+  await ask("i.onkeydown=()=>{for(const t=Date.now();Date.now()-t<60;);}"); await inPage(100, 35); type("Hello, a@b.c"); await sleep(200);
   await api("POST", "/api/screens/hob/paste", { text: "你好" });
-  out.typed = await until(async () => { const value = await ask("i.value"); return value?.endsWith("你好") && value; });
+  out.typed = await until(async () => { const value = await ask("i.value"); return value?.endsWith("你好") && value; }); await ask("i.onkeydown=null");
   tap(0xffe3, 97); tap(0xffe3, 99); await until(() => out.copied, 2000); tap(0xff08); await sleep(200);
   out.cleared = (await ask("i.value")) === "";
   await inPage(60, 85); out.clicked = (await ask("window.n")) === 1;
