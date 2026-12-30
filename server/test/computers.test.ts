@@ -93,6 +93,17 @@ describe("在用户的电脑上执行", () => {
     await new Promise((done) => setTimeout(done, 200));
     long.kill("SIGTERM");
     expect(await over).toMatchObject({ code: null, signal: "SIGTERM" });
+    // 命令打开的程序还开着：命令照样算结束，那个程序不受影响，断开也不杀它
+    const opened = Date.now(), left = await output(sh(link, "sleep 30 & echo $!"));
+    expect(Date.now() - opened).toBeLessThan(5000);
+    const pid = Number(left.out.toString());
+    expect(() => process.kill(pid, 0)).not.toThrow();
+    process.kill(pid);
+    // 结束以后还在往外写的，叫停照样停
+    const noisy = sh(link, "while true; do echo 响; sleep 0.02; done & echo 好了"), stopped = output(noisy);
+    await new Promise((done) => noisy.once("exit", done));
+    noisy.kill("SIGKILL");
+    expect((await stopped).code).toBe(0);
     await expect(output(sh(link, "true", { cwd: join(root, "没有") }))).rejects.toThrow("电脑上没有这个文件夹");
     expect((await output(sh(link, "pwd", { cwd: join(root, "新建", "两层"), mkdir: true }))).out.toString()).toBe(`${join(root, "新建", "两层")}\n`);
     await expect(output(link.spawn("no-such-program", [], { cwd: root, env: {} }))).rejects.toThrow("ENOENT");

@@ -617,6 +617,13 @@ describe("外部编程助手任务（ACP）", () => {
       const promptOf = () => buildSystemPrompt(hob.runtime.store, "hob", { timezone: "Asia/Shanghai", locale: "zh", aboutYou: { name: "", language: "", other: "" }, memory: "local", codingAgents: hob.runtime.computers.codingAgents("hob") } as never);
       expect(promptOf()).toContain("现在一个都没有开启。");
       expect(visibleSkills(hob.runtime, "hob").map(({ name }) => name)).toContain("hob-coding-agents");
+      // 操作应用界面的那份只在接入了 Mac 或 Windows 时有
+      const appsSkill = () => visibleSkills(hob.runtime, "hob").some(({ name }) => name === "hob-computer-apps"), real = hob.runtime.computers.usable.bind(hob.runtime.computers);
+      for (const platform of ["linux", "darwin", "win32"] as const) {
+        hob.runtime.computers.usable = (id) => real(id).map((one) => ({ ...one, platform }));
+        expect(appsSkill()).toBe(platform !== "linux");
+      }
+      hob.runtime.computers.usable = real;
 
       // 离线了还列着，每轮带的状态里写明离线
       expect(nowBlock(hob.runtime, "hob")).not.toContain("离线的电脑");
