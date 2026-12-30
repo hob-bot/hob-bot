@@ -3,6 +3,7 @@
 // 标签和地址栏是另一个页面（工具条），拼在画面上方；网页弹框和选文件也画在这里，因为系统控件不会出现在截流里。
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import zlib from "node:zlib";
 import { WebSocket } from "ws";
 
@@ -364,10 +365,11 @@ export class BrowserView {
     const combo = this.modifiers & 6, edit = combo && down ? EDIT[key.toLowerCase()] : undefined;
     // 复制要赶在剪切把字删掉之前读
     if (edit === "copy" || edit === "cut") await this.copy(session);
-    await this.cdp.send("Input.dispatchKeyEvent", {
+    // 按键弹出对话框的，要等框关掉才有回音：最多等一秒，不然后面的字打不进框里
+    await Promise.race([sleep(1000), this.cdp.send("Input.dispatchKeyEvent", {
       type: down ? (text && !combo ? "keyDown" : "rawKeyDown") : "keyUp", key, windowsVirtualKeyCode: code, modifiers: this.modifiers,
       ...(down && text && !combo ? { text } : {}), ...(edit ? { commands: [edit] } : {}),
-    }, session).catch(quiet);
+    }, session).catch(quiet)]);
   }
 
   /** 屏幕里复制的字送回正在看的人那边 */
@@ -494,7 +496,11 @@ export class BrowserView {
           if (buffer.length < used) return;
           if (buffer[0] === 3) { wanted = true; viewer.push(!buffer[1]); }
           else if (buffer[0] === 4) this.keys = (this.keys ?? Promise.resolve()).then(this.key.bind(this, Boolean(buffer[1]), buffer.readUInt32BE(4))).catch(quiet);
-          else if (buffer[0] === 5) this.pointer(buffer[1], buffer.readUInt16BE(2), buffer.readUInt16BE(4));
+          else if (buffer[0] === 5) {
+            const at = [buffer[1], buffer.readUInt16BE(2), buffer.readUInt16BE(4)];
+            // 点网页也排在打的字后面，不然没打完的字会落到新点的框里。工具条不排：网页弹了框，按键要等框关掉才有回音
+            if (at[2] < this.barHeight) this.pointer(...at); else this.keys = (this.keys ?? Promise.resolve()).then(() => this.pointer(...at)).catch(quiet);
+          }
           else if (buffer[0] === 150) { continuous = Boolean(buffer[1]); viewer.push(); }
         }
         if (stage < 3) stage++;
