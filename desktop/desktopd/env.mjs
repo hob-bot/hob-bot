@@ -258,6 +258,13 @@ export function screenExecEnv(screen, extraEnv, opts = {}) {
   return env;
 }
 
+/** 浏览器模式：家目录、PATH 都是用户自己的，只去掉 Hob 的变量和桌面会话，不让它在用户的屏幕上弹窗口。 */
+export function browserEnv(baseEnv, { tz, lang }) {
+  const skip = new Set(["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "NODE_CHANNEL_FD", "NODE_OPTIONS"]);
+  const env = Object.fromEntries(Object.entries(baseEnv).filter(([key, value]) => value !== undefined && !skip.has(key) && !isStrippedBaseEnvKey(key)));
+  return { ...env, TZ: tz, LANG: lang.LANG, LANGUAGE: lang.LANGUAGE };
+}
+
 /**
  * 仅限 tint2（dock 进程）使用的环境：包含本屏最小权限的 DESKTOP_DOCK_TOKEN 与 DESKTOP_PORT，
  * 仍彻底剥离总令牌 DESKTOP_TOKEN 及全部 HOB_* 内部变量。

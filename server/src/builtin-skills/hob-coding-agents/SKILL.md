@@ -3,7 +3,7 @@ name: hob-coding-agents
 description: 用户点名要用 Claude Code、Codex、Antigravity CLI（agy）、pi 这类编程助手，把任务交给它之前读：选哪台电脑和目录、用哪个模型、交接写什么、怎么验收和返工、用不了时怎么办。
 metadata:
   title: 把任务交给编程助手
-  checked: 2026-12-26 17:35
+  checked: 2026-12-30 16:00
   sources: server/src/computers/coding-agents.ts server/src/agent-session.ts server/src/agent-options.ts server/src/pi-session.ts server/src/setup-cards.ts
 ---
 
@@ -45,7 +45,7 @@ metadata:
 ## 用不了的时候
 
 - **还没开启**：照样填 `agent`。Hob 会先看它在那台电脑上能不能用，能用就发卡片请用户开启；他点了以后结果回到对话，你再派一次。
-- **没有安装、版本太旧、没有登录、没有配好模型**：工具会说明是哪一种。告诉用户，问他要不要你在那台电脑上帮他装好或更新（登录要他自己来），换一个，还是由你来做。
+- **没有安装、版本太旧、没有登录、没有配好模型**：工具会说明是哪一种。说那台电脑暂时没有响应的，是连接断着，过一会儿再试，不是没装。告诉用户，问他要不要你在那台电脑上帮他装好或更新（登录要他自己来），换一个，还是由你来做。
 - **电脑离线**：告诉用户，等他恢复连接或者另作决定。
 - **做到一半失败**：看任务写的原因。额度用完、登录失效是用户账号的事，告诉他；电脑断线的，连回来以后用 `reply_job` 接着做。
 - 主动准备的任务和 Webhook 触发的任务不能交给它，用户当面提出的才行。

@@ -933,9 +933,10 @@ export class JobManager {
       if (desktop && passkeysAvailable(this.runtime, job.assistantId)) customTools.push(registerAddPasskeyTool(this.runtime, job.id, sediment, desktop));
       if (desktop) {
         if (abilities.exec !== false) {
-          customTools.push(...desktop.tools());
+          const { browserOnly } = this.runtime.desktop;
+          if (!browserOnly) customTools.push(...desktop.tools());
           customTools.push(...browserTools(this.runtime, desktop, { assistantId: job.assistantId, cwd: place ? ownDir : job.cwd ?? homedir(), ...(place ? { bound: place } : {}), ...(job.groupId ? { group: this.store.group(job.groupId) } : {}) }));
-          customTools.push(desktop.appTool());
+          if (!browserOnly) customTools.push(desktop.appTool());
           customTools.push(registerDesktopBrowserUiTool(this.runtime, job.id, sediment, desktop));
         }
         if (!sediment) {
@@ -984,7 +985,7 @@ export class JobManager {
     const taskSkills = taskSkillInfo.some((skill) => skill.enabled !== false);
     await this.runtime.scriptTools.start();
     const scriptRevokes = new Set<() => void>();
-    const computers = this.runtime.computers.session(job.assistantId, hobRootsOf(this.runtime, job.assistantId, group), place, desktop);
+    const computers = this.runtime.computers.session(job.assistantId, hobRootsOf(this.runtime, job.assistantId, group), place, this.runtime.desktop.browserOnly ? undefined : desktop);
     // Hob 这边的 bash 和电脑上的命令发同一种凭据：清单、限制、作废时机一样
     const issueToolsToken = () => {
       const credential = this.runtime.scriptTools.issue({
@@ -1034,7 +1035,7 @@ export class JobManager {
           ...(memoryBoot?.stablePrompt ? { memoryBoot: memoryBoot.stablePrompt } : {}),
           abilities: promptAbilities,
           desktopEnabled: !!desktop,
-          ...(desktop ? { desktopFiles: `/data/files/${desktop.screenId}` } : {}),
+          ...(desktop ? this.runtime.desktop.promptPlace(desktop.screenId) : {}),
           credentialsEnabled,
           totpSetupEnabled: totpSetup,
           passkeysEnabled: !!desktop && passkeysAvailable(this.runtime, job.assistantId),

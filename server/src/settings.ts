@@ -420,6 +420,7 @@ function normalize(raw: unknown, base: Settings): Settings {
         url: typeof input.desktop?.url === "string" ? input.desktop.url : (base.desktop?.url ?? ""),
         enabled: typeof input.desktop?.enabled === "boolean" ? input.desktop.enabled : (base.desktop?.enabled ?? false),
         ...(input.desktop?.off ?? base.desktop?.off ? { off: true } : {}),
+        ...(typeof input.desktop?.browserPath === "string" && input.desktop.browserPath ? { browserPath: input.desktop.browserPath } : {}),
         ...(proxyPresets.length ? { proxyPresets } : {}),
         ...(defaultProxyPresetId ? { defaultProxyPresetId } : {}),
       };
@@ -795,7 +796,7 @@ export class SettingsStore {
     return this.commit({ revision: this.file.revision + 1, settings: { ...this.own, claude: { ...claude, executable: claude.executable.trim() } } });
   }
 
-  setDesktop(revision: number, desktop: { url: string; enabled: boolean; off?: boolean; proxyPresets?: DesktopProxyPreset[]; defaultProxyPresetId?: string | null }): SettingsFile | undefined {
+  setDesktop(revision: number, desktop: { url: string; enabled: boolean; off?: boolean; browserPath?: string; proxyPresets?: DesktopProxyPreset[]; defaultProxyPresetId?: string | null }): SettingsFile | undefined {
     if (revision !== this.file.revision) return undefined;
     const prev = this.own.desktop ?? { url: "", enabled: false };
     const nextPresets = desktop.proxyPresets !== undefined
@@ -805,6 +806,7 @@ export class SettingsStore {
       url: desktop.url,
       enabled: desktop.enabled,
       ...(desktop.off ? { off: true } : {}),
+      ...(desktop.browserPath ?? prev.browserPath ? { browserPath: desktop.browserPath ?? prev.browserPath } : {}),
       ...(nextPresets.length ? { proxyPresets: nextPresets } : {}),
       ...(desktop.defaultProxyPresetId === null
         ? {}
@@ -822,12 +824,8 @@ export class SettingsStore {
     if (revision !== this.file.revision) return undefined;
     const normalized = normalizeDesktopProxyPresets(presets);
     const prev = this.own.desktop ?? { url: "", enabled: false };
-    const nextDesktop: NonNullable<Settings["desktop"]> = {
-      url: prev.url,
-      enabled: prev.enabled,
-      ...(normalized.length ? { proxyPresets: normalized } : {}),
-      ...(prev.defaultProxyPresetId ? { defaultProxyPresetId: prev.defaultProxyPresetId } : {}),
-    };
+    const { proxyPresets: _, ...rest } = prev;
+    const nextDesktop: NonNullable<Settings["desktop"]> = { ...rest, ...(normalized.length ? { proxyPresets: normalized } : {}) };
     return this.commit({ revision: this.file.revision + 1, settings: { ...this.own, desktop: nextDesktop } });
   }
 
@@ -841,16 +839,12 @@ export class SettingsStore {
       ? existing.map((item) => (item.id === preset.id ? preset : item))
       : [...existing, preset];
     const normalized = normalizeDesktopProxyPresets(nextPresets);
+    const { proxyPresets: _, ...rest } = prev;
     return this.commit({
       revision: this.file.revision + 1,
       settings: {
         ...this.own,
-        desktop: {
-          url: prev.url,
-          enabled: prev.enabled,
-          ...(normalized.length ? { proxyPresets: normalized } : {}),
-          ...(prev.defaultProxyPresetId ? { defaultProxyPresetId: prev.defaultProxyPresetId } : {}),
-        },
+        desktop: { ...rest, ...(normalized.length ? { proxyPresets: normalized } : {}) },
       },
     });
   }
@@ -861,16 +855,12 @@ export class SettingsStore {
     const existing = normalizeStoredDesktopProxyPresets(prev.proxyPresets);
     if (!existing.some((item) => item.id === id)) return false;
     const remaining = existing.filter((item) => item.id !== id);
+    const { proxyPresets: _, ...rest } = prev;
     this.commit({
       revision: this.file.revision + 1,
       settings: {
         ...this.own,
-        desktop: {
-          url: prev.url,
-          enabled: prev.enabled,
-          ...(remaining.length ? { proxyPresets: remaining } : {}),
-          ...(prev.defaultProxyPresetId ? { defaultProxyPresetId: prev.defaultProxyPresetId } : {}),
-        },
+        desktop: { ...rest, ...(remaining.length ? { proxyPresets: remaining } : {}) },
       },
     });
     return true;

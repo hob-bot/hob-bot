@@ -41,6 +41,7 @@ test("pointerLaunchArgs 与 chromiumArgs 输出仅含一个 --blink-settings= �
   assert.ok(startIdx >= 0 && endIdx > startIdx);
   const fnCode = source.slice(startIdx, endIdx);
   const ctx = {
+    BROWSER_ONLY: false,
     LANG_SETTING: { tag: "zh-CN", acceptLanguage: "zh-CN,zh;q=0.9" },
     hasHardwareGpu: () => false,
     pointerLaunchArgs,

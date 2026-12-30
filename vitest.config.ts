@@ -22,6 +22,7 @@ const ISOLATED_SERVER_TESTS = [
   "server/test/default-plugins.test.ts",
   "server/test/desktop-agent-glow.test.ts",
   "server/test/desktop.test.ts",
+  "server/test/local-browser.test.ts",
   "server/test/events-ws.test.ts",
   "server/test/sandbox-desktop.test.ts",
   "server/test/egress-fake-address.test.ts",
@@ -82,6 +83,8 @@ const ISOLATED_SERVER_TESTS = [
 export default defineConfig({
   test: {
     root: ".",
+    // 本机装了浏览器时，别的测试不该多出一个云桌面；测它的那份自己打开
+    env: { HOB_LOCAL_BROWSER: "off" },
     testTimeout: 30_000,
     hookTimeout: 30_000,
     // expect.poll 默认只等 1 秒，机器一忙就会误报

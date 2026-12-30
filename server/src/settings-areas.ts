@@ -50,6 +50,7 @@ import type {
   TokenPrice,
   UsagePriceSaved,
 } from "../../shared/types.ts";
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { claudeStatus } from "./claude-status.ts";
@@ -436,14 +437,27 @@ export function updateGlobalRules(ctx: SettingsAreaContext, rulesInput: unknown)
 
 export function updateDesktopSettings(
   ctx: SettingsAreaContext,
-  input: { revision: number; url: string; enabled: boolean; token?: string; defaultProxyPresetId?: string | null },
+  input: { revision: number; url: string; enabled: boolean; token?: string; browserPath?: string; defaultProxyPresetId?: string | null },
 ): DesktopView {
-  const { managed } = ctx.runtime.desktop;
-  if (managed && !input.url.trim() && !input.token) {
-    if (!managed.allowed) throw new SettingsActionError(t("当前账号无法使用云桌面。"), 403);
-    if (!ctx.runtime.settings.setDesktop(input.revision, { url: "", enabled: false, off: !input.enabled })) throw new SettingsActionError(CONFLICT_ERROR, 409);
+  const { managed, local } = ctx.runtime.desktop;
+  if ((managed || local) && !input.url.trim() && !input.token) {
+    if (managed && !managed.allowed) throw new SettingsActionError(t("当前账号无法使用云桌面。"), 403);
+    const browserPath = local ? input.browserPath?.trim() : undefined;
+    if (browserPath && !statSync(browserPath, { throwIfNoEntry: false })?.isFile()) throw new SettingsActionError(t("该路径不是可用的浏览器程序：{path}", { path: browserPath }), 400);
+    const previousProxy = ctx.runtime.desktop.defaultProxyPresetId();
+    if (!ctx.runtime.settings.setDesktop(input.revision, {
+      url: "", enabled: false, off: !input.enabled,
+      ...(browserPath !== undefined ? { browserPath } : {}),
+      ...(input.defaultProxyPresetId !== undefined ? { defaultProxyPresetId: input.defaultProxyPresetId } : {}),
+    })) throw new SettingsActionError(CONFLICT_ERROR, 409);
     ctx.releaseSessions();
-    if (!input.enabled) void ctx.runtime.desktop.stop().catch((error) => console.error("云桌面没有停下：", error));
+    if (previousProxy !== ctx.runtime.desktop.defaultProxyPresetId()) {
+      void ctx.runtime.desktopScreens.applyDefaultProxyChange().catch((error) => {
+        console.error("默认出口代理变更后的屏幕重启失败：", error instanceof Error ? error.message : String(error));
+      });
+    }
+    // 换了浏览器也要停一下，下次用到时按新的启动
+    if (!input.enabled || (browserPath ?? local?.path ?? "") !== (local?.path ?? "")) void ctx.runtime.desktop.stop().catch((error) => console.error("云桌面没有停下：", error));
     ctx.runtime.desktopEvents.restart();
     emitSettingsChanged(ctx);
     return ctx.runtime.desktop.clientView();
@@ -457,6 +471,8 @@ export function updateDesktopSettings(
   const saved = ctx.runtime.settings.setDesktop(input.revision, {
     url,
     enabled: input.enabled,
+    // 地址清空以后可能轮到不用填地址的那种：他关着的，别替他打开
+    off: !url && !input.enabled,
     ...(input.defaultProxyPresetId !== undefined ? { defaultProxyPresetId: input.defaultProxyPresetId } : {}),
   });
   if (!saved) throw new SettingsActionError(CONFLICT_ERROR, 409);
@@ -2270,7 +2286,7 @@ const DESKTOP_AREA: SettingsArea = {
       if (savedConn.enabled !== before.enabled) changed.push(labelOf("enabled"));
       if (savedConn.url !== before.url) changed.push(labelOf("url"));
       if (savedConn.defaultProxyPresetId !== before.defaultProxyPresetId) changed.push(labelOf("defaultProxyPresetId"));
-      details.push(`云桌面：${savedConn.enabled ? "已启用" : "未启用"}（${savedConn.url || "未填地址"}）`);
+      details.push(`云桌面：${savedConn.enabled ? "已启用" : "未启用"}（${savedConn.url || (savedConn.local?.browser ? `本机浏览器：${savedConn.local.browser}` : "未填地址")}）`);
       details.push(`云桌面默认出口代理：${savedConn.defaultProxyPresetId ?? "直连"}`);
     }
 

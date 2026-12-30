@@ -2679,7 +2679,7 @@ export interface Settings {
   search: SearchSettings;
   /** 云桌面令牌与出口代理凭据保存在 secrets.json，不包含在设置中。 */
   /** off：服务器给每个人开云桌面时，他自己关掉了 */
-  desktop?: { url: string; enabled: boolean; off?: boolean; proxyPresets?: DesktopProxyPreset[]; defaultProxyPresetId?: string };
+  desktop?: { url: string; enabled: boolean; off?: boolean; /** 本机浏览器用哪个，不填就自动找 */ browserPath?: string; proxyPresets?: DesktopProxyPreset[]; defaultProxyPresetId?: string };
   claude?: ClaudeCodeSettings;
   /** 停用的技能，键为来源和技能名。 */
   skills?: { disabled: string[] };
@@ -2779,6 +2779,8 @@ export interface DesktopView {
   deployed: boolean;
   /** 服务器给每个人开的云桌面，不用填地址和令牌。allowed 是管理员让不让他用；后面几项只有设置页那个接口给 */
   managed?: { allowed: boolean; open?: boolean; starting?: boolean; used?: number; max?: number; /** 上次为什么被停 */ reason?: string };
+  /** 没有部署云桌面，用运行 Hob 的这台电脑上的浏览器。browser 是找到的浏览器，没找到就没有；path 是用户自己填的路径 */
+  local?: { browser?: string; path?: string };
   tokenConfigured: boolean;
   /** 最近一次健康检查读到的 desktopd 版本；未连接或旧镜像缺字段时省略。 */
   version?: string;

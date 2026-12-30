@@ -360,7 +360,7 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
     providerPlugins,
     settings,
     memory,
-    desktop: new DesktopService(options.home, settings, options.env),
+    desktop: new DesktopService(options.home, settings, options.env, !options.config.multiUser),
     providers,
     models,
   } as HobRuntime;

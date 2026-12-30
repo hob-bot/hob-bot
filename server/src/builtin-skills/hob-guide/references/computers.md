@@ -50,7 +50,7 @@ Hob 装在服务器上（比如云服务）时，默认只在服务器那边执�
 
 - 命令和文件工具的 `computer` 参数选在哪台执行，任务过程里会写出每一步在哪台电脑上；`copy_files` 在 Hob、云桌面和各台电脑之间复制文件和文件夹。
 - 在电脑上运行的脚本也能用 Hob 的工具（联网搜索、生图、插件）：`node --import "$HOB_TOOLS_PRELOAD" 脚本.mjs`，那台电脑的 Node.js 要 20.6 或更高。
-- 网页由助手用 `browser` 在云桌面里打开，不在用户的电脑上打开。电脑上自己装的 `playwright-cli` 用的是那台电脑的浏览器，两者没有关系。
+- 网页由助手用 `browser` 在云桌面里打开（没有部署云桌面时，是运行 Hob 的那台电脑上的浏览器），不在接进来的电脑上打开。电脑上自己装的 `playwright-cli` 用的是那台电脑的浏览器，两者没有关系。
 - `start_job` 的 `cwd`、`send_file` 的路径、`start_app` 的 `dir`、新建助手、群、话题时的 `cwd`，都能写「电脑 id:/绝对路径」；`create_routine`、`update_routine` 的 `check` 里用 `computer` 选检查脚本在哪台运行。
 - **交给编程助手**：用户点名时，用 `start_job` 的 `agent`；还没开启的，Hob 会发卡片请用户开启。改权限、关掉由用户在「设置 → 电脑」里做。
 - **接入**（主助手）：`connect_computer`。用户自己运行填 `run_by: "user"`，一次一台；你能在那台上执行命令时填 `run_by: "me"`，见下一节。

@@ -1,5 +1,7 @@
 # Hob 云桌面（hob-desktop）
 
+> 直接在电脑上运行 Hob（npm 或源码）时，默认使用本机的 Chrome、Edge 或 Chromium，操作网页无需部署本服务（见「浏览器模式」）。需要在桌面中安装软件、使用终端与桌面程序，或希望与本机隔离时，再部署它。
+
 Hob 的可选云桌面服务：一个容器按需为每个助手启动独立的 Xtigervnc、openbox、dock 和浏览器。浏览器登录状态保存在 `/data/profiles/<屏幕 id>`；容器启动时不预开屏幕。amd64 和 arm64 使用官方 Google Chrome；其他架构回退 Chromium，实际浏览器由 `/api/health` 报告。Hob 通过「地址 + 令牌」连接，观看画面也经 Hob 转发。
 
 桌面带 dock：底部居中的 tint2 里有预装软件（浏览器 / 终端 / 文件 / 文本编辑 / 图片 / 计算器）、正在运行的窗口和时钟，背景是一张随镜像打包的壁纸，桌面上不放图标。
@@ -14,6 +16,18 @@ docker run -d --name hob-desktop -p 127.0.0.1:6080:6080 --shm-size=1g --stop-tim
 ```
 
 环境变量：`TZ`（IANA 时区名，默认 `UTC`）、`DESKTOP_LANG`（BCP 47 语言标签，默认 `zh-CN`，如 `en-US`、`ja-JP`）、`DESKTOP_RESOLUTION`（默认 `1280x800`）、`DESKTOP_TOKEN`（自定义令牌）、`DESKTOP_PORT`（容器内端口，默认 6080）、`DESKTOP_IDLE_MINUTES`（空闲回收分钟数，默认 30，允许小数）、`DESKTOP_MAX_SCREENS`（同时运行上限，默认 6）、`DESKTOP_COOKIE_SYNC_MS`（共享 Cookie 后台同步周期毫秒数，默认 5000，正整数且不小于 50）、`DESKTOP_EPHEMERAL_ORPHAN_MINUTES`（孤儿临时屏清理阈值，默认 60 分钟，允许小数）、`DESKTOP_MAX_FILE_BYTES`（单文件上传上限字节数，默认 `104857600` 即 100 MiB）、`DESKTOP_MAX_SCREEN_FILES_BYTES`（单屏文件区总配额字节数，默认 `1073741824` 即 1 GiB）、`DESKTOP_ALLOW_SUDO`（默认 `1`，开启容器内 uid 1000 `hob` 免密 `sudo`；设为 `0`/`false` 时移除 sudoers 并在降权时加 `--no-new-privs` 锁死 setuid 提权）、`DESKTOP_AUTO_RESTORE_PACKAGES`（默认 `1`，容器重启/重建时在后台非阻塞自动补装 `/data/system-packages/manifest.json` 声明的系统包；设为 `0` 关闭）。时区、语言、分辨率一起决定桌面环境：网站会对照 IP 所在地、时区、语言和屏幕，出口不在国内就别把前三项留在默认值。`DESKTOP_LANG` 写法不合法，或镜像里做不出这个语言的 locale 时，容器启动就报错并说明原因，不会退回中文。有观看者或 CDP 连接的屏幕不会被回收；右栏预览（VNC 带 `preview=1`）照常推画面，但不算观看者、不刷新最近活动时间，屏幕到点照样回收，回收时预览一起断开。关闭屏幕保留登录数据；已停止的临时屏（`ephemeral: true`）超过 `DESKTOP_EPHEMERAL_ORPHAN_MINUTES` 后会由后台定时任务（默认每 5 分钟扫描一次）自动清理目录与元数据。可用 `docker compose config` 检查配置。
+
+## 浏览器模式
+
+`desktopd/` 随 npm 包发出，Hob 用 `DESKTOP_MODE=browser` 启动它（`server/src/local-desktop.ts`），不需要 Docker 和 X：
+
+- 用 `DESKTOP_BROWSER` 指定的浏览器，`--headless=new` 运行。画面由 CDP `Page.startScreencast` 截流，装进 VNC 的 Tight JPEG 图块，网页和 App 照旧当云桌面看。标签和地址栏是另一个页面，拼在画面上方；网页弹框和选文件也画在这里（`browser-screen.mjs`）。
+- 只监听 `127.0.0.1` 的随机端口，通过 IPC 告诉 Hob；IPC 断开就退出，浏览器一起关。
+- 没有 `exec`、`link`、`windows`、`desktop-apps`、`system-packages` 这几项能力，对应接口返回 `browser_only`。
+- 企业策略对整台电脑生效，所以这里不用 `chromium-policies.json`，只改 Hob 自己那份浏览器数据里的偏好。
+- 日期和取色控件的弹出面板不在画面里，可以用键盘输入。
+
+三个系统上的真实检查：`node desktop/test/browser-mode-check.mjs`（没有浏览器时输出 `skipped`）。
 
 ## 版本与 Hob 发布
 

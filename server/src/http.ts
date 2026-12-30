@@ -559,14 +559,15 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   });
   app.put("/api/desktop", async (c) => {
     if (runtime.desktop.deployed) return c.json({ error: "云桌面由部署配置，不能在此修改。" }, 403);
-    const body = await c.req.json().catch(() => ({})) as { revision?: unknown; url?: unknown; enabled?: unknown; token?: unknown; defaultProxyPresetId?: unknown };
-    if (typeof body.revision !== "number" || typeof body.url !== "string" || typeof body.enabled !== "boolean" || (body.token !== undefined && typeof body.token !== "string") || (body.defaultProxyPresetId !== undefined && body.defaultProxyPresetId !== null && typeof body.defaultProxyPresetId !== "string")) return c.json({ error: "云桌面配置无效。" }, 400);
+    const body = await c.req.json().catch(() => ({})) as { revision?: unknown; url?: unknown; enabled?: unknown; token?: unknown; browserPath?: unknown; defaultProxyPresetId?: unknown };
+    if (typeof body.revision !== "number" || (body.browserPath !== undefined && typeof body.browserPath !== "string") || typeof body.url !== "string" || typeof body.enabled !== "boolean" || (body.token !== undefined && typeof body.token !== "string") || (body.defaultProxyPresetId !== undefined && body.defaultProxyPresetId !== null && typeof body.defaultProxyPresetId !== "string")) return c.json({ error: "云桌面配置无效。" }, 400);
     try {
       const saved = updateDesktopSettings(settingsCtx, {
         revision: body.revision,
         url: body.url,
         enabled: body.enabled,
         ...(body.token !== undefined ? { token: body.token } : {}),
+        ...(body.browserPath !== undefined ? { browserPath: body.browserPath } : {}),
         ...(body.defaultProxyPresetId !== undefined ? { defaultProxyPresetId: body.defaultProxyPresetId } : {}),
       });
       return c.json({ ...saved, ...runtime.desktopScreens.desktopVersionState() });

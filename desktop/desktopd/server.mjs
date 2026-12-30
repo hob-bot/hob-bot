@@ -12,9 +12,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { pointerEventLength } from "./pointer-event.mjs";
-import { LangError, ensureLocale, ensureLocaleAsync, parseLang } from "./locale.mjs";
+import { LangError, browserLocale, ensureLocale, ensureLocaleAsync, parseLang } from "./locale.mjs";
 import { ProxyBridgeError, createProxyBridge, parseProxyUrl, redactProxySecrets } from "./proxy-bridge.mjs";
-import { DEFAULT_RUNTIME_DIR, dockChildEnv, parseBoolEnv, probeSudoAvailable, screenExecEnv } from "./env.mjs";
+import { DEFAULT_RUNTIME_DIR, browserEnv, dockChildEnv, parseBoolEnv, probeSudoAvailable, screenExecEnv } from "./env.mjs";
 import { ExecError, ScreenExecManager, handleScreenExecRequest } from "./exec.mjs";
 import { linkProgram, runLink, saveLinkProgram } from "./link.mjs";
 import { PackageError, PackageManager, ensureSystemPackageDirs, isValidPackageName } from "./packages.mjs";
@@ -60,6 +60,7 @@ import {
   proxyLaunchArgs,
   waitPortFile,
 } from "./browser-launch.mjs";
+import { BrowserView, browserModeArgs, browserModeGpuArgs, closeLeftover, mergePreferences, QUIET_PREFERENCES } from "./browser-screen.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const version = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8")).version;
@@ -72,6 +73,10 @@ const IDLE_MS = Number(process.env.DESKTOP_IDLE_MINUTES || 30) * 60000;
 const rawCookieSyncMs = process.env.DESKTOP_COOKIE_SYNC_MS;
 const rawOrphanMinutes = process.env.DESKTOP_EPHEMERAL_ORPHAN_MINUTES;
 const ORPHAN_MINUTES = rawOrphanMinutes === undefined || rawOrphanMinutes === "" ? 60 : Number(rawOrphanMinutes);
+/** 不在容器里、直接用这台电脑的浏览器（见 browser-screen.mjs）。没有桌面，也不开放执行命令、装软件这些只该在容器里有的能力。 */
+const BROWSER_ONLY = process.env.DESKTOP_MODE === "browser";
+const DESKTOP_ONLY_CAPABILITIES = new Set(["system-packages", "exec", "desktop-apps", "windows", "link"]);
+const DESKTOP_ONLY_ROUTES = /^\/api\/(?:desktop-apps|packages|link-program)(?:\/|$)|^\/api\/screens\/[^/]+\/(?:exec|windows)(?:\/|$)/;
 const CAPABILITIES = [
   "screen-delete",
   "screen-isolation",
@@ -88,7 +93,7 @@ const CAPABILITIES = [
   "windows",
   "link",
   "browser-clean-reload",
-];
+].filter((name) => !BROWSER_ONLY || !DESKTOP_ONLY_CAPABILITIES.has(name));
 const AUTO_RESTORE_PACKAGES = parseBoolEnv(process.env.DESKTOP_AUTO_RESTORE_PACKAGES, true);
 const RUNTIME_DIR = process.env.DESKTOP_RUNTIME_DIR || (DATA_DIR === "/data" ? DEFAULT_RUNTIME_DIR : path.join(DATA_DIR, "runtime"));
 const BROWSER = process.env.DESKTOP_BROWSER || (fs.existsSync("/app/browser-kind") ? fs.readFileSync("/app/browser-kind", "utf8").trim() : "chromium");
@@ -109,7 +114,7 @@ function validTimezone(value) {
   } catch {
     return false;
   }
-  if (trimmed.includes("/")) {
+  if (trimmed.includes("/") && !BROWSER_ONLY) {
     const resolved = path.resolve(ZONEINFO_DIR, trimmed);
     if (!resolved.startsWith(ZONEINFO_DIR + path.sep) || !fs.existsSync(resolved)) {
       return false;
@@ -169,12 +174,12 @@ try {
 // 桌面语言（BCP 47）：决定的程序和浏览器看到的语言，见 locale.mjs。
 let LANG_SETTING;
 try {
-  LANG_SETTING = ensureLocale(process.env.DESKTOP_LANG || "zh-CN");
+  LANG_SETTING = BROWSER_ONLY ? browserLocale(process.env.DESKTOP_LANG || "zh-CN") : ensureLocale(process.env.DESKTOP_LANG || "zh-CN");
 } catch (e) {
   fail(e.message);
 }
 // 时区：TZ 原样传给所有子进程；写了地区却不在 zoneinfo 里时早点报错，别让桌面悄悄跑在 UTC。
-if (TZ.includes("/") && !fs.existsSync(path.join("/usr/share/zoneinfo", TZ))) fail(`无效的 TZ "${TZ}"（要 IANA 时区名，如 Asia/Shanghai、America/New_York）`);
+if (TZ.includes("/") && !BROWSER_ONLY && !fs.existsSync(path.join("/usr/share/zoneinfo", TZ))) fail(`无效的 TZ "${TZ}"（要 IANA 时区名，如 Asia/Shanghai、America/New_York）`);
 
 const PROFILES_DIR = path.join(DATA_DIR, "profiles");
 const SCREEN_META_DIR = path.join(DATA_DIR, "screen-meta");
@@ -328,6 +333,7 @@ function withScreenFilesDir(screen) {
 }
 
 function execEnvFor(screen = context.getStore(), extraEnv, extraOpts = {}) {
+  if (BROWSER_ONLY) return browserEnv(process.env, { tz: screen?.timezone || TZ, lang: screen?.langSetting || LANG_SETTING });
   return screenExecEnv(withScreenFilesDir(screen), extraEnv, {
     baseEnv: process.env,
     dataDir: DATA_DIR,
@@ -474,6 +480,7 @@ function run(cmd, args, { timeoutMs = 15000, input, maxOutput = 65536 } = {}) {
 
 async function startDisplay() {
   ensureScreenFilesDirs(DATA_DIR, context.getStore().id);
+  if (BROWSER_ONLY) return;
   const vnc = spawn(
     "Xtigervnc",
     [
@@ -741,7 +748,7 @@ async function resolveScreenLocale(rawLang) {
   try {
     const parsed = parseLang(rawLang);
     if (parsed.tag === LANG_SETTING.tag) return LANG_SETTING;
-    return await ensureLocaleAsync(parsed.tag);
+    return BROWSER_ONLY ? browserLocale(parsed.tag) : await ensureLocaleAsync(parsed.tag);
   } catch (e) {
     if (e instanceof LangError) {
       if (/^生成\s/.test(e.message)) {
@@ -1597,6 +1604,15 @@ const orphanGcTimer = setInterval(() => {
 }, ORPHAN_GC_INTERVAL_MS);
 orphanGcTimer.unref();
 
+/** 无窗口运行时浏览器自报的名字带 Headless，有的网站因此直接拒绝。第一次启动后问它自己的全名，去掉这个词再重启一次，之后都带上。 */
+let userAgent = "";
+async function adoptUserAgent(entry) {
+  if (userAgent) return false;
+  const reported = (await cdpCommand(entry, "Browser.getVersion")).userAgent;
+  userAgent = reported.replace("HeadlessChrome", "Chrome");
+  return userAgent !== reported;
+}
+
 function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = hasHardwareGpu() } = {}) {
   const langSetting = screen?.langSetting || LANG_SETTING;
   const args = [
@@ -1616,12 +1632,14 @@ function chromiumArgs(profile, userDir, noSandbox, screen = null, { hasGpu = has
     "--disable-dev-shm-usage",
     "--disable-blink-features=AutomationControlled",
     ...pointerLaunchArgs(),
-    ...gpuLaunchArgs({ hasGpu }),
+    ...(BROWSER_ONLY ? browserModeGpuArgs() : gpuLaunchArgs({ hasGpu })),
     "--webrtc-ip-handling-policy=disable_non_proxied_udp",
     "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
     ...proxyLaunchArgs(screen?.localProxyUrl),
   ];
   if (noSandbox) args.push("--no-sandbox");
+  // 起始页放最后：不给的话会打开新标签页，工具条那一页也会跟着多出来
+  if (BROWSER_ONLY) args.push(...browserModeArgs({ width, height, userAgent }), "about:blank");
   return args;
 }
 
@@ -1633,7 +1651,11 @@ async function launchBrowser(profile, entry) {
   }
   const { userDir } = resolveSafeProfileDir(profile, { create: true });
   const screenFiles = ensureScreenFilesDirs(DATA_DIR, profile);
-  alignChromiumPreferences(userDir, screenFiles, { proxyEnabled: Boolean(screen?.localProxyUrl) });
+  if (BROWSER_ONLY) {
+    if (!BROWSER) throw new HttpError(503, "browser_not_found", "没有找到 Chrome 或 Edge");
+    await closeLeftover(path.join(userDir, "DevToolsActivePort"));
+  }
+  alignChromiumPreferences(userDir, screenFiles, { proxyEnabled: Boolean(screen?.localProxyUrl), ...(BROWSER_ONLY ? { extra: (prefs) => mergePreferences(prefs, QUIET_PREFERENCES) } : {}) });
   // 容器被 SIGKILL（如 docker rm -f）时 Chromium 没清锁；换容器后主机名不同，
   // Chromium 会认为 profile 被别的机器锁着而不敢用。启动前清掉 Singleton 残留（会自动重建）。
   for (const f of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
@@ -1644,10 +1666,11 @@ async function launchBrowser(profile, entry) {
   const stderrCollector = createBoundedStderrCollector({ maxBytes: 8192 });
   const errRef = () => stderrCollector.text();
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const child = spawn(BROWSER === "chrome" ? "google-chrome-stable" : "chromium", chromiumArgs(profile, userDir, entry.noSandbox, screen), {
+    const child = spawn(BROWSER_ONLY ? BROWSER : BROWSER === "chrome" ? "google-chrome-stable" : "chromium", chromiumArgs(profile, userDir, entry.noSandbox, screen), {
       // 界面语言两头都设：这个 Debian 构建只认 LANG/LANGUAGE（实测），--lang 给认它的构建
       env: execEnvFor(screen),
       stdio: ["ignore", "ignore", "pipe"],
+      windowsHide: true,
     });
     entry.child = child;
     stderrCollector.reset();
@@ -1655,6 +1678,7 @@ async function launchBrowser(profile, entry) {
       stderrCollector.append(d);
     });
     child.on("exit", (code, sig) => {
+      entry.view?.close();
       if (browsers.get(profile) === entry && entry.settledOk && !entry.stopping) {
         browsers.delete(profile);
         publish();
@@ -1681,6 +1705,21 @@ async function launchBrowser(profile, entry) {
         continue;
       }
       throw new HttpError(500, "start_failed", msg);
+    }
+    if (BROWSER_ONLY && await adoptUserAgent(entry)) {
+      void cdpClose(entry);
+      if (!(await waitForExit(child, 5000))) await killAndWait(child, "SIGTERM", 3000);
+      fs.rmSync(portFile, { force: true });
+      attempt--;
+      continue;
+    }
+    if (BROWSER_ONLY) {
+      try {
+        entry.view = await BrowserView.open(`ws://127.0.0.1:${entry.port}${entry.wsPath}`, { width, height, lang: (screen?.langSetting || LANG_SETTING).tag, timezone: screen?.timezone || TZ, filesDir: screenFilesRoot(DATA_DIR, profile) });
+      } catch (e) {
+        await killAndWait(child, "SIGTERM", 3000);
+        throw new HttpError(500, "start_failed", `浏览器画面没有接上：${e.message || e}`);
+      }
     }
     try {
       await cdpCommand(entry, "Browser.setDownloadBehavior", {
@@ -1962,6 +2001,7 @@ function cdpClose(entry) {
 async function focusBrowser(profile) {
   const entry = browsers.get(profile);
   if (!entry || !entry.settledOk) throw new HttpError(404, "not_running", `浏览器 ${profile} 没在跑`);
+  if (BROWSER_ONLY) return;
   // start 返回时窗口可能还没 map，搜几秒
   let ids = [];
   for (let i = 0; i < 20 && !ids.length; i++) {
@@ -2018,6 +2058,10 @@ async function reloadBrowser(profile, screen) {
     if (screen.cdpClients > 0) {
       throw new HttpError(409, "cdp_active", `屏幕 ${profile} 仍有活跃的 CDP 连接，已拒绝发送重载快捷键`);
     }
+    if (BROWSER_ONLY) {
+      await liveEntry.view.reload();
+      return { reloaded: true };
+    }
     const found = await run("xdotool", ["search", "--onlyvisible", "--class", `^hob-${profile}$`], { timeoutMs: 5000 });
     const ids = found.out.trim().split("\n").map((line) => line.trim()).filter(Boolean);
     if (!ids.length) {
@@ -2046,7 +2090,13 @@ async function reloadBrowser(profile, screen) {
 }
 
 // ---------- 截图 / 输入 ----------
+/** 浏览器模式下这块屏幕的画面；浏览器没开就先开 */
+async function browserView() {
+  const s = context.getStore();
+  return (await ensureBrowser(s.id, s.isolated)).view;
+}
 async function screenshot() {
+  if (BROWSER_ONLY) return (await browserView()).screenshot();
   const file = `/tmp/desktopd-shot-${process.pid}-${crypto.randomUUID()}.png`;
   const r = await run("scrot", ["-z", "-o", file], { timeoutMs: 20000 });
   if (r.code !== 0) throw new HttpError(500, "screenshot_failed", `scrot 失败：${firstLine(r.err || r.out)}`);
@@ -2150,6 +2200,7 @@ function enqueueScreenInput(fn) {
 }
 
 async function pasteTextUnlocked(text, pasteKeys = "ctrl+v") {
+  if (BROWSER_ONLY) return (await browserView()).paste(text);
   const written = await run("xclip", ["-selection", "clipboard", "-in"], { input: text });
   if (written.code !== 0) throw new HttpError(500, "clipboard_failed", `写入剪贴板失败：${firstLine(written.err)}`);
   const read = await run("xclip", ["-selection", "clipboard", "-out"], { maxOutput: 1024 * 1024 });
@@ -2163,6 +2214,11 @@ async function executeActionsUnlocked(actions) {
     const a = actions[i];
     if (a.type === "wait") {
       await sleep(a.ms);
+      continue;
+    }
+    if (BROWSER_ONLY) {
+      try { await (await browserView()).act(a); }
+      catch (e) { throw e instanceof HttpError ? e : new HttpError(500, "input_failed", `actions[${i}]（${a.type}）执行失败：${e.message || e}`); }
       continue;
     }
     if (a.type === "paste") {
@@ -2270,6 +2326,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         version,
         display: { width, height },
+        ...(BROWSER_ONLY ? { mode: "browser" } : {}),
         browser: BROWSER,
         timezone: TZ,
         lang: { tag: LANG_SETTING.tag, locale: LANG_SETTING.LANG, acceptLanguage: LANG_SETTING.acceptLanguage },
@@ -2281,6 +2338,7 @@ const server = http.createServer(async (req, res) => {
         screens: screenList(),
       });
     }
+    if (BROWSER_ONLY && DESKTOP_ONLY_ROUTES.test(pathname)) return sendError(res, 404, "browser_only", "这里只有浏览器，没有桌面程序和命令。");
     if (pathname === "/api/desktop-apps" || pathname.startsWith("/api/desktop-apps/")) {
       if (!isMaster) throw new HttpError(401, "unauthorized", "仅限总令牌访问");
       const handled = await handleDesktopAppsRequest(req, res, {
@@ -2867,12 +2925,17 @@ server.on("upgrade", (req, socket, head) => {
     if (!s || s.stopping) return deny(404, "Not Found");
     wss.handleUpgrade(req, socket, head, (ws) => {
       attachViewer(s, ws, isPreview(req));
-      pipeVnc(ws, s.vncPort);
+      if (!BROWSER_ONLY) return pipeVnc(ws, s.vncPort);
+      context.run(s, () => browserView()).then((view) => view.serveVnc(ws), (e) => {
+        console.error(`desktopd: ${s.id} 没有画面：${firstLine(e.message || e)}`);
+        ws.close(1011, "浏览器没有打开");
+      });
     });
     return;
   }
   const linkM = /^\/link\/([a-z0-9-]{1,64})$/.exec(pathname);
   if (linkM) {
+    if (BROWSER_ONLY) return deny(404, "Not Found");
     const program = linkProgram(RUNTIME_DIR, new URL(req.url, "http://localhost").searchParams.get("program"));
     if (!program) return deny(409, "Conflict");
     const s = screens.get(linkM[1]);
@@ -2896,7 +2959,7 @@ server.on("upgrade", (req, socket, head) => {
     wss.handleUpgrade(req, socket, head, (ws) => {
       screen.cdpClients++; screen.sockets.add(ws); touch(screen);
       ws.on("close", () => { screen.cdpClients--; screen.sockets.delete(ws); touch(screen); });
-      relayWs(ws, upstream);
+      relayWs(ws, upstream, entry.view?.relay());
     });
   });
   upstream.on("error", () => deny(502, "Bad Gateway"));
@@ -3020,13 +3083,15 @@ function pipeVnc(ws, vncPort) {
   });
 }
 
-function relayWs(a, b) {
+function relayWs(a, b, filter) {
   const aOnMessage = (data, isBinary) => {
-    b.send(data, { binary: isBinary });
+    b.send(filter ? filter.fromClient(data) : data, { binary: isBinary });
     if (b.bufferedAmount > 64 * 1024 * 1024) a.pause();
   };
   a.on("message", aOnMessage);
-  b.on("message", (data, isBinary) => {
+  b.on("message", (raw, isBinary) => {
+    const data = filter ? filter.fromBrowser(raw) : raw;
+    if (data === undefined) return;
     a.send(data, { binary: isBinary });
     if (a.bufferedAmount > 64 * 1024 * 1024) b.pause();
   });
@@ -3141,17 +3206,23 @@ function shutdown() {
 }
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+// 浏览器模式由 Hob 拉起：Hob 停了或者被强行结束，这条通道就断，跟着收掉浏览器
+if (BROWSER_ONLY) process.on("disconnect", shutdown);
 
 // ---------- main ----------
-sudoAvailable = await probeSudoAvailable();
+sudoAvailable = BROWSER_ONLY ? false : await probeSudoAvailable();
 console.log(`desktopd ${version}：display ${width}x${height}，TZ=${TZ}，语言 ${LANG_SETTING.tag}（${LANG_SETTING.LANG}${LANG_SETTING.generated ? "，本次生成" : ""}），数据目录 ${DATA_DIR}，sudo=${sudoAvailable ? "可用" : "不可用"}`);
-await new Promise((resolve) => server.listen(PORT, "0.0.0.0", resolve));
-console.log(`desktopd: 监听 0.0.0.0:${PORT}（访问控制靠令牌；映射到哪个接口由部署方决定）`);
-void startVirtualAudio().catch((error) => console.error(`desktopd: 启动虚拟音频失败：${error.message || error}`));
-const bootPackagesTask = packageManager
-  .reconcileOnBoot({ autoRestore: AUTO_RESTORE_PACKAGES })
-  .catch((error) => console.error(`desktopd: 启动自动补装系统包失败：${error.message || error}`));
-void bootPackagesTask
-  .then(() => appManager.startAutostartApps())
-  .catch((error) => console.error(`desktopd: 启动自动拉起常驻应用失败：${error.message || error}`));
+// 浏览器模式只给本机的 Hob 用，端口由系统挑
+await new Promise((resolve) => server.listen(BROWSER_ONLY ? 0 : PORT, BROWSER_ONLY ? "127.0.0.1" : "0.0.0.0", resolve));
+if (BROWSER_ONLY) process.send?.({ port: server.address().port });
+else {
+  console.log(`desktopd: 监听 0.0.0.0:${PORT}（访问控制靠令牌；映射到哪个接口由部署方决定）`);
+  void startVirtualAudio().catch((error) => console.error(`desktopd: 启动虚拟音频失败：${error.message || error}`));
+  const bootPackagesTask = packageManager
+    .reconcileOnBoot({ autoRestore: AUTO_RESTORE_PACKAGES })
+    .catch((error) => console.error(`desktopd: 启动自动补装系统包失败：${error.message || error}`));
+  void bootPackagesTask
+    .then(() => appManager.startAutostartApps())
+    .catch((error) => console.error(`desktopd: 启动自动拉起常驻应用失败：${error.message || error}`));
+}
 void gcOrphanEphemeralScreens().catch((error) => console.error(`desktopd: 孤儿临时屏清理失败：${error.message || error}`));

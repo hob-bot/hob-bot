@@ -26,7 +26,9 @@ Hob 是单个 Node 进程，数据全在 `HOB_HOME`（默认 `~/.hob`）。
 
 ## 云桌面
 
-运行 `docker compose --profile desktop up -d` 可以同时启动 Hob 和云桌面，令牌会自动配置好。单独部署、反向代理和资源占用见[云桌面说明](../desktop/README.md)。
+直接在电脑上运行 Hob（npm 或源码）时，默认使用这台电脑上的 Chrome、Edge 或 Chromium，无需另外部署。助手可操作网页，画面可在 Hob 中观看和接管。浏览器在后台运行，数据保存在数据目录的 `desktop/` 中，与日常使用的浏览器互不影响。可在「设置 → 云桌面」中关闭或指定浏览器路径，也可设置 `HOB_LOCAL_BROWSER=off` 停用。
+
+需要在桌面中安装软件、使用终端与桌面程序，或希望与本机隔离时，请部署完整云桌面。Hob 运行在 Docker 中或启用多用户时，也使用这种方式。运行 `docker compose --profile desktop up -d` 可以同时启动 Hob 和云桌面，令牌会自动配置好。单独部署、反向代理和资源占用见[云桌面说明](../desktop/README.md)。
 
 ## 备份和升级
 
@@ -86,6 +88,7 @@ location ^~ /hob/ {
 | `HOB_APPS_URL` | — | 应用的外部访问地址（如 `https://apps.example.com` 或 `https://{app}.apps.example.com`） |
 | `HOB_APPS_SAME_ORIGIN` | `false` | 设为 `1` 或 `true` 时，在 Hob 同源的 `/apps/<id>/` 下提供应用 |
 | `HOB_DESKTOP_URL`、`HOB_DESKTOP_TOKEN` 或 `HOB_DESKTOP_TOKEN_FILE` | — | 由部署指定云桌面，地址和令牌都有时覆盖界面里的设置 |
+| `HOB_LOCAL_BROWSER` | — | 设为 `off` 时，没有部署云桌面也不使用本机浏览器 |
 | `HOB_KIOKU_URL`、`HOB_KIOKU_API_KEY` 或 `HOB_KIOKU_API_KEY_FILE` | — | 由部署指定 Kioku 记忆服务（如 `http://127.0.0.1:18920` 或 `https://kioku.example.com`）；地址和密钥都有时覆盖界面设置并切为只读 |
 | `HOB_LOCAL_PI_DIR`、`HOB_LOCAL_KIOKU_CONFIG_DIR`、`HOB_LOCAL_LORE_HOME` | `~/.pi/agent`、`~/.config/kioku`、`~/.lore` | 在设置里「从本机导入」时读取的目录 |
 | `HOB_BACKUP_DIR`、`HOB_BACKUP_PASSWORD` | — | 可选的本地备份目录与加密口令；设置后覆盖界面配置并切为只读 |

@@ -427,7 +427,7 @@ export interface HobApi {
   desktopScreenFileDownloadUrl(screenId: string, relPath: string): string;
   deleteDesktopScreenFile(screenId: string, relPath: string): Promise<{ deleted: boolean }>;
 
-  saveDesktop(body: { revision: number; url: string; enabled: boolean; token?: string; defaultProxyPresetId?: string | null }): Promise<DesktopView>;
+  saveDesktop(body: { revision: number; url: string; enabled: boolean; token?: string; browserPath?: string; defaultProxyPresetId?: string | null }): Promise<DesktopView>;
   testDesktop(): Promise<DesktopTestResult>;
   openDesktopBrowser(target: string | { assistantId?: string; screen?: string; url?: string; reload?: boolean }): Promise<{ ok: true }>;
   plugins(): Promise<PluginsView>;

@@ -26,7 +26,9 @@ Apps are programs the assistant keeps running, and some of them have web pages. 
 
 ## Cloud desktop
 
-Run `docker compose --profile desktop up -d` to start Hob and the desktop together, with the token already set up. For a separate deployment, reverse-proxy settings and resource usage, see the [desktop guide](../desktop/README.md).
+When Hob runs directly on a computer (npm or source), it uses the Chrome, Edge or Chromium already installed there, with nothing else to deploy. Assistants can work with websites, and you can watch and take over in Hob. The browser runs in the background and keeps its data in `desktop/` under the data directory, separate from your everyday browser. Turn it off or pick another browser in Settings → Cloud desktop, or set `HOB_LOCAL_BROWSER=off`.
+
+Deploy the full cloud desktop to install software, use a terminal and desktop apps, or keep the browser isolated from the computer. Hob in Docker and multi-user servers use this one too. Run `docker compose --profile desktop up -d` to start Hob and the desktop together, with the token already set up. For a separate deployment, reverse-proxy settings and resource usage, see the [desktop guide](../desktop/README.md).
 
 ## Backups and upgrades
 
@@ -86,6 +88,7 @@ Startup options are environment variables (`host`, `port` and an initial `passwo
 | `HOB_APPS_URL` | — | External URL for apps (e.g. `https://apps.example.com` or `https://{app}.apps.example.com`) |
 | `HOB_APPS_SAME_ORIGIN` | `false` | Set to `1` or `true` to serve apps under `/apps/<id>/` on Hob's own origin |
 | `HOB_DESKTOP_URL`, `HOB_DESKTOP_TOKEN` or `HOB_DESKTOP_TOKEN_FILE` | — | Cloud desktop set by the deployment; with both a URL and a token it overrides the UI setting |
+| `HOB_LOCAL_BROWSER` | — | Set to `off` to never use the local browser when no cloud desktop is deployed |
 | `HOB_KIOKU_URL`, `HOB_KIOKU_API_KEY` or `HOB_KIOKU_API_KEY_FILE` | — | Kioku memory service set by the deployment (e.g. `http://127.0.0.1:18920` or `https://kioku.example.com`); with both a URL and a key it overrides the UI setting and makes it read-only |
 | `HOB_LOCAL_PI_DIR`, `HOB_LOCAL_KIOKU_CONFIG_DIR`, `HOB_LOCAL_LORE_HOME` | `~/.pi/agent`, `~/.config/kioku`, `~/.lore` | Directories read when you import from this machine in settings |
 | `HOB_BACKUP_DIR`, `HOB_BACKUP_PASSWORD` | — | Optional local backup directory and encryption passphrase; overrides the UI setting and makes it read-only |

@@ -4,8 +4,8 @@ description: 用 browser 工具操作云桌面里的网页之前读：命令怎�
 metadata:
   title: 浏览器操作
   requires: exec
-  checked: 2026-12-25 17:23
-  sources: node_modules/playwright-core/lib/tools/skills/playwright-cli/SKILL.md server/src/playwright-cli.ts server/src/browser-tool.ts
+  checked: 2026-12-30 15:50
+  sources: node_modules/playwright-core/lib/tools/skills/playwright-cli/SKILL.md server/src/playwright-cli.ts server/src/browser-tool.ts server/src/local-desktop.ts
 ---
 
 # 用 browser 工具操作网页
@@ -100,7 +100,7 @@ close
 
 - `upload` 的文件在哪里都行，照路径取来直接交给网页，一次合计不能超过 50 MB。
 - `--filename=` 写的截图、快照放到你写的位置。没写 `--filename` 的，放在 Hob 这边的 `.playwright-cli/` 里，结果里有路径，用 `read` 看。
-- 网页下载的文件在云桌面当前屏幕的 `downloads/` 里，用 `copy_files` 复制到要用的地方。还没下完的文件名以 `.crdownload` 结尾，等它变成正式的名字再取。脚本里收不到 `download` 事件，点完直接去那里看。
+- 网页下载的文件在云桌面当前屏幕的 `downloads/` 里，用 `copy_files` 复制到要用的地方；用的是本机浏览器时，系统提示词里写着这个目录，它和你的命令在同一台电脑上，直接用。还没下完的文件名以 `.crdownload` 结尾，等它变成正式的名字再取。脚本里收不到 `download` 事件，点完直接去那里看。
 
 ## ref 和脚本
 

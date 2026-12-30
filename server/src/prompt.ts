@@ -34,6 +34,8 @@ export interface PromptSettings {
   desktopEnabled?: boolean;
   /** 云桌面里当前这块屏幕的文件夹，浏览器下载在它下面的 downloads/ */
   desktopFiles?: string;
+  /** 云桌面只有浏览器（用的是本机浏览器），不能在里面跑命令，也没有别的程序 */
+  browserOnly?: boolean;
   credentialsEnabled?: boolean;
   /** 这个会话能不能用 save_2fa_secret（有带 save 角色且开了「代填两步验证码」的凭据插件） */
   totpSetupEnabled?: boolean;
@@ -65,7 +67,8 @@ const codingAgentsLine = (agents: NonNullable<PromptSettings["codingAgents"]>) =
  * 「## 在哪里执行」一节：有云桌面或接进来的电脑才有。Hob 这边、云桌面、每台电脑是同一个 computer 参数的几个选项，
  * 各自有什么写清楚，怎么选交给模型自己判断。
  */
-export function placeLines({ computers = [], defaultComputer, desktopEnabled, desktopFiles, abilities }: Pick<PromptSettings, "computers" | "defaultComputer" | "desktopEnabled" | "desktopFiles" | "abilities">): string[] {
+export function placeLines({ computers = [], defaultComputer, desktopEnabled: enabled, desktopFiles, browserOnly, abilities }: Pick<PromptSettings, "computers" | "defaultComputer" | "desktopEnabled" | "desktopFiles" | "browserOnly" | "abilities">): string[] {
+  const desktopEnabled = enabled && !browserOnly;
   if (abilities?.exec === false || (!computers.length && !desktopEnabled)) return [];
   const windows = computers.find(({ platform }) => platform === "win32");
   const examples = [...(desktopEnabled ? ["desktop:/绝对路径"] : []), ...computers.slice(0, 1).map(({ id }) => `${id}:/绝对路径`)].map((item) => `「${item}」`).join("、");
@@ -234,6 +237,8 @@ export function desktopPromptLines(options: {
   credentialsEnabled?: boolean;
   totpSetupEnabled?: boolean;
   passkeysEnabled?: boolean;
+  browserOnly?: boolean;
+  desktopFiles?: string;
 }): string[] {
   const exec = options.abilities?.exec !== false;
   const write = options.abilities?.write !== false;
@@ -250,19 +255,27 @@ export function desktopPromptLines(options: {
       ? "用 desktop_screen 查看、切换或管理屏幕"
       : "用 desktop_screen 查看、切换或管理本任务临时屏（不能新建或删除长期屏，也不能操作其他任务的屏幕）";
     return [
-      `云桌面已启用，但当前未开启执行命令能力，只能${screenPart}，并在需要时发起登录交接。${screenReason}日常沿用主屏，临时屏随会话或任务结束自动销毁，长期屏保留工作区；默认共享登录在同容器共享屏幕间同步 Cookie，独立登录建屏后不可改、不参与同步且不继承「以后都允许」（每次仅单次允许，同屏同账号两步登录仍保留短时复用），但同容器进程共用权限与 /data，不构成进程或磁盘安全隔离。文件区与部署细节见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。`,
+      `云桌面已启用，但当前未开启执行命令能力，只能${screenPart}，并在需要时发起登录交接。${screenReason}日常沿用主屏，临时屏随会话或任务结束自动销毁，长期屏保留工作区；默认共享登录在${options.browserOnly ? "" : "同容器"}共享屏幕间同步 Cookie，独立登录建屏后不可改、不参与同步且不继承「以后都允许」（每次仅单次允许，同屏同账号两步登录仍保留短时复用）${options.browserOnly ? "" : "，但同容器进程共用权限与 /data，不构成进程或磁盘安全隔离"}。文件区与部署细节见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。`,
       login,
     ];
   }
 
+  // 本机浏览器和命令在同一台电脑上，没有容器这一层
+  const among = options.browserOnly ? "共享屏幕间" : "同容器的共享屏幕间";
+  const keep = options.browserOnly ? "要保留的文件结束前先复制到工作目录" : write ? "要保留的文件结束前先用 copy_files 复制到别处" : "需要保留的文件注意提前保存";
+  const isolation = options.browserOnly
+    ? "独立登录只是浏览器登录态隔离。文件区、几种云桌面的区别见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。"
+    : "同容器内所有屏幕和进程共用容器权限与 /data，独立登录只是浏览器登录态隔离，不是进程或磁盘安全隔离。文件区、软件安装持久化、部署权限和旧镜像提示见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。";
   const writeNote = write ? "" : "未开启修改文件，云桌面里的文件可以看，不能复制到别处。";
-  const capabilityLine = isRouter
+  const capabilityLine = options.browserOnly
+    ? `网页上的事由你来做，用 browser 工具。浏览器运行在 Hob 所在的这台电脑上，没有窗口；用户在云桌面里看得到画面，想接管时随时可以。它直接接着当前打开的页面，换页面时再 goto 或 open。${options.desktopFiles ? `下载的文件在 ${options.desktopFiles}/downloads，` : "下载的文件"}和你的命令在同一台电脑上，直接就能处理；这台电脑上只监听 127.0.0.1 的服务，浏览器也打得开。这里的云桌面只有浏览器，没有别的图形程序；用户的事需要桌面软件时，告诉他要部署完整的云桌面。浏览器弹出涉及身份或权限的界面时，先请用户批准。`
+    : isRouter
     ? `云桌面上的事由你来做；用户看得到画面，想接管时随时可以。网页上的事用 browser 工具：网页总是在云桌面你当前的屏幕上打开，和你的命令在哪里执行没有关系；它直接接着当前打开的页面，换页面时再 goto 或 open。非浏览器图形界面用 desktop_window、desktop_screenshot 和 desktop_action。要在云桌面里运行程序、处理下载的文件或按部署权限装软件，用 bash 并写 computer: "desktop"，程序会显示在当前屏幕上；需要一直开着、按策略重启的非浏览器桌面软件用 desktop_app 托管，提供网页或后台服务仍用 start_app（未托管的桌面程序不会自动重启）。${writeNote}云桌面打不开别处只监听 127.0.0.1 的服务，要在云桌面里看，让它监听云桌面连得到的地址，或者做成应用再打开应用的地址。浏览器弹出涉及身份或权限的界面时，先请用户批准。普通工作按需使用，不强求开新屏、装软件或托管。`
     : `云桌面上的事由你来做；用户看得到画面，想接管时随时可以。网页上的事用 browser 工具：网页总是在云桌面你当前的屏幕上打开，和你的命令在哪里执行没有关系；它直接接着当前打开的页面，换页面时再 goto 或 open。非浏览器图形界面用 desktop_window、desktop_screenshot 和 desktop_action。要在云桌面里运行程序、处理下载的文件或按部署权限装软件，用 bash 并写 computer: "desktop"，程序会显示在当前屏幕上；交回后需要继续在云桌面里运行并按策略重启的非浏览器桌面软件用 desktop_app 托管，后台服务或网页应用仍用 start_app（未托管的桌面程序不会自动重启）。${writeNote}云桌面打不开别处只监听 127.0.0.1 的服务，要在云桌面里看，让它监听云桌面连得到的地址，或者做成应用再打开应用的地址。浏览器弹出涉及身份或权限的界面时，先请用户批准。普通工作按需使用，不强求开新屏、装软件或托管。`;
 
   const screenLine = isRouter
-    ? `${screenReason}每个助手默认有主屏，你和任务可按需使用不同屏幕：日常浏览和延续已有页面留在主屏；并行互不干扰、一次性干净环境或临时换号用临时屏（desktop_screen 或 start_job 的 desktop），任务或会话结束会自动销毁屏幕并清空文件，${write ? "要保留的文件结束前先用 copy_files 复制到别处" : "需要保留的文件注意提前保存"}；需要跨多轮和多次任务保留账号、标签页或桌面软件的工作区，用长期屏。默认共享登录会在同容器的共享屏幕间同步 Cookie；需要单独账号或避免串号时在建屏时设为独立登录（创建后不可改，不参与同步，也不继承「以后都允许」，每次仅单次允许，同屏同账号两步登录仍保留短时复用）。同容器内所有屏幕和进程共用容器权限与 /data，独立登录只是浏览器登录态隔离，不是进程或磁盘安全隔离。文件区、软件安装持久化、部署权限和旧镜像提示见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。`
-    : `${screenReason}日常操作沿用分配到的屏幕或主屏；需要并行隔离、一次性干净环境或临时换号时，可用 desktop_screen 为本任务新建临时屏，或切换到同助手已有的长期屏（任务不能新建或删除长期屏，也不能操作其他任务的屏幕）。临时屏会在任务结束时自动销毁并清空文件，${write ? "需要保留的下载或产出结束前先用 copy_files 复制到别处" : "需要保留的下载或产出注意提前处理"}。默认共享登录会在同容器的共享屏幕间同步 Cookie；建屏时设为独立登录则创建后不可改，不参与同步，也不继承「以后都允许」（每次仅单次允许，同屏同账号两步登录仍保留短时复用）。同容器内所有屏幕和进程共用容器权限与 /data，独立登录只是浏览器登录态隔离，不是进程或磁盘安全隔离。文件区、软件安装持久化、部署权限和旧镜像提示见技能「Hob 使用手册」（hob-guide）的云桌面与登录一篇。`;
+    ? `${screenReason}每个助手默认有主屏，你和任务可按需使用不同屏幕：日常浏览和延续已有页面留在主屏；并行互不干扰、一次性干净环境或临时换号用临时屏（desktop_screen 或 start_job 的 desktop），任务或会话结束会自动销毁屏幕并清空文件，${keep}；需要跨多轮和多次任务保留账号、标签页或桌面软件的工作区，用长期屏。默认共享登录会在${among}同步 Cookie；需要单独账号或避免串号时在建屏时设为独立登录（创建后不可改，不参与同步，也不继承「以后都允许」，每次仅单次允许，同屏同账号两步登录仍保留短时复用）。${isolation}`
+    : `${screenReason}日常操作沿用分配到的屏幕或主屏；需要并行隔离、一次性干净环境或临时换号时，可用 desktop_screen 为本任务新建临时屏，或切换到同助手已有的长期屏（任务不能新建或删除长期屏，也不能操作其他任务的屏幕）。临时屏会在任务结束时自动销毁并清空文件，${options.browserOnly ? keep : write ? "需要保留的下载或产出结束前先用 copy_files 复制到别处" : "需要保留的下载或产出注意提前处理"}。默认共享登录会在${among}同步 Cookie；建屏时设为独立登录则创建后不可改，不参与同步，也不继承「以后都允许」（每次仅单次允许，同屏同账号两步登录仍保留短时复用）。${isolation}`;
 
   return [capabilityLine, screenLine, login];
 }
@@ -537,6 +550,8 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
     credentialsEnabled: settings.credentialsEnabled,
     totpSetupEnabled: settings.totpSetupEnabled,
     passkeysEnabled: settings.passkeysEnabled,
+    browserOnly: settings.browserOnly,
+    desktopFiles: settings.desktopFiles,
   }));
   const lookup = [
     settings.searchEnabled && "需要最新的信息，或者要核实一个说法，用 web_search 查，用到的结论附上来源。",
@@ -681,6 +696,8 @@ export function buildWorkerPrompt(store: Store, jobId: string, settings: PromptS
     credentialsEnabled: settings.credentialsEnabled,
     totpSetupEnabled: settings.totpSetupEnabled,
     passkeysEnabled: settings.passkeysEnabled,
+    browserOnly: settings.browserOnly,
+    desktopFiles: settings.desktopFiles,
   }));
   if (settings.knowledgeNames?.length) lines.push(`能查的知识库：${settings.knowledgeNames.join("、")}。问到可能写在这些库里的内容，先用 search_knowledge 查；用到的内容照抄出处链接，库里没有就直说没有。`);
   if (settings.abilities) {

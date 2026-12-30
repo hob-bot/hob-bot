@@ -34,6 +34,8 @@
     "server/src",
     "server/mcp",
     "shared",
+    "desktop/desktopd/*.mjs",
+    "desktop/desktopd/package.json",
     "dist/web",
     "vendor"
   ],

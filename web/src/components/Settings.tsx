@@ -663,6 +663,7 @@ function DesktopSection() {
         setView(v);
         setUrl(v.url);
         setEnabled(v.enabled);
+        setBrowserPath(v.local?.path ?? "");
         if (!v.enabled) {
           setTestCapabilities(undefined);
         }
@@ -672,6 +673,9 @@ function DesktopSection() {
 
   const deployed = view?.deployed ?? false;
   const managed = view?.managed;
+  /** 没有部署云桌面：用这台电脑上的浏览器 */
+  const local = view?.local;
+  const [browserPath, setBrowserPath] = useState("");
   /** 开关是本地草稿，点保存才生效；提醒一句，免得以为已经启用 */
   const enabledPending = view !== null && enabled !== view.enabled;
 
@@ -680,7 +684,7 @@ function DesktopSection() {
     setBusy(true);
     setMessage(null);
     try {
-      const v = await saveDesktop({ revision: view.revision, url, enabled: enabled || !!managed, ...(token ? { token } : {}) });
+      const v = await saveDesktop({ revision: view.revision, url, enabled: enabled || !!managed || !!local, ...(token ? { token } : {}) });
       const connChanged = v.enabled !== view.enabled || v.url !== view.url || Boolean(token);
       setView(v);
       setToken("");
@@ -730,15 +734,16 @@ function DesktopSection() {
   }
 
   /** 服务器给开的只有一个开关，点了就生效 */
-  async function toggleManaged() {
+  async function saveManaged(patch: { enabled?: boolean; browserPath?: string }) {
     if (!view) return;
     setBusy(true);
     setMessage(null);
     try {
-      await saveDesktop({ revision: view.revision, url: "", enabled: !view.enabled });
+      await saveDesktop({ revision: view.revision, url: "", enabled: view.enabled || !view.managed, ...patch });
       const next = await loadDesktop();
       setView(next);
       setEnabled(next.enabled);
+      setBrowserPath(next.local?.path ?? "");
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -750,12 +755,30 @@ function DesktopSection() {
 
   return (
     <>
-      <PageHead title={t("云桌面")} desc={managed ? t("专属的云端电脑桌面。助手可在其中使用浏览器和软件，操作过程可随时查看，也可接管操作。") : t("云桌面需要单独部署。登录 Hob 的用户可以观看和接管桌面。")} />
-      {managed ? (
+      <PageHead title={t("云桌面")} desc={local ? t("使用运行 Hob 的电脑上的浏览器。助手可用它打开和操作网页，操作过程可随时查看，也可接管操作。") : managed ? t("专属的云端电脑桌面。助手可在其中使用浏览器和软件，操作过程可随时查看，也可接管操作。") : t("云桌面需要单独部署。登录 Hob 的用户可以观看和接管桌面。")} />
+      {local ? (
         <Group>
           <div className="lbl">{t("启用")}</div>
           <div className="ctl">
-            <button className={`tog${view.enabled ? "" : " off"}`} aria-label={t("启用云桌面")} aria-pressed={view.enabled} disabled={busy || !managed.allowed} onClick={() => void toggleManaged()} />
+            <button className={`tog${view.enabled ? "" : " off"}`} aria-label={t("启用云桌面")} aria-pressed={view.enabled} disabled={busy || !managed} onClick={() => void saveManaged({ enabled: !view.enabled })} />
+            <span className="note" role="status">{managed ? managedDesktopText(view) : local.path ? t("所填路径中没有找到浏览器。") : t("未在运行 Hob 的电脑上找到浏览器。请安装 Google Chrome、Microsoft Edge 或 Chromium。")}</span>
+            <span className="sp" />
+            <button className="hob-btn hob-btn-primary" disabled={busy || !view.enabled || !managed} onClick={() => setShowDesktop(true)}>{t("打开桌面")}</button>
+          </div>
+          <div className="lbl">{t("浏览器")}</div>
+          <div className="ctl">
+            <div className="field"><input aria-label={t("浏览器程序路径")} value={browserPath} disabled={busy} onChange={(e) => setBrowserPath(e.target.value)} placeholder={local.browser && !local.path ? t("自动选择：{browser}", { browser: local.browser }) : t("浏览器程序路径")} /></div>
+            <button className="hob-btn" disabled={busy || browserPath.trim() === (local.path ?? "")} onClick={() => void saveManaged({ browserPath: browserPath.trim() })}>{t("保存")}</button>
+          </div>
+          {message && !message.ok ? <div className="badline" role="alert">{message.text}</div> : null}
+          <div className="note">{t("使用独立的浏览器数据，与日常使用的浏览器互不影响，登录状态会保留。浏览器在后台运行，不弹出窗口，约半小时没有使用后关闭。")}</div>
+          <div className="note">{t("需要在桌面中安装和使用其他软件时，可部署完整的云桌面。")} <button type="button" className="link" aria-expanded={connectOwn} onClick={() => setConnectOwn(!connectOwn)}>{t("使用自行部署的云桌面")}</button></div>
+        </Group>
+      ) : managed ? (
+        <Group>
+          <div className="lbl">{t("启用")}</div>
+          <div className="ctl">
+            <button className={`tog${view.enabled ? "" : " off"}`} aria-label={t("启用云桌面")} aria-pressed={view.enabled} disabled={busy || !managed.allowed} onClick={() => void saveManaged({ enabled: !view.enabled })} />
             <span className="note" role="status">{managedDesktopText(view)}</span>
             <span className="sp" />
             <button className="hob-btn hob-btn-primary" disabled={busy || !view.enabled} onClick={() => setShowDesktop(true)}>{t("打开桌面")}</button>
@@ -767,7 +790,7 @@ function DesktopSection() {
           {connectOwn ? <div className="note">{t("仅对当前账号生效。填写地址和令牌并保存后，改用该云桌面；清空地址并保存可恢复默认。")}</div> : null}
         </Group>
       ) : null}
-      {managed && !connectOwn ? null : deployed ? (
+      {(managed || local) && !connectOwn ? null : deployed ? (
         <Group>
           <div className="note">{t("由部署配置（compose 的 desktop 服务）")}</div>
           <div className="formcard">
@@ -786,7 +809,7 @@ function DesktopSection() {
         </Group>
       ) : (
         <>
-          {managed ? null : <Group>
+          {managed || local ? null : <Group>
             <div className="lbl">{t("启用")}</div>
             <div className="ctl">
               <button className={`tog${enabled ? "" : " off"}`} aria-label={t("启用云桌面")} aria-pressed={enabled} disabled={!view} onClick={() => { setEnabled(!enabled); setMessage((cur) => (cur && !cur.ok ? null : cur)); }} />
@@ -804,11 +827,11 @@ function DesktopSection() {
               </div>
               <div className="lbl">{t("令牌")}</div>
               <div className="field">
-                <input type="password" value={token} disabled={!view || busy} onChange={(e) => { setToken(e.target.value); setMessage((cur) => (cur && !cur.ok ? null : cur)); }} placeholder={view?.tokenConfigured && !managed ? t("已保存，留空不变") : t("云桌面的访问令牌")} />
+                <input type="password" value={token} disabled={!view || busy} onChange={(e) => { setToken(e.target.value); setMessage((cur) => (cur && !cur.ok ? null : cur)); }} placeholder={view?.tokenConfigured && !managed && !local ? t("已保存，留空不变") : t("云桌面的访问令牌")} />
               </div>
               <div className="sfoot">
-                <button className="hob-btn" disabled={busy || !view || !!managed} onClick={() => void testConnection()}>{t("测试连接")}</button>
-                <button className="hob-btn" disabled={!view?.enabled || !!managed} onClick={() => setShowDesktop(true)}>{t("打开桌面")}</button>
+                <button className="hob-btn" disabled={busy || !view || !!managed || !!local} onClick={() => void testConnection()}>{t("测试连接")}</button>
+                <button className="hob-btn" disabled={!view?.enabled || !!managed || !!local} onClick={() => setShowDesktop(true)}>{t("打开桌面")}</button>
                 {statusLine}
                 {message ? <span className={message.ok ? "okline" : "badline"} role="status">{message.text}</span> : null}
                 <span className="sp" />

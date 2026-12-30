@@ -124,7 +124,9 @@ npm install -g hob-bot
 HOB_PASSWORD='设置登录密码' hob
 ```
 
-**使用 Docker**（包含云桌面）：
+电脑上安装了 Chrome、Edge 或 Chromium 时，助手可直接操作网页，无需部署云桌面。支持 Windows、macOS 与 Linux。
+
+**使用 Docker**（包含完整云桌面）：
 
 ```bash
 curl -O https://raw.githubusercontent.com/hob-bot/hob-bot/main/compose.yaml
@@ -139,6 +141,18 @@ docker compose --profile desktop up -d
 3. 向 Hob 发送一条消息，收到回复即表示配置完成。
 
 `HOB_PASSWORD` 仅在首次启动时需要。Docker 默认使用 UTC 时区，如需按本地时区执行定时任务，请在 `.env` 中添加 `TZ=Asia/Shanghai`。
+
+### 选择云桌面
+
+| | 本机浏览器 | 完整云桌面 | Hob Cloud |
+|---|---|---|---|
+| 安装方式 | 随 npm 安装，默认启用 | Docker | 无需安装 |
+| 操作网页、实时观看与接管 | ✓ | ✓ | ✓ |
+| 安装软件、使用终端与桌面程序 | — | ✓ | ✓ |
+| 访问本机与内网地址 | ✓ | 取决于容器网络 | — |
+| 与本机隔离 | 仅浏览器数据独立 | ✓ | ✓ |
+
+使用 npm 安装时也可连接单独部署的完整云桌面，在「设置 → 云桌面」中填写地址与令牌。详见[云桌面说明](desktop/README.md)。
 
 ## 文档
 

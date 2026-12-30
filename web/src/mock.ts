@@ -812,8 +812,8 @@ function mockUsageRows(timezone: string): { rows: UsageRow[]; assistants: UsageA
   return { rows, assistants: USAGE_ASSISTANTS.map(({ id, name, archived }) => ({ id, name, archived })) };
 }
 
-/** 演示模式里的云桌面状态，地址栏 ?desktop=none（缺省）/ ready / deployed / failed / managed（服务器给开的，再加 desktop_state=off/open/full/full-disk），或 ?mock_desktop=multi/keep/keep-legacy/env/legacy/locale-only/proxy-only。 */
-type DesktopScene = "none" | "ready" | "deployed" | "failed" | "managed";
+/** 演示模式里的云桌面状态，地址栏 ?desktop=none（缺省）/ ready / deployed / failed / local（本机浏览器，加 desktop_state=no-browser 是没找到）/ managed（服务器给开的，再加 desktop_state=off/open/full/full-disk），或 ?mock_desktop=multi/keep/keep-legacy/env/legacy/locale-only/proxy-only。 */
+type DesktopScene = "none" | "ready" | "deployed" | "failed" | "managed" | "local";
 type DesktopMockMode = "" | "multi" | "keep" | "keep-legacy" | "env" | "legacy" | "locale-only" | "proxy-only";
 
 export function desktopMockMode(): DesktopMockMode {
@@ -832,7 +832,7 @@ function desktopMockLoginScreens(): boolean {
 
 export function desktopMockScene(): DesktopScene {
   const value = new URLSearchParams(globalThis.location?.search ?? "").get("desktop");
-  if (value === "ready" || value === "deployed" || value === "failed" || value === "managed") return value;
+  if (value === "ready" || value === "deployed" || value === "failed" || value === "managed" || value === "local") return value;
   if (desktopMockMode() !== "" || desktopMockLoginScreens()) return "ready";
   return "none";
 }
@@ -1142,9 +1142,11 @@ const DESKTOP_VIEWS: Record<DesktopScene, DesktopView> = {
   deployed: { revision: 1, url: "http://desktop:6080", enabled: true, deployed: true, tokenConfigured: true, version: "1.29.0", needsUpdate: true },
   failed: { revision: 1, url: "http://127.0.0.1:30196", enabled: true, deployed: false, tokenConfigured: true, version: "1.29.0", needsUpdate: true },
   managed: { revision: 1, url: "", enabled: true, deployed: false, tokenConfigured: true, managed: { allowed: true, open: false, starting: false, used: 0, max: 3 } },
+  local: { revision: 1, url: "", enabled: true, deployed: false, tokenConfigured: true, managed: { allowed: true, open: false }, local: { browser: "Google Chrome" } },
 };
 const DESKTOP_STATES: Record<string, Partial<DesktopView>> = {
   off: { enabled: false },
+  "no-browser": { enabled: false, tokenConfigured: false, managed: undefined, local: {} },
   open: { managed: { allowed: true, open: true, used: 1, max: 3 } },
   full: { managed: { allowed: true, open: false, used: 3, max: 3 } },
   "full-disk": { managed: { allowed: true, open: false, used: 0, max: 3, reason: "服务器磁盘空间不足，写入量最大的云桌面已停止。请删除不需要的文件后继续。" } },

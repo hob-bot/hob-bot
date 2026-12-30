@@ -1434,9 +1434,11 @@ export class RouterManager {
     const customTools = buildRouterTools(this.runtime, assistant.id, place, sessionCwd, ownWorkDir, state.desktop);
     if (state.desktop) {
       if (abilities.exec !== false) {
-        customTools.push(...state.desktop.tools());
+        // 本机浏览器没有别的桌面程序
+        const { browserOnly } = this.runtime.desktop;
+        if (!browserOnly) customTools.push(...state.desktop.tools());
         customTools.push(...browserTools(this.runtime, state.desktop, { assistantId: assistant.id, cwd: sessionCwd, ...(resolved.computer ? { bound: resolved.computer } : {}), ...(place.groupId ? { group: this.store.group(place.groupId) } : {}) }));
-        customTools.push(state.desktop.appTool());
+        if (!browserOnly) customTools.push(state.desktop.appTool());
       }
     }
     const memoryTools = await this.runtime.memory.getCustomTools(openMemoryCtx);
@@ -1459,7 +1461,7 @@ export class RouterManager {
     if (toolSearch) allowedTools.push("tool_search");
     await this.runtime.scriptTools.start();
     const groupId = place.groupId;
-    const computers = this.runtime.computers.session(assistant.id, hobRootsOf(this.runtime, assistant.id, groupId ? this.store.group(groupId) : undefined), resolved.computer, state.desktop);
+    const computers = this.runtime.computers.session(assistant.id, hobRootsOf(this.runtime, assistant.id, groupId ? this.store.group(groupId) : undefined), resolved.computer, this.runtime.desktop.browserOnly ? undefined : state.desktop);
     // Hob 这边的 bash 和电脑上的命令发同一种凭据：清单、限制、作废时机一样
     const issueToolsToken = () => {
       const credential = this.runtime.scriptTools.issue({
@@ -1514,7 +1516,7 @@ export class RouterManager {
           searchEnabled: canSearch(this.runtime.home, this.runtime.settings.settings.search),
           imageEnabled: tools.some((tool) => tool.name === "generate_image"),
           desktopEnabled: desktopEnabled,
-          ...(state.desktop ? { desktopFiles: `/data/files/${state.desktop.screenId}` } : {}),
+          ...(state.desktop ? this.runtime.desktop.promptPlace(state.desktop.screenId) : {}),
           credentialsEnabled: desktopEnabled && this.runtime.plugins.hasCredentialProvider(assistant.id),
           // 和工具清单一致：有 save_2fa_secret 才讲开启两步验证怎么做
           totpSetupEnabled: tools.some((tool) => tool.name === "save_2fa_secret"),
