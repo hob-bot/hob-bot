@@ -3,6 +3,7 @@
 // - 确认卡（confirm）：助手要做的事先请用户点头，点了由服务端来做，助手只收到结果。
 import { t } from "../../shared/i18n.ts";
 import { CODING_AGENT_ACCESS, HOB_SIDE, SYSTEMS, type CodingAgentAccess, type ComputerSetup, type ComputerView } from "../../shared/computers.ts";
+import { LOGIN_SAVE } from "../../shared/cards.ts";
 import type { Card, CardActionRequest, CardRecord, ChannelSetup, Place } from "../../shared/types.ts";
 import { nextCardVersion } from "./app-cards.ts";
 import { publicCardRecord } from "./cards.ts";
@@ -10,7 +11,6 @@ import { nodeTitle } from "./channels/binding.ts";
 import { codingAgentSpec, type CodingAgentSpec } from "./computers/coding-agents.ts";
 import { pickHobAddress } from "./hob-address.ts";
 import { newId } from "./ids.ts";
-import { LOGIN_SAVE } from "./login-saves.ts";
 import type { OwnerNode } from "./ownership.ts";
 import { placeFields, placeOf, samePlace } from "./place.ts";
 import type { HobRuntime } from "./runtime.ts";

@@ -10893,6 +10893,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       emit({ type: "card", card: clone(card) });
       return { card: clone(card) };
     },
+    cardPassword: async () => ({ password: "sourdough-2026" }),
     answerCard: async (cardId, action) => {
       const card = db.cards[cardId];
       if (!card) throw new ApiError(404, "卡片不存在");

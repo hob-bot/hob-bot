@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
+import { LOGIN_SAVE } from "../../../shared/cards.ts";
 import type { CardActionRequest, CardElement, CardRecord } from "../../../shared/types.ts";
 import {
   CardView as BaseCardView,
@@ -11,7 +12,7 @@ import {
   type CardValuesOutcome,
 } from "simple-intelligent-ui/react";
 import { cardElementChildren } from "simple-intelligent-ui";
-import { answerCard, openEmbeddedImage, saveCardValues } from "../store.ts";
+import { answerCard, cardPassword, openEmbeddedImage, saveCardValues } from "../store.ts";
 import { ApiError } from "../api.ts";
 import { appUrl } from "../base-url.ts";
 import { Markdown } from "./Markdown.tsx";
@@ -118,6 +119,16 @@ export function CardView({
 
   if (record.setup) return <SetupCard record={record} fresh={fresh} itemId={itemId} bare={bare} readOnly={readOnly} className={className} />;
 
+  // 保存登录的卡：密码不在卡片记录里，打开时单独取；同一个账号又登录了一次会换版本，重新取
+  const wantsPassword = record.confirm?.action === LOGIN_SAVE && record.status === "open" && !readOnly;
+  const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (!wantsPassword) return;
+    let left = false;
+    cardPassword(record.id).then((found) => { if (!left) setPassword(found); }, () => {});
+    return () => { left = true; };
+  }, [wantsPassword, record.id, record.version]);
+
   const plugin = record.owner.type === "plugin";
   const isSecretCard = Boolean(record.secret);
   const isAssistantCard = !plugin && !isSecretCard;
@@ -192,9 +203,11 @@ export function CardView({
   ].filter(Boolean).join(" ");
 
   const unavailable = record.status === "open" ? record.feedback?.unavailable : undefined;
+  const shown = wantsPassword && password ? { ...record, values: { ...record.values, password } } : record;
   const body = (
     <BaseCardView
-      record={unavailable ? { ...record, feedback: { ...record.feedback, unavailable: undefined } } : record}
+      key={password}
+      record={unavailable ? { ...shown, feedback: { ...record.feedback, unavailable: undefined } } : shown}
       disabledReason={unavailable}
       formulas
       imagePolicy="auto"

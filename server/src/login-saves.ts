@@ -1,4 +1,5 @@
 import { freezeCard } from "simple-intelligent-ui";
+import { LOGIN_SAVE } from "../../shared/cards.ts";
 import { sendName, t } from "../../shared/i18n.ts";
 import type { Card, CardActionRequest, CardRecord, FillLoginCandidate, Place } from "../../shared/types.ts";
 import { nextCardVersion } from "./app-cards.ts";
@@ -24,9 +25,6 @@ export interface ExpectedLogin { candidate: Pick<FillLoginCandidate, "provider" 
 /** 一张问要不要保存的卡。密码只在这里，不进卡片记录 */
 interface Pending { cardId: string; assistantId: string; url: string; host: string; username: string; password: string; existing?: { provider: string; id: string; username: string }; timer: NodeJS.Timeout }
 
-/** 确认卡（confirm）里保存登录的那一件 */
-export const LOGIN_SAVE = "logins.save";
-
 const local = (host: string) => { const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""); return !name.includes(".") || /\.(?:local|lan|internal|test|localhost)$/i.test(name) || (/^[\d.]+$|:/.test(name) && !isPublicAddress(name)); };
 
 /** 认出来的用户名、密码可能不对，都能在卡上改。`now`：填过的用户名 */
@@ -39,7 +37,7 @@ function saveCard({ host, username, existing }: Pending, now: { username?: strin
       ...(now.error ? [{ tag: "callout" as const, tone: "danger" as const, content: now.error }] : []),
       { tag: "form" as const, name: "login", elements: [
         { tag: "input" as const, name: "username", label: t("用户名"), placeholder: t("用户名或邮箱"), required: true, ...(name ? { default_value: name } : {}) },
-        // 密码不放进卡片，要改的重新填
+        // 密码不放进卡片记录，界面打开卡时来取（password）；取不到的留空也能存
         { tag: "input" as const, name: "password", label: t("密码"), placeholder: t("留空则使用登录时的密码"), input_type: "password" as const },
         button(t("不用"), "cancel"),
         { ...button(existing ? t("更新") : t("保存"), "confirm", "primary_filled"), form_action_type: "submit" as const },
@@ -124,6 +122,11 @@ export class LoginSaves {
     await this.ask(meta.assistantId, screen, url, host, username, password, old);
   }
 
+  /** 卡上显示的密码：只给界面，不进卡片记录 */
+  password(cardId: string): string | undefined {
+    return [...this.pending.values()].find((entry) => entry.cardId === cardId)?.password;
+  }
+
   async answer(record: CardRecord, input: CardActionRequest): Promise<{ status: number; body: unknown }> {
     const entry = [...this.pending.values()].find(({ cardId }) => cardId === record.id), kind = (input.action as { kind?: unknown }).kind;
     const result = { action: input.action, buttonText: input.button_text || (kind === "confirm" ? t("保存") : t("不用")) };
@@ -173,13 +176,12 @@ export class LoginSaves {
     return publicCardRecord(next);
   }
 
-  /** 卡出在哪段对话：正开着这块屏幕的那一段；用户自己登录的，是最近说过话的那一段 */
+  /** 卡出在哪段对话：正开着这块屏幕的那一段；用户自己登录的，看全部对话。有好几段的，出在最近说过话的那一段 */
   private place(assistantId: string, screenId: string): Place {
-    const using = desktopScreenUsers(this.runtime)[screenId]?.find((user) => user.assistantId === assistantId)?.place;
-    if (using) return using;
-    const { router, store } = this.runtime, last = (topicId?: string) => router.last(assistantId, topicId ? { topicId } : undefined)?.at ?? "";
-    const topic = store.assistantTopics(assistantId).filter(({ closedAt }) => !closedAt).map(({ id }) => ({ id, at: last(id) })).sort((a, b) => b.at.localeCompare(a.at))[0];
-    return topic && topic.at > last() ? { topicId: topic.id } : {};
+    const { router, store } = this.runtime;
+    const using = (desktopScreenUsers(this.runtime)[screenId] ?? []).filter((user) => user.assistantId === assistantId).map((user) => user.place);
+    const places: Place[] = using.length ? using : [{}, ...store.assistantTopics(assistantId).filter(({ closedAt }) => !closedAt).map(({ id }) => ({ topicId: id }))];
+    return places.map((place) => ({ place, at: router.last(assistantId, place)?.at ?? "" })).sort((a, b) => b.at.localeCompare(a.at))[0]!.place;
   }
 
   /** 用户在和助手的对话里说过这个密码 */
@@ -213,7 +215,13 @@ export class LoginSaves {
     if ((this.skips()[`${host} ${name}`] ?? 0) >= 2) return;
     // 同一个账号又登录了一次：还是那张卡，换成新的密码
     const open = [...this.pending.values()].find((item) => item.assistantId === assistantId && item.host === host && item.username === name);
-    if (open) return void Object.assign(open, { url, password });
+    if (open) {
+      const changed = open.password !== password, card = runtime.store.card(open.cardId);
+      Object.assign(open, { url, password });
+      // 正开着的界面重新取一次密码
+      if (changed && card) save(runtime, card, {});
+      return;
+    }
     const entry: Pending = {
       cardId: newId("c-"), assistantId, url, host, username: name, password, ...(existing ? { existing } : {}),
       timer: setTimeout(() => { this.drop(entry); const card = runtime.store.card(entry.cardId); if (card?.status === "open") this.expire(card); }, DAY).unref(),

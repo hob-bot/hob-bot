@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LOGIN_SAVE } from "../../shared/cards.ts";
 import type { CardRecord } from "../../shared/types.ts";
 import { answerCard, saveCardValues } from "../src/actions.ts";
-import { LOGIN_SAVE } from "../src/login-saves.ts";
 import { makeHob, text, type TestHob } from "./helpers.ts";
 
 type Entry = { id: string; name: string; username: string; password: string; uris: string[]; notes?: string };
@@ -113,6 +113,9 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
     await saves().seen(login());
     await saves().seen(login({ password: "Pw-2" }));
     expect(cards()).toHaveLength(1);
+    // 界面单独取密码：换了密码，卡换个版本，开着的界面会重新取
+    expect(cards()[0]!.version).toBe(2);
+    expect(saves().password(cards()[0]!.id)).toBe("Pw-2");
     await press(hob, cards()[0]!, "confirm");
     expect(vaults.items[id]).toMatchObject([{ password: "Pw-2" }]);
     await hob.runtime.router.waitIdle("hob");
@@ -120,6 +123,7 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
     const [card] = cards();
     saves().stop();
     saves().start();
+    expect(saves().password(card!.id)).toBeUndefined();
     expect(hob.runtime.store.card(card!.id)).toMatchObject({ status: "done", feedback: { unavailable: "这次登录已经过期，下次登录时会再问。" } });
   });
 
@@ -169,6 +173,19 @@ describe.each(["vault", "bitwarden"] as Id[])("登录成功后问要不要保存
     expect(saves().typed("hob", "https://shop.example.com/password")?.password).toBe("Pw-1");
     expect(saves().typed("hob", "https://shop.example.com/password")).toBeUndefined();
   });
+});
+
+it("两个话题用着同一块屏幕，一个还挂着登录卡：保存卡出在最近说过话的那个", async () => {
+  const hob = makeHob({}, { memory: "off" });
+  try {
+    fakeVaults(hob, ["vault"]);
+    const { runtime } = hob;
+    vi.spyOn(runtime.store, "pendingApprovals").mockReturnValue(["tp-old", "tp-now"].map((topicId) => ({ id: `q-${topicId}`, assistantId: "hob", status: "pending", topicId, login: { screenId: "hob" } })) as never);
+    vi.spyOn(runtime.router, "last").mockImplementation((_id, place) => ({ text: "", at: place?.topicId === "tp-now" ? "2026-01-02" : "2026-01-01" }));
+    const add = vi.spyOn(runtime.router, "addCard").mockResolvedValue(undefined as never);
+    await runtime.loginSaves.seen(login());
+    expect(add.mock.calls[0]![2]).toEqual({ topicId: "tp-now" });
+  } finally { vi.restoreAllMocks(); hob.close(); }
 });
 
 describe("以前两个密码库一起开着的", () => {

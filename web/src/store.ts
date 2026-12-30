@@ -3803,6 +3803,8 @@ export async function answerCard(cardId: string, action: import("../../shared/ca
   }
 }
 
+export const cardPassword = (cardId: string) => api.cardPassword(cardId).then(({ password }) => password);
+
 export async function saveCardValues(
   cardId: string,
   values: Record<string, unknown>,

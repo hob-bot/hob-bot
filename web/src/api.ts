@@ -590,6 +590,8 @@ export interface HobApi {
   retryDelegation(id: string): Promise<void>;
   answerApproval(approvalId: string, answer: AnswerApprovalBody): Promise<{ ok?: boolean; approval?: Approval; message?: string } | void>;
   answerCard(cardId: string, action: import("../../shared/cards.ts").CardActionRequest): Promise<{ card?: import("../../shared/cards.ts").CardRecord }>;
+  /** 保存登录的卡：登录时的密码不在卡片记录里 */
+  cardPassword(cardId: string): Promise<{ password: string }>;
   saveCardValues(cardId: string, values: Record<string, unknown>, options?: { clientId?: string; keepalive?: boolean }): Promise<{ card?: import("../../shared/cards.ts").CardRecord }>;
   createDraft(draftId: string, options?: { topics?: boolean }): Promise<void>;
   dismissDraft(draftId: string): Promise<void>;
@@ -1113,6 +1115,7 @@ export const realApi: HobApi = {
   retryDelegation: (id) => req<void>(`api/delegations/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   answerApproval: (approvalId, answer) =>
     req<{ ok?: boolean; approval?: Approval; message?: string } | void>(`api/approvals/${encodeURIComponent(approvalId)}`, json(answer)),
+  cardPassword: (cardId) => req<{ password: string }>(`api/cards/${encodeURIComponent(cardId)}/password`, { method: "POST" }),
   answerCard: (cardId, action) =>
     req<{ card?: import("../../shared/cards.ts").CardRecord }>(`api/cards/${encodeURIComponent(cardId)}`, json(action)),
   saveCardValues: (cardId, values, options) =>

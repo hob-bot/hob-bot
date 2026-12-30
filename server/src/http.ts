@@ -3370,6 +3370,11 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     return postCard(c, c.req.param("id"));
   });
   app.patch("/api/cards/:id/values", (c) => patchCard(c, c.req.param("id")));
+  app.post("/api/cards/:id/password", (c) => {
+    const password = runtime.loginSaves.password(c.req.param("id"));
+    c.header("cache-control", "no-store");
+    return password === undefined ? c.json({ error: t("卡片不存在") }, 404) : c.json({ password });
+  });
 
   // 单张卡的网页（/card.html）：登录了按 id 或消息位置取；聊天软件里的链接带票，票只管那一张
   app.get("/api/cards", (c) => {

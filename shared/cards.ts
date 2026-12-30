@@ -208,6 +208,9 @@ export interface AppEnvCardSpec {
   frozenFields?: AppEnvFrozenField[];
 }
 
+/** 确认卡（confirm）里保存登录的那一件：密码不在卡片记录里，界面用 POST /api/cards/:id/password 取 */
+export const LOGIN_SAVE = "logins.save";
+
 export interface CardRecord extends CardState {
   id: string;
   owner: CardOwner;
