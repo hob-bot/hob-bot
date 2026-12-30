@@ -52,7 +52,6 @@ import {
   openTurn,
   replyJob,
   retryDelegation,
-  saveLoginCapture,
   saveLoginEntry,
   select,
   selectGroup,
@@ -64,7 +63,7 @@ import {
   toggleStar,
   useAppSelect,
 } from "../store.ts";
-import { fmtDuration, fmtElapsed, fmtList, fmtWhen, isToday, needDivider } from "../util.ts";
+import { sendName, fmtDuration, fmtElapsed, fmtList, fmtWhen, isToday, needDivider } from "../util.ts";
 import { jobReason, jobRoundView } from "../steps.ts";
 import { actionsFor, menuPosition, moveSwipe, swipeOffset, swipeReply, type SwipeState } from "../message-menu.ts";
 import { DELEGATION_STATUS, JOB_STATUS, StatusTag, jobStatusIcon, jobStatusMeta, sedimentText } from "./status-meta.tsx";
@@ -590,14 +589,14 @@ const QuestionCard = memo(function QuestionCard({ approval, fresh }: { approval:
   return approval.login ? <BrowserHandoffCard approval={approval} fresh={fresh} /> : <ApprovalCard approval={approval} fresh={fresh} />;
 });
 
-/** 批准卡、录入卡上点了「我自己登录」：同一张卡换成「在浏览器打开」交接卡的样子，还挂着等用户登完 */
+/** 批准卡、录入卡上点了「去网页上登录」：同一张卡换成「在浏览器打开」交接卡的样子，还挂着等用户登完 */
 function SelfLoginCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
   return <BrowserHandoffCard approval={approval} fresh={fresh} />;
 }
 
-/** 「我自己登录」的文字按钮：放按钮行最左边，右边仍是原来的按钮 */
+/** 「去网页上登录」的文字按钮：放按钮行最左边，右边仍是原来的按钮 */
 function SelfLoginButton({ approvalId, disabled = false, chosen = false }: { approvalId: string; disabled?: boolean; chosen?: boolean }) {
-  return <button className={`hob-btn hob-btn-ghost qfill-self${chosen ? " hc-btn-chosen" : ""}`} disabled={disabled} aria-pressed={chosen ? true : undefined} onClick={() => void switchLoginSelf(approvalId)}>{t("我自己登录")}</button>;
+  return <button className={`hob-btn hob-btn-ghost qfill-self${chosen ? " hc-btn-chosen" : ""}`} disabled={disabled} aria-pressed={chosen ? true : undefined} onClick={() => void switchLoginSelf(approvalId)}>{t("去网页上登录")}</button>;
 }
 
 function passwordCharacterText(characters: string[]): string {
@@ -749,7 +748,7 @@ function FillLoginCard({ approval, fresh }: { approval: Approval; fresh: boolean
   const fill = approval.login!.fillLogin!;
   const candidates = uniqueFillCandidates(fill.candidates);
   const screenInfo = useLoginScreenInfo(approval);
-  // 先调完所有 hook 再按状态换成自己登录卡：同一张卡点了「我自己登录」会就地换样子，hook 数不能变
+  // 先调完所有 hook 再按状态换成自己登录卡：同一张卡点了「去网页上登录」会就地换样子，hook 数不能变
   const [selected, setSelected] = useState(fill.chosenId ?? (candidates.length === 1 ? `${candidates[0]!.provider}:${candidates[0]!.id}` : ""));
   if (approval.status !== "answered" && fill.state === "self") return <SelfLoginCard approval={approval} fresh={fresh} />;
   const chosen = candidates.find((candidate) => `${candidate.provider}:${candidate.id}` === (fill.chosenId ?? selected)) ?? candidates[0];
@@ -832,7 +831,7 @@ function FillLoginCard({ approval, fresh }: { approval: Approval; fresh: boolean
           {status ? <div className={`qfill-result${fill.state === "failed" ? " bad" : ""}`}>{fill.state === "failed" || fill.state === "rejected" ? null : <Icon name="check" size={15} />}{status}</div> : null}
           {pending ? (
             <div className={`qfoot qacts${allowAlways ? " qfill-acts-multi" : !fill.passkey?.register ? " qfill-acts-three" : ""}`}>
-              {/* 添加通行密钥的卡没有「我自己登录」这回事（用户要自己加就在网站上加） */}
+              {/* 添加通行密钥的卡没有「去网页上登录」这回事（用户要自己加就在网站上加） */}
               {fill.passkey?.register ? null : <SelfLoginButton approvalId={approval.id} />}
               <button className="hob-btn" onClick={() => void answer(approval.id, { key: "A", ...(selected ? { candidateId: selected } : {}) })}>{t("不允许")}</button>
               <button className={`hob-btn${!allowAlways ? " hob-btn-primary" : ""}`} disabled={!selected} onClick={() => void answer(approval.id, { key: "B", candidateId: selected })}>{fill.passkey?.register ? t("允许") : t("这次允许")}</button>
@@ -858,8 +857,7 @@ function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: bo
   const taskText = handoff ? handoff.task : t("登录 {site}", { site });
   const screenId = handoff?.screenId ?? login?.screenId;
   const url = handoff?.url;
-  const capture = !handoff && login?.capture && login.capture.state !== "dismissed" && (pending || login.capture.state === "saved");
-  if (!pending && !capture) {
+  if (!pending) {
     return (
       <div className={`b q qhandoff qhandoff-done${fresh ? " enter" : ""}`}>
         <Icon name={done ? "check" : "pointer"} size={14} />
@@ -877,58 +875,14 @@ function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: bo
           <span>{screenInfo.isolationText ? t("{name} · {isolation}", { name: screenInfo.name, isolation: screenInfo.isolationText }) : screenInfo.name}</span>
         </div>
       ) : null}
-      {capture ? <LoginCaptureBlock approval={approval} /> : null}
-      {pending ? (
-        <button className="qhandoff-bar" onClick={() => openLoginDesktop(approval.id, approval.assistantId, screenId, url, handoff?.reload)}>
-          <Icon name="pointer" size={14} />{t("在浏览器打开")}
-        </button>
-      ) : null}
+      <button className="qhandoff-bar" onClick={() => openLoginDesktop(approval.id, approval.assistantId, screenId, url, handoff?.reload)}>
+        <Icon name="pointer" size={14} />{t("在浏览器打开")}
+      </button>
     </div>
   );
 }
 
-/**
- * 自己登录卡上抓到登录以后多出来的一块：用户名可改、备注选填，能存的提供者不止一个时选存到哪；
- * 密码管理器里已有同主机同用户名的条目时是「更新密码」。保存结果写在这一块上，卡还挂着等用户点「完成」。
- */
-function LoginCaptureBlock({ approval }: { approval: Approval }) {
-  const capture = approval.login!.capture!;
-  const [username, setUsername] = useState(capture.username);
-  const [notes, setNotes] = useState("");
-  const [provider, setProvider] = useState(capture.existing?.provider ?? capture.providers[0]?.provider ?? "");
-  const [busy, setBusy] = useState(false);
-  const providerName = capture.providers.find((item) => item.provider === provider)?.providerName ?? capture.providers[0]?.providerName ?? "";
-  const update = capture.existing !== undefined && capture.existing.provider === provider;
-  const pending = capture.state !== "saved" && capture.state !== "dismissed";
-  const run = async (body: { action: "save" | "dismiss"; username?: string; notes?: string; provider?: string }) => {
-    if (busy) return;
-    setBusy(true);
-    await saveLoginCapture(approval.id, body);
-    setBusy(false);
-  };
-  return (
-    <div className="qfill-capture">
-      <div className="qfill-capture-title">{capture.username ? t("检测到已在 {host} 登录 {username}", { host: capture.host, username: capture.username }) : t("检测到已在 {host} 登录", { host: capture.host })}</div>
-      {pending ? (
-        <div className="qfill-group">
-          <div className="qfill-row"><label className="qfill-label" htmlFor={`capture-user-${approval.id}`}>{t("用户名")}</label><span className="qfill-inputwrap"><input id={`capture-user-${approval.id}`} className="qfill-input" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} /></span></div>
-          <div className="qfill-row"><label className="qfill-label" htmlFor={`capture-notes-${approval.id}`}>{t("备注")}</label><span className="qfill-inputwrap"><textarea id={`capture-notes-${approval.id}`} className="qfill-input qfill-notes" rows={2} placeholder={t("选填")} value={notes} onChange={(event) => setNotes(event.target.value)} /></span></div>
-          {capture.providers.length > 1 ? <div className="qfill-row"><label className="qfill-label" htmlFor={`capture-provider-${approval.id}`}>{t("保存到")}</label><span className="qfill-selectwrap"><select id={`capture-provider-${approval.id}`} className="qfill-select" value={provider} onChange={(event) => setProvider(event.target.value)}>{capture.providers.map((item) => <option key={item.provider} value={item.provider}>{item.providerName}</option>)}</select><Icon name="down" size={13} /></span></div> : null}
-        </div>
-      ) : null}
-      {capture.state === "saved" && capture.result ? <div className="qfill-result"><Icon name="check" size={15} />{capture.result}</div> : null}
-      {capture.state === "failed" && capture.error ? <div className="qfill-entry-error">{capture.error}</div> : null}
-      {pending ? (
-        <div className="qfoot qacts">
-          <button className="hob-btn" disabled={busy} onClick={() => void run({ action: "dismiss" })}>{t("不用")}</button>
-          <button className="hob-btn hob-btn-primary" disabled={busy} onClick={() => void run({ action: "save", username, notes, provider })}>{update ? t("更新密码") : t("存进 {provider}", { provider: providerName })}</button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** 录入卡：密码管理器里没有这个网站的账号，用户在卡上填一次，Hob 存进密码管理器再填进页面。密码只在提交的那一次请求里经过。 */
+/** 录入卡：密码管理器里没有这个网站的账号，用户在卡上填一次，Hob 填进页面，登录成功后存进密码管理器（旧的云桌面镜像看不出成没成，先存再填）。密码只在提交的那一次请求里经过。 */
 function LoginEntryCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
   const entry = approval.login!.entry!;
   const screenInfo = useLoginScreenInfo(approval);
@@ -945,7 +899,12 @@ function LoginEntryCard({ approval, fresh }: { approval: Approval; fresh: boolea
   const providerName = entry.providers.find((item) => item.provider === provider)?.providerName ?? entry.providers[0]?.providerName ?? "";
   const savedName = entry.providers.find((item) => item.provider === entry.provider)?.providerName ?? providerName;
   const account = entry.username ?? entry.account;
-  const status = entry.state === "rejected" ? t("没有登录") : entry.state === "self" ? t("已选择自己登录") : entry.state === "failed" ? t("已存进{provider}，但没有填上：{reason}", { provider: savedName, reason: entry.result ?? "" }) : entry.state === "filled" ? (entry.twoStep ? t("已存进{provider}，已填好用户名", { provider: savedName }) : t("已存进{provider}并填好", { provider: savedName })) : undefined;
+  // 新的云桌面登录成功才存（saved 有值）；旧的先存再填
+  const later = entry.saved !== undefined;
+  const status = entry.state === "rejected" ? t("没有登录") : entry.state === "self" ? t("已选择自己登录")
+    : entry.state === "failed" ? (later ? t("没有登录成功，未保存：{reason}", { reason: entry.result ?? "" }) : t("已存进{provider}，但没有填上：{reason}", { provider: savedName, reason: entry.result ?? "" }))
+    : entry.state === "filled" ? (entry.saved ? entry.result : later ? (entry.twoStep ? t("已填好用户名，登录成功后存进{provider}", { provider: sendName(savedName, false) }) : t("已填好，登录成功后存进{provider}", { provider: sendName(savedName, false) }))
+      : entry.twoStep ? t("已存进{provider}，已填好用户名", { provider: savedName }) : t("已存进{provider}并填好", { provider: savedName })) : undefined;
   const ready = username.trim() !== "" && password !== "" && provider !== "";
   const submit = async () => {
     if (!ready || busy) return;
@@ -966,14 +925,16 @@ function LoginEntryCard({ approval, fresh }: { approval: Approval; fresh: boolea
         <div className="qt">{approval.title}</div>
         {expired ? <span className="hob-tag hc-ended-tag">{t("已结束")}</span> : null}
       </div>
-      <div className="qs">{entry.scope?.autoSubmit
+      <div className="qs">{later
+        ? t("登录成功后自动保存到{provider}，助手无法查看密码。", { provider: sendName(disabled && entry.provider ? savedName : providerName, false) })
+        : entry.scope?.autoSubmit
         ? t("Hob 会将账号保存到{provider}，再填写并提交登录。助手无法查看密码。", { provider: disabled && entry.provider ? savedName : providerName })
         : t("密码管理器中没有此网站的账号。在此填写后，Hob 会保存到{provider}并填入登录页，助手无法查看。", { provider: disabled && entry.provider ? savedName : providerName })}</div>
       <div className="qfill-group">
         <div className="qfill-row"><span className="qfill-label">{t("网站")}</span><div className="qfill-main"><span className="qfill-value">{entry.host}</span></div></div>
         {screenInfo ? <div className="qfill-row"><span className="qfill-label">{t("屏幕")}</span><div className="qfill-main"><span className="qfill-value">{screenInfo.name}</span>{screenInfo.isolationText ? <span className="qfill-provider">{screenInfo.isolated ? <Icon name="lock" size={12} /> : null}{screenInfo.isolationText}</span> : null}</div></div> : null}
         {pending && approval.login!.reason?.trim() && <div className="qfill-row"><span className="qfill-label">{t("登录用途")}</span><bdi className="qfill-wrap">{plain(approval.login!.reason.trim())}</bdi></div>}
-        {pending && <LoginScopeRow scope={entry.scope} />}
+        {pending && !later && <LoginScopeRow scope={entry.scope} />}
         <form className="qfill-form" onSubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
           <div className="qfill-row"><label className="qfill-label" htmlFor={`entry-user-${approval.id}`}>{t("用户名")}</label><span className="qfill-inputwrap"><input id={`entry-user-${approval.id}`} className="qfill-input" disabled={disabled} placeholder={t("用户名或邮箱")} value={disabled ? (account ?? username) : username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} /></span></div>
           <div className="qfill-row"><label className="qfill-label" htmlFor={`entry-pass-${approval.id}`}>{t("密码")}</label><span className="qfill-inputwrap"><input id={`entry-pass-${approval.id}`} className="qfill-input" disabled={disabled} placeholder={t("这个网站的密码")} type={!disabled && show ? "text" : "password"} value={disabled ? storedPasswordValue : password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><button type="button" className="qfill-toggle" disabled={disabled} aria-label={show ? t("隐藏密码") : t("显示密码")} title={show ? t("隐藏密码") : t("显示密码")} onClick={() => setShow(!show)}><Icon name={show ? "eyeoff" : "eye"} size={15} /></button></span></div>
@@ -986,7 +947,7 @@ function LoginEntryCard({ approval, fresh }: { approval: Approval; fresh: boolea
       <div className="qfoot qacts">
         <SelfLoginButton approvalId={approval.id} disabled={disabled} chosen={chosenSelf} />
         <button className={`hob-btn${chosenKey === "A" ? " hc-btn-chosen" : ""}`} disabled={disabled} aria-pressed={chosenKey === "A" ? true : undefined} onClick={() => void answer(approval.id, { key: "A" })}>{t("不登录")}</button>
-        <button className={`hob-btn hob-btn-primary${chosenKey === "B" ? " hc-btn-chosen" : ""}`} disabled={disabled || !ready || busy} aria-pressed={chosenKey === "B" ? true : undefined} onClick={() => void submit()}>{t("保存并登录")}</button>
+        <button className={`hob-btn hob-btn-primary${chosenKey === "B" ? " hc-btn-chosen" : ""}`} disabled={disabled || !ready || busy} aria-pressed={chosenKey === "B" ? true : undefined} onClick={() => void submit()}>{later ? t("登录") : t("保存并登录")}</button>
       </div>
     </div>
   );

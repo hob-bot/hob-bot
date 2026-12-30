@@ -15,7 +15,6 @@ import { PiHost } from "../src/pi.ts";
 import type { CompactionGuardOptions } from "../src/compaction/index.ts";
 import { hashPassword } from "../src/password.ts";
 import { createRuntime, type CreateRuntimeOptions, type HobRuntime } from "../src/runtime.ts";
-import { stopLoginCaptures } from "../src/login-capture.ts";
 import { stopPasskeySessions } from "../src/passkey.ts";
 import { defaultSettings } from "../src/settings.ts";
 
@@ -252,7 +251,7 @@ export function makeHob(overrides: Partial<HobConfig> = {}, options: MakeHobOpti
       runtime.desktopEvents.stop();
       runtime.desktopControl.dispose();
       runtime.tailscale.stop();
-      stopLoginCaptures(runtime);
+      runtime.loginSaves.stop();
       stopPasskeySessions(runtime);
       runtime.cleanup.stop();
       runtime.jobs.disposeAll();

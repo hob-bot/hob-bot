@@ -2710,15 +2710,15 @@ cp now.txt "$seen"`,
   }
 
   if (scene === "login-cards") {
-    // 票 257 的三张登录卡：两个候选账号的批准卡、两个提供者的录入卡、自己登录卡；卡上点「我自己登录」会就地换样子
+    // 票 257 的三张登录卡：两个候选账号的批准卡、两个提供者的录入卡、自己登录卡；卡上点「去网页上登录」会就地换样子
     const candidate = (provider: string, providerName: string, id: string, username: string, folder?: string) => ({ provider, providerName, id, name: "Example 论坛", username, uris: ["https://forum.example.net"], ...(folder ? { folder } : {}) });
     const base = { assistantId: "hob", options: [{ key: "A" as const, label: "不允许" }, { key: "B" as const, label: "这次允许" }, { key: "C" as const, label: "这个网站以后都允许", always: true }], status: "pending" as const, source: "router" as const, createdAt: minsAgo(3) };
     approvals["ap-login-approve"] = { ...base, id: "ap-login-approve", title: "在 forum.example.net 登录", detail: "Hob 只用所选账号填写并提交登录。助手看不到密码或验证码。", login: { site: "Example 论坛", reason: "查看新私信", fillLogin: { host: "forum.example.net", scope: { methods: ["password", "totp"], autoSubmit: true }, state: "pending", candidates: [candidate("vault", "密码库", "v1", "lin@example.com"), { ...candidate("bitwarden", "Bitwarden", "b1", "reader@example.net", "读书账号"), hasTotp: true, capabilities: { canSecret: true, canSave: true, fillTotp: true, usePasskeys: false, supportsPasskeys: false } }] } } };
-    approvals["ap-login-entry"] = { ...base, id: "ap-login-entry", title: "在 wiki.example.org 登录", detail: "密码管理器中没有此网站的账号。在此填写后，Hob 会保存到密码库并填入登录页，助手无法查看。", options: [{ key: "A", label: "不登录" }, { key: "B", label: "保存并登录" }], login: { site: "Example 百科", reason: "查看收藏", entry: { host: "wiki.example.org", scope: { methods: ["password"], autoSubmit: true }, state: "pending", providers: [{ provider: "vault", providerName: "密码库" }, { provider: "bitwarden", providerName: "Bitwarden" }] } } };
+    approvals["ap-login-entry"] = { ...base, id: "ap-login-entry", title: "在 wiki.example.org 登录", detail: "登录成功后自动保存到密码库，助手无法查看密码。", options: [{ key: "A", label: "不登录" }, { key: "B", label: "登录" }], login: { site: "Example 百科", reason: "查看收藏", entry: { saved: false, host: "wiki.example.org", scope: { methods: ["password"], autoSubmit: true }, state: "pending", providers: [{ provider: "vault", providerName: "密码库" }, { provider: "bitwarden", providerName: "Bitwarden" }] } } };
     approvals["ap-login-self"] = { ...base, id: "ap-login-self", title: "需要登录：chat.example.org", detail: "请扫码确认本次登录，完成后我会继续查看未读消息。", options: [{ key: "A", label: "已登录" }], recommended: "A", login: { site: "chat.example.org", reason: "请扫码确认本次登录，完成后我会继续查看未读消息。" } };
     approvals["ap-handoff-check"] = { ...base, id: "ap-handoff-check", title: "在浏览器打开", detail: "拖动滑块完成 shop.example.com 的验证", options: [{ key: "A", label: "已完成" }], recommended: "A", browserHandoff: { task: "浏览器里已打开两个页面，请依次处理：\n1. **商店**：拖动滑块完成 `shop.example.com` 的验证；\n2. **课表**：用 `demo@example.org` 登录，进入首页即可。\n\n处理完点「完成」，之后由我继续。", url: "https://shop.example.com/verify" } };
     approvals["ap-handoff-done"] = { ...base, id: "ap-handoff-done", status: "answered", chosen: "A", answeredAt: minsAgo(3), title: "在浏览器打开", detail: "在 calendar.example.org 点「允许通知」", options: [{ key: "A", label: "已完成" }], recommended: "A", browserHandoff: { task: "在 calendar.example.org 点「允许通知」", url: "https://calendar.example.org" } };
-    // 400：用通行密钥登录的批准卡、给账号添加通行密钥的批准卡（没有「以后都允许」、没有「我自己登录」）
+    // 400：用通行密钥登录的批准卡、给账号添加通行密钥的批准卡（没有「以后都允许」、没有「去网页上登录」）
     const photo = { provider: "vault", providerName: "密码库", id: "vault-photo", name: "摄影社区", username: "linphoto", uris: ["https://photo.example.org"], hasPasskey: true, rpIds: ["photo.example.org"] };
     approvals["ap-login-passkey"] = { ...base, id: "ap-login-passkey", title: "用通行密钥登录 photo.example.org", detail: "Hob 从 密码库 取出 photo.example.org 的通行密钥，批准后交给云桌面的浏览器代为验证，助手看不到。", login: { site: "摄影社区", reason: "看最新的约拍贴", fillLogin: { host: "photo.example.org", state: "pending", passkey: { rpIds: ["photo.example.org"] }, candidates: [photo] } } };
     approvals["ap-add-passkey"] = { ...base, id: "ap-add-passkey", title: "在 photo.example.org 添加通行密钥", detail: "Hob 在你批准后给这个页面挂上临时的认证器，助手去点网站的「添加通行密钥」；网站创建好以后 Hob 把新钥匙存进 密码库 里的这条登录，助手看不到私钥。", options: [{ key: "A", label: "不允许" }, { key: "B", label: "允许" }], login: { site: "摄影社区", reason: "给账号加一个通行密钥", fillLogin: { host: "photo.example.org", state: "pending", passkey: { rpIds: [], register: true }, candidates: [photo] } } };
@@ -10863,20 +10863,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
           emit({ type: "delegation", delegation: clone(delegation) });
         }
       }
-    },
-    answerLoginCapture: async (approvalId, answer) => {
-      const ap = db.approvals[approvalId];
-      const capture = ap?.login?.capture;
-      if (!ap || ap.status !== "pending" || !capture) return {};
-      if (answer.action === "dismiss") capture.state = "dismissed";
-      else {
-        capture.state = "saved";
-        capture.provider = answer.provider;
-        capture.providerName = capture.providers.find((item) => item.provider === answer.provider)?.providerName;
-        capture.result = L(`已存进${capture.providerName ?? ""}`, `Saved to ${capture.providerName ?? ""}`);
-      }
-      emit({ type: "approval", approval: clone(ap) });
-      return { approval: clone(ap) };
     },
     retryDelegation: async (id) => {
       const original = db.delegations[id];

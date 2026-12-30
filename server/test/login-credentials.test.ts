@@ -750,7 +750,7 @@ describe("候选排序与来源复用安全边界（不扩大授权、页签、�
 
   });
 
-  it("findMatchingCredential 严格限定在单个目标库内查找，且遇故障不抛出未捕获异常", async () => {
+  it("findMatchingCredential 严格限定在单个目标库内查找，读不到时说清原因，不当成没存过", async () => {
     const hob = makeHob(); hobs.push(hob);
     const runtime = {
       ...hob.runtime,
@@ -766,8 +766,8 @@ describe("候选排序与来源复用安全边界（不扩大授权、页签、�
       },
     } as any;
 
-    // 查 bitwarden 失败时返回 undefined，不串去返回 vault 的条目
-    expect(await findMatchingCredential(runtime, "hob", "bitwarden", "https://forum.example.net/login", "forum.example.net", "lin@example.com")).toBeUndefined();
+    // 查 bitwarden 失败时不串去返回 vault 的条目，也不说没有：照着存会多出一条重复的
+    expect(await findMatchingCredential(runtime, "hob", "bitwarden", "https://forum.example.net/login", "forum.example.net", "lin@example.com").catch((error: Error) => error.message)).toBe("Bitwarden 已锁定，请解锁后再保存，或选择其他密码库。");
     // 查 vault 正常命中
     expect(await findMatchingCredential(runtime, "hob", "vault", "https://forum.example.net/login", "forum.example.net", "lin@example.com")).toMatchObject({ id: "v-1" });
   });

@@ -191,7 +191,7 @@ export function registerLoginTool(runtime: HobRuntime, jobId: string, sediment =
       try {
         const { assistantId, screenId, ownerJobId } = workerDesktopTarget(runtime, jobId, desktop);
         const checkScreen = workerScreenUnchanged(runtime, jobId, desktop, assistantId, screenId);
-        const prepared = await prepareLogin(runtime, assistantId, site, account, { action:params.action, form:params.form, usernameField:params.usernameField, codeField:params.codeField, submitter:params.submitter, submit:params.submit, screenId, ownerJobId, assertScreenUnchanged: checkScreen });
+        const prepared = await prepareLogin(runtime, assistantId, site, account, { action:params.action, password:params.password, form:params.form, usernameField:params.usernameField, codeField:params.codeField, submitter:params.submitter, submit:params.submit, screenId, ownerJobId, assertScreenUnchanged: checkScreen });
         if (prepared.kind === "message" || prepared.kind === "mismatch") return ok(prepared.text);
         if (prepared.kind === "failed") return { content: [{ type: "text" as const, text: prepared.text }], details: undefined, isError: true };
         checkScreen();

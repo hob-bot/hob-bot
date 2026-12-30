@@ -74,6 +74,8 @@ export function toolArgs(name: string, raw: Record<string, unknown>, cwd = "", r
       return { command: String(raw.command ?? "") };
     case "browser":
       return raw.code ? { code: String(raw.code) } : { command: String(raw.command ?? "") };
+    case "login":
+      return raw.password ? { ...raw, password: "••••••" } : raw;
     case "desktop_exec":
       return {
         command: String(raw.command ?? ""),

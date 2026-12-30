@@ -67,7 +67,6 @@ import { cardInteractive, cardIsInteractive, cardNeedsRecord, cardSegmentCanActi
 import { browserTools } from "./browser-tool.ts";
 import { browserShellEnv, DesktopToolSession } from "./desktop-tools.ts";
 import { disposePasskeySessionByKey, passkeysAvailable } from "./passkey.ts";
-import { stopLoginCaptureForApproval } from "./login-capture.ts";
 import { cancelLoginFlowForApproval } from "./login-flow.ts";
 import { contextPercentOf, deriveTurnTranscript, textOfContent } from "./transcript.ts";
 import { resolveMovedPath } from "./layout.ts";
@@ -3856,7 +3855,6 @@ export class RouterManager {
   }
 
   private expireApproval(approval: Approval): void {
-    stopLoginCaptureForApproval(this.runtime, approval.id);
     cancelLoginFlowForApproval(this.runtime, approval.id);
     void disposePasskeySessionByKey(this.runtime, approval.id);
     const expired: Approval = { ...approval, status: "expired" };

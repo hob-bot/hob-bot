@@ -3822,7 +3822,7 @@ export async function saveCardValues(
   }
 }
 
-/** 登录卡上点「我自己登录」：同一张卡换成自己登录卡的样子，不先把它标成已答（卡还挂着等用户登完） */
+/** 登录卡上点「去网页上登录」：同一张卡换成自己登录卡的样子，不先把它标成已答（卡还挂着等用户登完） */
 export async function switchLoginSelf(approvalId: string) {
   try {
     await api.answerApproval(approvalId, { self: true });
@@ -3837,18 +3837,6 @@ export async function switchLoginSelf(approvalId: string) {
 export async function saveLoginEntry(approvalId: string, input: { username: string; password: string; provider: string; notes?: string }) {
   try {
     await api.answerApproval(approvalId, { key: "B", ...input });
-    return true;
-  } catch (e) {
-    set({ notice: errText(e) });
-    return false;
-  }
-}
-
-/** 自己登录卡上抓到登录以后那块：存进密码管理器或不用。密码不在请求里（服务端内存里那份），结果写回卡上，不回助手。 */
-export async function saveLoginCapture(approvalId: string, input: import("../../shared/types.ts").LoginCaptureAnswer) {
-  try {
-    const result = await api.answerLoginCapture(approvalId, input);
-    if (result.approval) applyEvent({ type: "approval", approval: result.approval });
     return true;
   } catch (e) {
     set({ notice: errText(e) });

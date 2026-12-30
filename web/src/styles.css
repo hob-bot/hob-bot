@@ -2442,6 +2442,10 @@ svg.i {
   color: var(--text2);
   margin-top: var(--sp-1);
 }
+.qs a[href^="mailto:"] {
+  color: inherit;
+  text-decoration: none;
+}
 .opts {
   margin: var(--sp-5) 0 var(--sp-2);
   background: var(--card);
@@ -2554,9 +2558,6 @@ svg.i {
 .qfill-hint { color: var(--text3); font-size: var(--fs-sm); line-height: 1.55; margin-top: var(--sp-5); }
 .qfill-entry-error { margin-top: var(--sp-5); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-md); background: color-mix(in srgb, var(--danger) 10%, var(--card)); color: var(--danger-text); font-size: var(--fs-md); }
 /* 自己登录卡上抓到登录以后多出来的一块：用户名可改、备注选填、选存到哪个提供者 */
-.qfill-capture { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--line); }
-.qfill-capture-title { font-size: var(--fs-md); color: var(--text); }
-.qfill-capture .qfill-group { margin-top: var(--sp-4); }
 .qfill-notes { resize: vertical; min-height: 40px; font: inherit; padding: 0; border: 0; background: transparent; color: var(--text); outline: none; }
 .qfill-input.qfill-notes { height: auto; }
 .qfill-result { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-5); color: var(--text2); font-size: var(--fs-base); overflow-wrap: anywhere; }
@@ -2579,12 +2580,12 @@ svg.i {
 .qhandoff-done-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qhandoff-done-state::after { content: "·"; margin-left: var(--sp-3); color: var(--text3); }
 .qfill .qacts .hob-btn:not(.hob-btn-primary) { background: var(--card); }
-/* 文字按钮（效果图 .btn.ghost）：批准卡、录入卡的「我自己登录」，放按钮行最左边；手机上放不下就换行 */
+/* 文字按钮（效果图 .btn.ghost）：批准卡、录入卡的「去网页上登录」，放按钮行最左边；手机上放不下就换行 */
 @media (hover: hover) {
   .hob-btn.hob-btn-ghost:not(:disabled):hover { background: transparent; color: var(--text); }
 }
 .qacts .qfill-self { margin-right: auto; }
-/* 手机上登录批准按钮改整齐排：四颗排 1+2+1（主操作置顶），独立屏三颗排 2+1，「我自己登录」安静置底；按钮微调至 36px 高，无负 ::after 扩区避免间隙误触 */
+/* 手机上登录批准按钮改整齐排：四颗排 1+2+1（主操作置顶），独立屏三颗排 2+1，「去网页上登录」安静置底；按钮微调至 36px 高，无负 ::after 扩区避免间隙误触 */
 .mmsgs .qfill .qacts.qfill-acts-multi,
 .mmsgs .qfill .qacts.qfill-acts-three {
   display: grid;

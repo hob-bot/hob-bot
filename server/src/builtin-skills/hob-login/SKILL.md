@@ -3,13 +3,13 @@ name: hob-login
 description: 在云桌面的网页里登录、注册、改密码、开两步验证、加通行密钥，或者遇到浏览器自己弹出的窗口（授权、权限、认证）之前读：每一步怎么填、验证码从哪来、什么时候交给用户本人。
 metadata:
   title: 登录网站
-  checked: 2026-12-29 17:20
-  sources: server/src/login.ts server/src/login-flow.ts server/src/totp-setup.ts server/src/desktop-browser-ui.ts server/src/desktop-tools.ts
+  checked: 2026-12-30 20:10
+  sources: server/src/login.ts server/src/login-flow.ts server/src/totp-setup.ts server/src/desktop-browser-ui.ts server/src/desktop-tools.ts server/src/login-saves.ts desktop/desktopd/logins.mjs
 ---
 
 # 登录网站
 
-密码由 Hob 从用户的密码库里取出来直接填进页面，不经过你，也不进对话。你负责打开对的页面、看清每一步要什么、确认真的登上了。没有接密码库、或者库里没有这个网站时，`login` 会出卡请用户自己登录。
+密码由 Hob 从用户的密码库里取出来直接填进页面，不经过你，也不进对话。你负责打开对的页面、看清每一步要什么、确认真的登上了。库里没有这个网站时，`login` 出一张填账号和密码的卡，用户填好由 Hob 填进页面，登录成功后自动存进密码库；没有接密码库时请用户自己在云桌面里登录。
 
 ## 填账号和密码
 
@@ -22,6 +22,14 @@ metadata:
 有些表单不会填：搜索框、改密码的框、有好几个密码框、带单选、文件、下拉或多行文字的、用 GET 提交的、会交到别的网站去的。先确认这一页真的是登录页；勾选框（比如「记住我」）Hob 不碰，要勾就你来点。
 
 注册新账号、改密码用 `fill_new_password`：Hob 生成密码，先存进密码库再填。页面写了长度和字符要求的，照着填。
+
+## 密码从哪里来，什么时候存
+
+- **密码库里有**：调 `login`，用户批准后由 Hob 填。
+- **密码库里没有**：还是调 `login`，用户在卡上填，或者点「去网页上登录」自己登录（扫码、短信、第三方账号都走这条）。
+- **用户已经把账号和密码发在对话里**：调 `login` 时填进 `account` 和 `password`，Hob 直接用它填，不出卡，也不请他再填一遍。账号和密码分两页的，两次都带上。
+
+登录成功以后，密码库里还没有、或者密码变了的，Hob 会自己在对话里出一张卡，问用户要不要保存，存好了会用一条 [hob-event] 告诉你；他点「不用」就不告诉你。这一步不用你问，也不用你代存。密码错了没登录上的，不会存，也不会问。卡上填错了，页面提示密码不对，再调一次 `login` 请他重填。
 
 ## 验证码
 

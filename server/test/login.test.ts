@@ -13,7 +13,6 @@ import { DesktopToolSession, desktopScreenUsers, filledSecretsFor } from "../src
 import { ADD_PASSKEY_DESCRIPTION, credentialCandidates, decideLogin, fillLoginPage, hostsMatch, inspectCurrentPage, loginCard, matchingCandidates, pageInfo, prepareLogin, preparePasskeyAdd, rememberAutoLogin, savedUriFor, type PageInfo } from "../src/login.ts";
 import { PasskeySession, passkeySessions, stopPasskeySessions } from "../src/passkey.ts";
 import { readLoginAuto, saveLoginAuto } from "../src/login-auto.ts";
-import { answerLoginCapture } from "../src/login-capture.ts";
 import { generateSaveAndFill } from "../src/new-password.ts";
 import { writeSecret } from "../src/secrets.ts";
 import { saveTotpFromPage } from "../src/totp-setup.ts";
@@ -115,7 +114,7 @@ describe("通行密钥页：存了通行密钥、插件开了「使用通行密�
       plugins.usesPasskeys = () => false;
       const names = buildRouterTools(hob.runtime, "hob").map((tool) => tool.name);
       expect(names).toContain("add_passkey");
-      expect(Object.keys(buildRouterTools(hob.runtime,"hob").find(t=>t.name==="login")!.parameters.properties)).toEqual(["site","reason","account","action","form","usernameField","codeField","submitter","submit"]);
+      expect(Object.keys(buildRouterTools(hob.runtime,"hob").find(t=>t.name==="login")!.parameters.properties)).toEqual(["site", "reason", "account", "password", "action","form","usernameField","codeField","submitter","submit"]);
       const tool = buildRouterTools(hob.runtime, "hob").find((item) => item.name === "add_passkey")!;
       expect(tool.description).toBe(ADD_PASSKEY_DESCRIPTION);
       expect(Object.keys(tool.parameters.properties)).toEqual(["site", "account"]);
@@ -328,7 +327,7 @@ describe("login safety boundaries", () => {
     }
   });
 
-  it("updates existing same-site same-username login in entry approval and login capture instead of creating duplicates", async () => {
+  it("updates existing same-site same-username login in entry approval instead of creating duplicates", async () => {
     const hob = makeHob();
     const values = ["", ""];
     const fakePage = fakeLoginDom(()=>"https://registry.example.test/packages/demo/settings","both",(index,value)=>{values[index]=value});
@@ -1329,7 +1328,7 @@ describe("多屏幕登录解耦与隔离（票 427）", () => {
       expect((await answerApproval(hob.runtime, "q-switched-session", { key: "B" })).status).toBe(409);
       expect(seenScreens).toEqual([]);
 
-      // 会话切回主屏后在独立屏挂起卡上点「我自己登录」：保留原 screenA.id，不串主屏；重复候选在独立屏下自动去重且正常填表
+      // 会话切回主屏后在独立屏挂起卡上点「去网页上登录」：保留原 screenA.id，不串主屏；重复候选在独立屏下自动去重且正常填表
       hob.runtime.store.saveApproval({
         id: "q-iso-self-switch",
         assistantId: "hob",

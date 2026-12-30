@@ -33,6 +33,8 @@ const site = http.createServer((req, res) => {
   if (req.url === "/file") { res.setHeader("content-disposition", "attachment; filename=a.txt"); return res.end("hello"); }
   res.setHeader("content-type", "text/html;charset=utf-8");
   if (req.url === "/") res.setHeader("set-cookie", "keep=1; Max-Age=86400");
+  if (req.method === "POST") { let body = ""; req.on("data", (data) => { body += data; }).on("end", () => res.writeHead(303, { location: body.includes("Right-1") ? "/two" : "/login" }).end()); return; }
+  if (req.url === "/login") return res.end(`<title>login</title><form method=post style="margin:0"><input name=user style="position:absolute;left:20px;top:20px;width:300px;height:30px"><input name=pass type=password style="position:absolute;left:20px;top:70px;width:300px;height:30px"><button>go</button></form>`);
   res.end(req.url === "/two" ? "<title>two</title>" : PAGE);
 });
 await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
@@ -116,6 +118,12 @@ try {
   await attach((await pages()).find(({ title, url }) => title === "two" || url.endsWith("/two")).targetId);
   await click(20, 22); await sleep(200);
   Object.assign(out, JSON.parse(await ask(`JSON.stringify({webdriver:navigator.webdriver,headless:/Headless/.test(navigator.userAgent),brands:navigator.userAgentData?.brands.length,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:navigator.languages.join(),pointer:matchMedia("(hover:hover) and (pointer:fine)").matches,webgl:(()=>{const g=document.createElement("canvas").getContext("webgl");return g?g.getParameter(g.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL):"none"})()})`)));
+  // 在网页上登录：没登上不记，登上了才记（经 /cdp 开的网页，算助手在用）
+  const signIn = async (password) => { await ask(`location.href="${base}login"`); await until(async () => (await ask("document.title")) === "login"); await sleep(300); await inPage(100, 35); type("ann"); await inPage(100, 85); type(password); await sleep(200); tap(0xff0d); };
+  const logins = async () => (await api("POST", "/api/logins/take")).body.logins;
+  await signIn("Wrong-1"); await sleep(4000); out.wrongLogin = (await logins()).length;
+  await signIn("Right-1"); let saved = []; await until(async () => (saved = await logins()).length, 10_000);
+  out.login = saved.map(({ screen, username, password, assistant }) => [screen, username, password, assistant].join(" ")).join("|");
   const shot = await api("GET", "/api/screens/hob/screenshot"); out.screenshot = Buffer.isBuffer(shot.body) && shot.body.subarray(1, 4).toString() === "PNG";
   out.input = (await api("POST", "/api/screens/hob/input", { actions: [{ type: "move", x: 799, y: 599 }, { type: "key", keys: "ctrl+a" }] })).status;
   agent.ws.close(); await sleep(200);
@@ -145,7 +153,7 @@ console.log(JSON.stringify(out));
 const expected = {
   mode: "browser", execStatus: 404, addressBar: true, typed: "Hello, a@b.c你好", copied: "Hello, a@b.c你好", clicked: true, selected: "CC", geolocation: "denied1",
   download: "a.txt", uploaded: "photo.txt", confirmed: true, scrolled: true, newTab: true, webdriver: false, headless: false, timezone: "Asia/Tokyo",
-  screenshot: true, input: 200, reloaded: true, shared: true, isolated: false, kept: true, closed: true,
+  wrongLogin: 0, login: "hob ann Right-1 true", screenshot: true, input: 200, reloaded: true, shared: true, isolated: false, kept: true, closed: true,
 };
 const wrong = Object.keys(expected).filter((key) => out[key] !== expected[key]);
 if (out.error || wrong.length) console.error("不对：", out.error ?? wrong.join("、"));

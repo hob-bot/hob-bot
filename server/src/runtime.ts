@@ -6,7 +6,7 @@ import { appScriptTools } from "./apps-tools.ts";
 import { homedir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { settlePluginCard } from "./actions.ts";
-import { watchLoginCaptures } from "./login-capture.ts";
+import { LoginSaves } from "./login-saves.ts";
 import { PluginHost } from "./plugin-host.ts";
 import type { OfficialMarketCache } from "./plugin-sources.ts";
 import { ProviderPluginManager, type ProviderPluginManagerOptions } from "./provider-plugins.ts";
@@ -125,6 +125,7 @@ export interface HobRuntime {
   desktopControl: DesktopControl;
   desktopScreens: DesktopScreenManager;
   desktopEvents: DesktopEvents;
+  loginSaves: LoginSaves;
   /** 服务商：设置里存不敏感的，Key 存 secrets.json，变动套进引擎 */
   providers: ProviderService;
   /** 引擎注册表里现在能用的模型（设置页、派任务时看） */
@@ -371,6 +372,8 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
   watchChannels(runtime);
   runtime.desktopControl = new DesktopControl(runtime);
   runtime.desktopScreens = new DesktopScreenManager(runtime, options.env ?? process.env);
+  runtime.loginSaves = new LoginSaves(runtime);
+  runtime.loginSaves.start();
   runtime.desktopEvents = new DesktopEvents(runtime);
   runtime.desktop.onWake = () => runtime.desktopEvents.nudge();
   runtime.router = new RouterManagerImpl(runtime);
@@ -499,8 +502,6 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
     },
     appDirs: () => runtime.apps.list().map((rec) => rec.dir),
   });
-  // 自己登录卡挂着的时候盯着浏览器，抓用户手动登录的密码（只放内存）
-  watchLoginCaptures(runtime);
   runtime.backup = new BackupService(runtime, options.env ?? process.env);
   return runtime;
 }

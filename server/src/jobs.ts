@@ -66,7 +66,6 @@ import { SEDIMENT_PROMPT_HEAD, STEP_EVENT_LIMIT, JOB_REMINDER_LEAD, browserComma
 import { registerAddPasskeyTool, registerAskTool, registerDesktopBrowserUiTool, registerDesktopScreenTool, registerFillNewPasswordTool, registerImageTool, registerLoginTool, registerReportTool, registerSave2faTool, registerSubmitAppReleaseTool } from "./worker-tools.ts";
 import { totpSetupAvailable } from "./totp-setup.ts";
 import { disposePasskeySessionByKey, disposePasskeySessionsForJob, passkeysAvailable } from "./passkey.ts";
-import { stopLoginCaptureForApproval } from "./login-capture.ts";
 import { cancelLoginFlowForApproval, cancelLoginFlowsForJob, watchLoginDesktopControl } from "./login-flow.ts";
 import { scriptToolList } from "./script-tools.ts";
 import { buildSendToChannelTool } from "./router-tools.ts";
@@ -2160,11 +2159,10 @@ export class JobManager {
     }
   }
 
-  /** 安全失效单张待答审批卡，并同步清理登录抓取会话、在途自动登录、通行密钥认证器与群待办计数。 */
+  /** 安全失效单张待答审批卡，并同步清理在途自动登录、通行密钥认证器与群待办计数。 */
   expireApproval(approvalId: string): Approval | undefined {
     const current = this.store.approval(approvalId);
     this.deliveredQuestions.delete(approvalId);
-    stopLoginCaptureForApproval(this.runtime, approvalId);
     cancelLoginFlowForApproval(this.runtime, approvalId);
     void disposePasskeySessionByKey(this.runtime, approvalId);
     if (!current || current.status !== "pending") return undefined;
@@ -2662,7 +2660,6 @@ export class JobManager {
     }
     for (const approval of this.store.pendingApprovals()) {
       if (approval.status === "pending" && approval.source === "job") {
-        stopLoginCaptureForApproval(this.runtime, approval.id);
         cancelLoginFlowForApproval(this.runtime, approval.id);
         void disposePasskeySessionByKey(this.runtime, approval.id);
         this.store.saveApproval({ ...approval, status: "expired" });

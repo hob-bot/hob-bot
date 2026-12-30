@@ -987,7 +987,7 @@ export function buildRouterTools(
         try {
           const screenId = activeScreenId();
           const checkScreen = assertScreenUnchanged(screenId);
-          const prepared = await prepareLogin(runtime, assistantId, site, account, { action:params.action, form:params.form, usernameField:params.usernameField, codeField:params.codeField, submitter:params.submitter, submit:params.submit, place, screenId, assertScreenUnchanged: checkScreen });
+          const prepared = await prepareLogin(runtime, assistantId, site, account, { action:params.action, password:params.password, form:params.form, usernameField:params.usernameField, codeField:params.codeField, submitter:params.submitter, submit:params.submit, place, screenId, assertScreenUnchanged: checkScreen });
           if (prepared.kind === "message") return ok(prepared.text);
           if (prepared.kind === "failed") return fail(prepared.text);
           checkScreen();

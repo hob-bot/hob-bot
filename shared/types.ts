@@ -1776,7 +1776,7 @@ export interface FillLoginApproval {
   queryCompleteness?: CredentialQueryCompleteness;
   /** 同名候选按用户名分组视图（不合并不同库的条目） */
   groups?: FillLoginCandidateGroup[];
-  /** self：用户在卡上点了「我自己登录」，卡换成「自己登录」卡的样子，等用户登完 */
+  /** self：用户在卡上点了「去网页上登录」，卡换成「自己登录」卡的样子，等用户登完 */
   state?: "pending" | "filled" | "rejected" | "mismatch" | "failed" | "self";
   result?: string;
 }
@@ -1796,35 +1796,15 @@ export interface LoginEntryApproval {
   scope?: LoginApprovalScope;
   /** 出卡时采集的脱敏目标页签、文档、表单与账号上下文（用于提交后执行核对，绝不含地址参数或凭据）。 */
   target?: LoginTargetBinding;
-  /** self：用户在卡上点了「我自己登录」 */
+  /** self：用户在卡上点了「去网页上登录」 */
   state?: "pending" | "filled" | "rejected" | "failed" | "self";
+  /** false：等登录成功再存；true：登录成功，已经存好。云桌面镜像旧、看不出登录成没成的，先存再填，没有这一项 */
+  saved?: boolean;
   /** 保存失败时只在当前卡片上显示一次，重试成功后清掉；不包含密码。 */
   error?: string;
   /** 录入卡存好后是否只填了用户名，下一步再调用 login 填密码 */
   twoStep?: boolean;
   result?: string; // 收起后那一行：填写失败的原因
-}
-
-/** 用户自己登录时 Hob 在页面里抓到的登录：只有主机名、用户名和能存的提供者，密码只在服务端内存里。 */
-export interface LoginCapture {
-  host: string;
-  username: string;
-  providers: LoginEntryProvider[];
-  /** 密码管理器里已经有这个主机、这个用户名的条目：按钮是「更新密码」，不给就是新存一条 */
-  existing?: { provider: string; providerName: string; id: string; name: string; uris: string[] };
-  state?: "pending" | "saved" | "failed" | "dismissed";
-  provider?: string;
-  providerName?: string;
-  /** 保存失败的原因（不含密码），可以重试 */
-  error?: string;
-  result?: string;
-}
-/** 卡上这一块的操作：存进密码管理器（可改用户名、备注、提供者）或不用。密码不在请求里。 */
-export interface LoginCaptureAnswer {
-  action: "save" | "dismiss";
-  username?: string;
-  notes?: string;
-  provider?: string;
 }
 
 export interface AppReleaseFileEntry {
@@ -1951,7 +1931,7 @@ export interface Approval {
   groupId?: string; // 在群里提的问题：卡片进群的时间线
   topicId?: string; // 在助手话题里提的问题：答案回话题
   ruleText?: string; // always 选项要写进规则的文字，如 "发布公众号"
-  login?: { site: string; reason: string; screenId?: string; fillLogin?: FillLoginApproval; entry?: LoginEntryApproval; fillNewPassword?: FillNewPasswordApproval; capture?: LoginCapture; flow?: LoginFlowState }; // login 工具的交接信息：自己登录卡、批准卡、录入卡、新密码批准卡、抓到的登录，或单次登录流程状态
+  login?: { site: string; reason: string; screenId?: string; fillLogin?: FillLoginApproval; entry?: LoginEntryApproval; fillNewPassword?: FillNewPasswordApproval; flow?: LoginFlowState }; // login 工具的交接信息：自己登录卡、批准卡、录入卡、新密码批准卡，或单次登录流程状态
   app?: { id: string; access?: AppAccess }; // 谁能打开的确认卡：选 A 才把这个应用改成 access（没写就是公开）
   appRelease?: AppReleaseApproval; // 发布应用确认卡：选 A 核对哈希导出并继续推送，选 B 取消
   agentAsk?: true; // 电脑上的编程助手发起的批准卡：只能由用户答复，助手不能代答
@@ -3181,7 +3161,7 @@ export interface AnswerApprovalBody {
   text?: string;
   /** 多问题卡：每个问题的答案，和 questions 一一对应 */
   answers?: ApprovalAnswer[];
-  /** 登录卡：用户点了「我自己登录」，卡就地换成自己登录卡的样子，这一轮不回模型 */
+  /** 登录卡：用户点了「去网页上登录」，卡就地换成自己登录卡的样子，这一轮不回模型 */
   self?: boolean;
   /** 登录录入卡「保存并登录」：用户填的用户名、密码、备注和存到哪个提供者。密码只在这一次请求里经过 */
   username?: string;

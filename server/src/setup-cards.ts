@@ -10,6 +10,7 @@ import { nodeTitle } from "./channels/binding.ts";
 import { codingAgentSpec, type CodingAgentSpec } from "./computers/coding-agents.ts";
 import { pickHobAddress } from "./hob-address.ts";
 import { newId } from "./ids.ts";
+import { LOGIN_SAVE } from "./login-saves.ts";
 import type { OwnerNode } from "./ownership.ts";
 import { placeFields, placeOf, samePlace } from "./place.ts";
 import type { HobRuntime } from "./runtime.ts";
@@ -18,12 +19,12 @@ import { isRunningInContainer } from "./tailscale.ts";
 
 type Answer = { status: number; body: unknown };
 
-const button = (text: string, kind: string, type: "default" | "primary_filled" | "danger" = "default", more: Record<string, string> = {}) =>
+export const button = (text: string, kind: string, type: "default" | "primary_filled" | "danger" = "default", more: Record<string, string> = {}) =>
   ({ tag: "button" as const, text, type, behaviors: [{ type: "callback" as const, value: { kind, ...more } }] });
 
-const openCards = ({ store }: HobRuntime): CardRecord[] => store.cards().filter((card) => card.status === "open");
+export const openCards = ({ store }: HobRuntime): CardRecord[] => store.cards().filter((card) => card.status === "open");
 
-function save(runtime: HobRuntime, record: CardRecord, patch: Partial<CardRecord>): CardRecord {
+export function save(runtime: HobRuntime, record: CardRecord, patch: Partial<CardRecord>): CardRecord {
   const next: CardRecord = { ...record, ...patch, version: nextCardVersion(record), updatedAt: new Date().toISOString() };
   runtime.store.saveCard(next);
   runtime.bus.emit({ type: "card", card: publicCardRecord(next) });
@@ -31,7 +32,7 @@ function save(runtime: HobRuntime, record: CardRecord, patch: Partial<CardRecord
 }
 
 /** 卡片到此为止，结果作为一条事件交给发卡的助手 */
-async function finish(runtime: HobRuntime, record: CardRecord, reply: string, patch: Partial<CardRecord>): Promise<CardRecord> {
+export async function finish(runtime: HobRuntime, record: CardRecord, reply: string, patch: Partial<CardRecord>): Promise<CardRecord> {
   const done = save(runtime, record, { ...patch, status: "done", feedback: patch.feedback, pendingDelivery: { id: newId("cev-"), text: reply, createdAt: new Date().toISOString() } });
   await runtime.router.deliverCardAnswer(done.id);
   return publicCardRecord(done);
@@ -154,6 +155,7 @@ const IN_BACKGROUND = new Set(["computers.agent"]);
 const running = new Set<string>();
 
 export async function answerConfirmCard(runtime: HobRuntime, record: CardRecord, input: CardActionRequest): Promise<Answer> {
+  if (record.confirm!.action === LOGIN_SAVE) return runtime.loginSaves.answer(record, input);
   const kind = (input.action as { kind?: unknown }).kind, title = record.card.header?.title ?? "";
   const buttonText = input.button_text || (kind === "confirm" ? t("确定") : t("取消")), result = { action: input.action, buttonText };
   if (kind === "cancel") return { status: 200, body: { card: await finish(runtime, record, `用户没有同意「${title}」，什么都没有做。`, { result }) } };

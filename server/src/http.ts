@@ -38,7 +38,6 @@ import type {
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { answerApproval, answerCard, archiveAssistant, retirePluginCards, createFromDraft, dismissDraft, enableAssistantTopics, saveCardValues, updateAssistant } from "./actions.ts";
-import { answerLoginCapture } from "./login-capture.ts";
 import { iconUploadExt } from "./app-icon.ts";
 import { AppMissingConfigError } from "./app-env.ts";
 import { AppSnapshotMismatchError, cachedAppSnapshotDigest, installMarketApp, rollbackMarketApp, updateMarketApp } from "./app-market.ts";
@@ -3290,7 +3289,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
 
   app.post("/api/approvals/:id", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as AnswerApprovalBody;
-    // 多问题卡只带 answers（没写补充说明）也算答了；登录卡的「我自己登录」单独一个标记
+    // 多问题卡只带 answers（没写补充说明）也算答了；登录卡的「去网页上登录」单独一个标记
     if (body.key === undefined && body.text === undefined && body.candidateId === undefined && body.folder === undefined && !body.self && !body.answers?.length) return c.json({ error: "缺答案：key、text、answers 至少给一个" }, 400);
     const approval = runtime.store.approval(c.req.param("id"));
     if (approval) runtime.channels.onWeb(nodeOf(approval.assistantId, approval, runtime.store));
@@ -3305,18 +3304,6 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       ...(typeof body.password === "string" ? { password: body.password } : {}),
       ...(typeof body.provider === "string" ? { provider: body.provider } : {}),
       ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
-    });
-    return c.json(result.body as Record<string, unknown>, result.status as 200);
-  });
-
-  app.post("/api/approvals/:id/capture", async (c) => {
-    const body = await c.req.json().catch(() => ({})) as { action?: unknown; username?: unknown; notes?: unknown; provider?: unknown };
-    if (body.action !== "save" && body.action !== "dismiss") return c.json({ error: "缺操作：save 或 dismiss" }, 400);
-    const result = await answerLoginCapture(runtime, c.req.param("id"), {
-      action: body.action,
-      ...(typeof body.username === "string" ? { username: body.username } : {}),
-      ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
-      ...(typeof body.provider === "string" ? { provider: body.provider } : {}),
     });
     return c.json(result.body as Record<string, unknown>, result.status as 200);
   });

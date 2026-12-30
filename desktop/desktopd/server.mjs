@@ -61,6 +61,7 @@ import {
   waitPortFile,
 } from "./browser-launch.mjs";
 import { allowInternalPages, endLargestPage, memoryUsed, releaseTabs, trimTabs, watchTabUse } from "./memory.mjs";
+import { loginBox, watchLogins } from "./logins.mjs";
 import { BrowserView, browserModeArgs, browserModeGpuArgs, closeLeftover, mergePreferences, QUIET_PREFERENCES } from "./browser-screen.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -85,6 +86,7 @@ const CAPABILITIES = [
   "screen-promote",
   "screen-files",
   "screen-keep-running",
+  "logins",
   "screen-proxy",
   "screen-default-proxy",
   "screen-locale",
@@ -101,6 +103,7 @@ const BROWSER = process.env.DESKTOP_BROWSER || (fs.existsSync("/app/browser-kind
 const context = new AsyncLocalStorage();
 const screens = new Map();
 const eventClients = new Set();
+const logins = loginBox();
 const RUNTIME_DIGEST_KEY = crypto.randomBytes(32);
 const TZ = process.env.TZ || "UTC";
 const ZONEINFO_DIR = "/usr/share/zoneinfo";
@@ -1784,6 +1787,8 @@ async function launchBrowser(profile, entry) {
     }
     if (BROWSER_ONLY) for (const url of restore?.slice(1) ?? []) await cdpCommand(entry, "Target.createTarget", { url }).catch(() => {});
     entry.settledOk = true;
+    // 内容不随事件发出去，Hob 收到以后自己来取
+    entry.logins = watchLogins(`ws://127.0.0.1:${entry.port}${entry.wsPath}`, { used: entry.tabUse, onLogin: (login) => { logins.add({ screen: profile, ...login }); broadcastEvent({ type: "login" }); } });
     if (!entry.isolated) {
       // 正在用的屏幕停了定时同步：开新屏前先取一次它们的登录态，不然刚登录的网站在新屏里还是没登录
       for (const [id, other] of browsers) {
@@ -1823,6 +1828,7 @@ function stopBrowser(profile) {
     }
     const open = entry.view?.openUrls() ?? [];
     if (entry.settledOk && !BROWSER_ONLY) await trimTabs(entry).catch((error) => console.error(`desktopd: ${profile} 收拾标签页失败：${firstLine(error.message || error)}`));
+    entry.logins?.close();
     await cdpClose(entry);
     if (await waitForExit(entry.child, 5000)) {
       if (entry.settledOk && entry.child?.exitCode === 0) try { fs.writeFileSync(path.join(resolveSafeProfileDir(profile).userDir, RESTORE_MARK), open.join("\n"), { mode: 0o600 }); } catch { /* 下次从新标签页开始 */ }
@@ -2405,6 +2411,10 @@ const server = http.createServer(async (req, res) => {
         appManager,
       });
       if (handled) return;
+    }
+    if (req.method === "POST" && pathname === "/api/logins/take") {
+      if (!isMaster) return sendError(res, 401, "unauthorized", "仅限总令牌访问");
+      return sendJson(res, 200, { logins: logins.take() });
     }
     if (req.method === "PUT" && pathname === "/api/link-program") {
       if (!isMaster) return sendError(res, 401, "unauthorized", "仅限总令牌访问");

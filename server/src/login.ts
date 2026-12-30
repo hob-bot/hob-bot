@@ -1,7 +1,8 @@
 import type { Frame, Page } from "playwright-core";
-import { t } from "../../shared/i18n.ts";
+import { sendName, t } from "../../shared/i18n.ts";
 import type { Approval, ApprovalOption, CredentialUri, FillLoginApproval, FillLoginCandidate, LoginApprovalScope, LoginAuthorizedMethod, LoginAutoEntry, LoginEntryApproval, LoginFlowState, LoginTargetBinding, PasskeyCredential, Place } from "../../shared/types.ts";
 import type { HobRuntime } from "./runtime.ts";
+import { LOGINS_CAPABILITY, type ExpectedLogin } from "./login-saves.ts";
 import { Type } from "typebox";
 import { desktopProfile, DesktopToolSession, openDesktopBrowserScreen, assertBoundPageExclusive } from "./desktop-tools.ts";
 import { origin as sanitizeLoginUrl, pageInfo, windows, describePage, type PageInfo, type Selection } from "./desktop-browser-observe.ts";
@@ -77,11 +78,11 @@ export {
 export function loginParameters(credentials: boolean) {
   const ref = Type.Optional(Type.String());
   return Type.Object({ site: Type.String(), reason: Type.String(), ...(credentials ? {
-    account: Type.Optional(Type.String()), action: Type.Optional(Type.Union([Type.Literal("inspect"), Type.Literal("password"), Type.Literal("totp"), Type.Literal("password_totp"), Type.Literal("passkey"), Type.Literal("self")])),
+    account: Type.Optional(Type.String()), password: Type.Optional(Type.String()), action: Type.Optional(Type.Union([Type.Literal("inspect"), Type.Literal("password"), Type.Literal("totp"), Type.Literal("password_totp"), Type.Literal("passkey"), Type.Literal("self")])),
     form: ref, usernameField: ref, codeField: ref, submitter: ref, submit: Type.Optional(Type.Boolean()),
   } : {}) });
 }
-export const LOGIN_DESCRIPTION = "登录已打开的云桌面网站。site 填目标网址，reason 写用途，account 可指定账号。action 默认 inspect 只看脱敏结构，password 填账号或密码，totp 填验证器码，password_totp 同页填两者，passkey 挂通行密钥，self 请本人操作。多表单填 form，多按钮填 submitter，无标记账号或验证码框填 usernameField 或 codeField，均用本次快照中的 ref。submit 默认对原生安全 POST 表单按批准范围提交，现代 SPA / 无 <form> 等非原生提交表单仅安全填写（由你点击登录按钮），false 仅填写。做法见技能「登录网站」（hob-login）。";
+export const LOGIN_DESCRIPTION = "登录已打开的云桌面网站。site 填目标网址，reason 写用途，account 可指定账号。用户在对话里给了密码的，填进 account 和 password，直接用它登录，账号和密码分两页的两次都填；没给就留空，由 Hob 从密码库取，或出卡请用户填。action 默认 inspect 只看脱敏结构，password 填账号或密码，totp 填验证器码，password_totp 同页填两者，passkey 挂通行密钥，self 请本人操作。多表单填 form，多按钮填 submitter，无标记账号或验证码框填 usernameField 或 codeField，均用本次快照中的 ref。submit 默认对原生安全 POST 表单按批准范围提交，现代 SPA / 无 <form> 等非原生提交表单仅安全填写（由你点击登录按钮），false 仅填写。做法见技能「登录网站」（hob-login）。";
 /** 没有凭据插件时的说明：只请用户自己登录。 */
 export const LOGIN_DESCRIPTION_PLAIN = "请用户在云桌面里登录一个网站：会出一张卡，用户登录完会告诉你；共享登录屏幕之间共用登录态，独立登录屏幕各自单独保存。site 写哪个网站，reason 一句话写为什么要登录。";
 
@@ -121,6 +122,8 @@ export interface LoginDesktopTarget {
 export interface LoginDecisionOptions extends Selection {
   action?: "inspect" | "password" | "totp" | "password_totp" | "passkey" | "self";
   submit?: boolean;
+  /** 用户在对话里给的密码：直接填，不查密码库也不出卡 */
+  password?: string;
   place?: Place;
   screenId?: string;
   ownerJobId?: string;
@@ -404,8 +407,8 @@ export async function prepareLogin(
   const {form,usernameField,codeField,submitter,submit} = options;
   target.targetBinding = {form,usernameField,codeField,submitter,fillOnly:submit===false};
   const info = await inspectCurrentPage(runtime,assistantId,target,site);
-  if (!options.action || options.action === "inspect") return {kind:"message", text:describePage(info)+"。读页面确认用途后指定 action，引用上面的表单和字段。"};
-  return decideLogin(runtime, assistantId, site, account, info, { ...options, screenId });
+  if (!options.password && (!options.action || options.action === "inspect")) return {kind:"message", text:describePage(info)+"。读页面确认用途后指定 action，引用上面的表单和字段。"};
+  return decideLogin(runtime, assistantId, site, account, info, { ...options, ...(options.password ? { action: "password" } : {}), screenId });
 }
 
 /** 看过页面以后的决定。读页面那一步在 prepareLogin 里，这里直接给页面信息，测试不用真浏览器。 */
@@ -445,11 +448,25 @@ export async function decideLogin(
     if (totp !== (info.otpIndex !== undefined) || withPassword !== (action === "password" || action === "password_totp")) return blocked("check_action");
   }
   const siteHost = displayHostOf(info.url) ?? info.host;
+  // 密码是用户给的，不从密码库取
+  const useGiven = async ({ username, password, autoSubmit, candidate }: Pick<ExpectedLogin, "username" | "password" | "autoSubmit" | "candidate">): Promise<LoginPreparation> => {
+    target.authorization = { autoSubmit, allowTotp: false };
+    target.targetBinding = withTargetKind(info.targetBinding, "password");
+    target.expectedUsername = username;
+    return { kind: "message", text: (await fillLoginPage(runtime, assistantId, candidate, siteHost, async () => ({ username, password }), info.url, target)).text };
+  };
+  if (options.password && action === "password") {
+    if (info.usernameIndex !== undefined && !account) return { kind: "failed", text: "这一页要填账号，把用户给的账号写进 account 再调。" };
+    return useGiven({ username: account ?? "", password: options.password, autoSubmit: options.submit !== false && info.submitMode === "native", candidate: { provider: "", id: "", providerName: "", uris: [savedUriFor(siteHost, info.url)] } });
+  }
   const query = await querySiteCredentials(runtime,assistantId,site,account,info,{...queryBase,intent:passkey?"passkey":totp?"totp":"password"});
   target.assertScreenUnchanged?.();
   if (query.requestedProviderFailure) return {kind:"failed",text:summarizeRequestedProviderFailure(query.requestedProviderFailure,query.alternativeProviders)};
   const handoff = (detail: string): LoginPreparation => ({ kind: "self", title: selfTitle(siteHost), detail });
   const {candidates,matched} = query;
+  // 用户刚在卡上填过这个网站，分两页的登录填到第二页了：还没存进密码库，直接用他填的
+  const typed = action === "password" && !matched.length ? runtime.loginSaves.typed(screenId, info.url) : undefined;
+  if (typed) return useGiven(typed);
   if (!matched.length) {
     if (candidates.length) return { kind:"mismatch",text:"没有填写：当前页面和保存的网址对不上，可能是仿冒的页面。",
       approval:{host:siteHost,pageUrl:sanitizeLoginUrl(info.url),currentHost:siteHost,candidates,...approvalQueryMeta(candidates,query),state:"mismatch"} };
@@ -460,8 +477,9 @@ export async function decideLogin(
   const providers = entryProviders(runtime, assistantId, options.providerId);
   const canAutoSubmit = !passkey && options.submit !== false && info.submitMode === "native";
   if (providers.length) {
+    const later = runtime.desktopScreens.hasCapability(LOGINS_CAPABILITY);
     const entryTarget = withTargetKind(info.targetBinding, "password");
-    return { kind: "entry", approval: { host: siteHost, pageUrl: sanitizeLoginUrl(info.url), ...(account ? { account } : {}), providers, state: "pending", scope: { methods: ["password"], autoSubmit: canAutoSubmit }, ...(entryTarget ? { target: entryTarget } : {}) }, title: t("在 {site} 登录", { site: siteHost }), detail: entryDetail(providers[0]!.providerName, canAutoSubmit) };
+    return { kind: "entry", approval: { host: siteHost, pageUrl: sanitizeLoginUrl(info.url), ...(account ? { account } : {}), providers, state: "pending", ...(later ? { saved: false } : {}), scope: { methods: ["password"], autoSubmit: canAutoSubmit }, ...(entryTarget ? { target: entryTarget } : {}) }, title: t("在 {site} 登录", { site: siteHost }), detail: later ? t("登录成功后自动保存到{provider}，助手无法查看密码。", { provider: sendName(providers[0]!.providerName, false) }) : entryDetail(providers[0]!.providerName, canAutoSubmit) };
   }
     return {kind:"failed",text:"没有可保存登录的密码库。"};
   }
@@ -1080,7 +1098,8 @@ export function entryDetail(providerName: string, autoSubmit = true): string {
 /** 存进密码管理器的名称：助手写的网站名去掉「」这类引号；写的是网址时用主机名。 */
 export function siteNameOf(site: string, fallback: string): string {
   const text = site.trim().replace(/^[「『"'“]+|[」』"'”]+$/g, "");
-  const parsed = text ? parseUrl(text) : undefined;
+  // 只写了名字的（「知乎」）不当网址解析，会变成 xn--…
+  const parsed = /[.:]/.test(text) ? parseUrl(text) : undefined;
   if (parsed && /^https?:$/.test(parsed.protocol) && parsed.hostname) return parsed.hostname.toLowerCase();
   return text || fallback;
 }
@@ -1215,6 +1234,14 @@ export async function findMatchingCredential(
   if (!cleanUser) return undefined;
   const targetUrl = pageUrl || savedUriFor(host);
   const query = await queryCredentialCandidates(runtime, assistantId, "", username, targetUrl, { providerId: pluginId });
+  // 读不到就不知道存没存过，照着存会多出一条重复的
+  const failure = query.requestedProviderFailure;
+  if (failure) {
+    const provider = sendName(failure.providerName).trimStart();
+    throw new Error(failure.status === "locked" ? t("{provider}已锁定，请解锁后再保存，或选择其他密码库。", { provider })
+      : failure.status === "needs_login" ? t("{provider}的登录已失效，请重新登录后再保存，或选择其他密码库。", { provider })
+      : t("{provider}暂时连不上，请稍后再试，或选择其他密码库。", { provider }));
+  }
   const hit = query.matched.find((candidate) => candidate.provider === pluginId && candidate.username.trim().toLowerCase() === cleanUser);
   return hit ? { id: hit.id, name: hit.name, uris: hit.uris } : undefined;
 }

@@ -8,7 +8,6 @@ import { stopBrowserUiMonitors } from "./desktop-browser-ui.ts";
 import { hasActiveDesktopSessions } from "./desktop-tools.ts";
 import { seedBuiltinVault, seedDefaultPlugins } from "./dev-team.ts";
 import { installLiveActivity } from "./live-activity.ts";
-import { stopLoginCaptures } from "./login-capture.ts";
 import { stopPasskeySessions } from "./passkey.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { stopSandbox } from "./sandbox/index.ts";
@@ -67,7 +66,7 @@ export async function stopRuntime(runtime: HobRuntime, options: { recordInterrup
     runtime.desktopControl.dispose();
     stopPasskeySessions(runtime);
     stopBrowserUiMonitors(runtime);
-    stopLoginCaptures(runtime);
+    runtime.loginSaves.stop();
     runtime.routines.stop();
     runtime.proactive.stop();
     runtime.ideas.stop();
