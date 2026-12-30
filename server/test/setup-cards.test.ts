@@ -47,6 +47,17 @@ describe("用户自己运行命令", () => {
     expect(told).toHaveLength(1);
   });
 
+  it("只接入 24 小时的：卡上写明，重新获取还是 24 小时，接好了告诉助手", async () => {
+    await use("connect_computer", { computers: [{ name: "a", system: "unix" }], run_by: "user", temporary: true });
+    expect(JSON.stringify(cards()[0]!.card)).toContain("24 小时后自动断开。");
+    await press(cards()[0]!, "renew");
+    expect(cards()[0]!.setup).toMatchObject({ temporary: true });
+    const { id } = pair(cards()[0]!.setup!.unix.both, "a")!;
+    expect(hob.runtime.computers.list()[0]!.expiresAt).toBeTruthy();
+    comesOnline(id);
+    expect(told[0]).toContain("只接入 24 小时");
+  });
+
   it("重新获取后旧命令作废；取消后新命令也作废", async () => {
     await use("connect_computer", { computers: [{ name: "a", system: "unix" }], run_by: "user" });
     const first = cards()[0]!.setup!.unix.both;

@@ -12,6 +12,7 @@ export const computersEn: Record<string, TranslationEntry> = {
   "在要接入的电脑上打开终端，运行以下命令：": "Open a terminal on the computer you want to connect and run:",
   "在要接入的电脑上打开 PowerShell，运行以下命令：": "Open PowerShell on the computer you want to connect and run:",
   "同意后，助手会在以上电脑上安装连接程序，并设为自动连接。接入后，助手能在这些电脑上执行命令、读写文件。": "If you agree, the assistant installs the connector on these computers and sets it to connect automatically. Assistants can then run commands and read or write files on them.",
+  "24 小时后自动断开。": "Disconnects automatically after 24 hours.",
   "同意接入": "Connect",
   "移除电脑：{name}": "Remove computer: {name}",
   "在「{computer}」上开启 {agent}": "Enable {agent} on {computer}",

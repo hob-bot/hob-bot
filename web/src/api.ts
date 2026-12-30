@@ -623,7 +623,8 @@ export interface HobApi {
   saveSignInApp(id: string, app: { clientId: string; clientSecret?: string; plugins?: string[] }): Promise<MultiUserView>;
   deleteSignInApp(id: string): Promise<MultiUserView>;
   computers(): Promise<ComputersView>;
-  pairComputer(address?: string): Promise<ComputerPairing>;
+  /** temporary：只接入 24 小时 */
+  pairComputer(address?: string, temporary?: boolean): Promise<ComputerPairing>;
   patchComputer(id: string, body: { name?: string; assistants?: string[] | null; agents?: Record<string, CodingAgentAccess> }): Promise<ComputerView>;
   computerAgents(id: string): Promise<ComputerAgent[]>;
   deleteComputer(id: string): Promise<{ ok: true }>;
@@ -1157,7 +1158,7 @@ export const realApi: HobApi = {
   saveSignInApp: (id, app) => req<MultiUserView>(`api/multi-user/sign-in-apps/${encodeURIComponent(id)}`, json(app, "PUT")),
   deleteSignInApp: (id) => req<MultiUserView>(`api/multi-user/sign-in-apps/${encodeURIComponent(id)}`, { method: "DELETE" }),
   computers: () => req<ComputersView>("api/computers"),
-  pairComputer: (address) => req<ComputerPairing>("api/computers/pairings", address ? json({ address }) : { method: "POST" }),
+  pairComputer: (address, temporary) => req<ComputerPairing>("api/computers/pairings", json({ address, temporary })),
   patchComputer: (id, body) => req<ComputerView>(`api/computers/${encodeURIComponent(id)}`, json(body, "PATCH")),
   computerAgents: (id) => req<ComputerAgent[]>(`api/computers/${encodeURIComponent(id)}/agents`, { method: "POST" }),
   adoptFolders: (id) => req<AdoptedFolders>(`api/computers/${encodeURIComponent(id)}/folders`, { method: "POST" }),

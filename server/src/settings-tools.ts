@@ -138,9 +138,10 @@ export function buildSettingsTools(
           system: Type.Union([Type.Literal("unix"), Type.Literal("windows")], { description: "unix 是 macOS 和 Linux" }),
         }), { minItems: 1, maxItems: 10 }),
         run_by: Type.Union([Type.Literal("me"), Type.Literal("user")]),
+        temporary: Type.Optional(Type.Boolean({ description: "true 是只接入 24 小时，到时自动断开，适合用户说临时用一下的电脑；不填是长期" })),
       }),
-      execute: async (_id, params: { computers: ComputerToPair[]; run_by: "me" | "user" }) => {
-        const computers = params.computers.map(({ name, system }) => ({ name: name.trim().slice(0, 40), system }));
+      execute: async (_id, params: { computers: Omit<ComputerToPair, "temporary">[]; run_by: "me" | "user"; temporary?: boolean }) => {
+        const computers = params.computers.map(({ name, system }): ComputerToPair => ({ name: name.trim().slice(0, 40), system, ...(params.temporary ? { temporary: true } : {}) }));
         if (computers.some(({ name }) => !name)) return fail("每台电脑都要写 name，让用户认得出是哪一台。");
         if (params.run_by === "user" && computers.length > 1) return fail("用户自己运行时一次接一台：先只写第一台，接好以后再接下一台。");
         try {
@@ -154,6 +155,7 @@ export function buildSettingsTools(
             lines: [
               ...computers.map(({ name, system }) => `- **${name}** · ${system === "windows" ? "Windows" : "macOS / Linux"}`),
               "", t("同意后，助手会在以上电脑上安装连接程序，并设为自动连接。接入后，助手能在这些电脑上执行命令、读写文件。"),
+              ...(params.temporary ? ["", t("24 小时后自动断开。")] : []),
             ],
             button: t("同意接入"),
           });

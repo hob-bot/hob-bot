@@ -16,7 +16,7 @@ import { attachWebSockets } from "../src/main.ts";
 import { keepConnected } from "../src/computers/agent.ts";
 import { adoptFolders, missingFolders } from "../src/computers/adopt.ts";
 import { connectCommands } from "../src/computers/commands.ts";
-import { computerId } from "../src/computers/manager.ts";
+import { ComputerManager, computerId } from "../src/computers/manager.ts";
 import { bringHere, copyFilesTool, locate, locateAbsolute } from "../src/computers/session-tools.ts";
 import type { ComputerLink } from "../src/computers/hub.ts";
 import { deriveSteps } from "../src/transcript.ts";
@@ -97,6 +97,47 @@ describe("接入", () => {
     expect(hob.runtime.computers.pair({ code: old.code, hostname: "late", platform: "linux" })).toBeUndefined();
     for (let n = 0; n < 20; n++) await post("/api/computers/pair", { code: "WRONG" });
     expect((await post("/api/computers/pair", { code: "WRONG" })).status).toBe(429);
+  });
+
+  it("只接入 24 小时的：到时断开、令牌作废，重启也算；再接还是原来那台，改成长期也行", () => {
+    vi.useFakeTimers({ now: new Date("2026-03-01T08:00:00Z") });
+    try {
+      const { computers } = hob.runtime, drop = vi.spyOn(computers.hub, "drop");
+      const pair = (temporary: boolean, hostname = "loaner.local") => computers.pair({ code: computers.startPairing("https://hob.test", { temporary }).code, hostname, platform: "linux" })!;
+      const knock = (manager: ComputerManager, token: string) => {
+        const said: string[] = [], socket = { on: () => socket, write: (text: string) => said.push(text), destroy: () => {} };
+        const upgrade = vi.spyOn((manager as any).wss, "handleUpgrade").mockImplementation(() => { said.push("连上"); });
+        manager.handle({ headers: { authorization: `Bearer ${token}` } } as never, socket as never, Buffer.alloc(0));
+        upgrade.mockRestore();
+        return said[0]!.split("\r")[0];
+      };
+      const first = pair(true);
+      computers.update(first.id, { name: "借来的", assistants: ["hob"] });
+      expect(computers.list()).toMatchObject([{ id: "loaner", expiresAt: "2026-03-02T08:00:00.000Z" }]);
+      vi.advanceTimersByTime(23 * 3_600_000);
+      expect(knock(computers, first.token)).toBe("连上");
+      expect(drop).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(3_600_000);
+      expect(drop).toHaveBeenCalledWith("loaner", "这台电脑的接入已到期");
+      expect(knock(computers, first.token)).toBe("HTTP/1.1 401 Unauthorized");
+      expect(() => computers.use("hob", "loaner")).toThrow("已经到期");
+
+      const again = pair(true, "loaner.lan");
+      expect(again.id).toBe("loaner");
+      expect(knock(computers, first.token)).toBe("HTTP/1.1 401 Unauthorized");
+      expect(knock(computers, again.token)).toBe("连上");
+      // Hob 关着的时候到期：起来就作废
+      vi.setSystemTime(new Date("2026-03-04T08:00:00Z"));
+      const later = new ComputerManager(hob.home, hob.runtime.bus, () => "");
+      expect(knock(later, again.token)).toBe("HTTP/1.1 401 Unauthorized");
+      later.close();
+
+      pair(false);
+      expect(computers.list()).toMatchObject([{ id: "loaner", name: "借来的", assistants: ["hob"] }]);
+      expect(computers.list()[0]!.expiresAt).toBeUndefined();
+      // 长期的不会被同名的另一台顶掉
+      expect(pair(true).id).toBe("loaner-2");
+    } finally { vi.useRealTimers(); }
   });
 
   it("限定了助手的只有他们能用；绑定到这台电脑的新助手自动加进名单；移除后谁都不能用", () => {

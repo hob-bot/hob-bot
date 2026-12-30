@@ -1513,8 +1513,8 @@ const COMPUTERS_AREA: SettingsArea = {
     const here = ctx.runtime.computers.hereView();
     return { values: {
       ...(here ? { hobMachine: { id: here.id, name: here.name, platform: here.platform, codingAgents: codingAgentsOf(here.id) } } : {}),
-      computers: ctx.runtime.computers.list().map(({ id, name, platform, online, lastSeenAt, assistants, folders }) => ({
-        id, name, platform, online, lastSeenAt, assistants: assistants ?? "全部", folders,
+      computers: ctx.runtime.computers.list().map(({ id, name, platform, online, lastSeenAt, expiresAt, assistants, folders }) => ({
+        id, name, platform, online, lastSeenAt, expiresAt, assistants: assistants ?? "全部", folders,
         ...(platform === "win32" ? {} : { codingAgents: codingAgentsOf(id) }),
       })),
       missingFolders: missingFolders(ctx.runtime),

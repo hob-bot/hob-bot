@@ -274,7 +274,7 @@ export async function keepConnected(options: ConnectOptions, signal: AbortSignal
     while (!signal.aborted) {
       const { met, code, why, status } = await once();
       if (signal.aborted) break;
-      if (status === 401) return { why: "这台电脑已在 Hob 中移除。需要继续使用时，请在 Hob 的「设置 → 电脑」中重新生成配对命令。", removed: true };
+      if (status === 401) return { why: "这台电脑的接入已到期，或者已在 Hob 中移除。需要继续使用时，请在 Hob 的「设置 → 电脑」中重新生成配对命令。", removed: true };
       if (code === REPLACED) return { why: "这台电脑上的另一个连接程序已连接到 Hob，本程序退出。" };
       if (met) wait = 1000;
       say(`${met ? "连接已断开" : "无法连接 Hob"}${status ? `（HTTP ${status}）` : why ? `（${why}）` : ""}，将自动重试`);

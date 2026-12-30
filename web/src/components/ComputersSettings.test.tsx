@@ -77,6 +77,16 @@ describe("ComputersSection", () => {
     expect(html).toContain("在线");
   });
 
+  it("接入 24 小时的写明到期时间，过了写已过期", () => {
+    const hour = 3_600_000, at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    mockState.computers = [{ ...STUDIO, expiresAt: at(hour) }];
+    expect(renderToStaticMarkup(<ComputersSection />)).toMatch(/到期.*在线/);
+    mockState.computers = [{ ...STUDIO, online: false, expiresAt: at(-hour) }];
+    const html = renderToStaticMarkup(<ComputersSection />);
+    expect(html).toContain("已过期");
+    expect(html).not.toMatch(/到期|离线/);
+  });
+
   it("Hob 在容器里时：照样有本机，写明是容器", () => {
     mockState.computers = [];
     mockState.hereComputer = HERE;

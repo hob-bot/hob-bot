@@ -17,12 +17,16 @@ export interface ComputerView {
   online: boolean;
   createdAt: string;
   lastSeenAt?: string;
+  /** 接入 24 小时的：到这时断开，要重新接入。没有就是长期 */
+  expiresAt?: string;
   /** 允许哪些助手使用；没有就是全部 */
   assistants?: string[];
   /** 在电脑上限定了文件工具能用的文件夹；没限定就没有 */
   folders?: string[];
   version?: string;
 }
+
+export const computerExpired = ({ expiresAt }: Pick<ComputerView, "expiresAt">, now = Date.now()): boolean => expiresAt !== undefined && Date.parse(expiresAt) <= now;
 
 export type CodingAgentAccess = "full" | "ask";
 /** 权限的名字，和设置里写的一样 */
@@ -68,6 +72,8 @@ export interface ComputerSetup {
   name: string;
   /** 先显示哪种系统的命令 */
   system: "unix" | "windows";
+  /** 只接入 24 小时 */
+  temporary?: true;
   unix: ConnectCommands;
   windows: ConnectCommands;
   expiresAt: string;

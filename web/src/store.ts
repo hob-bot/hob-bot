@@ -5567,7 +5567,7 @@ export async function loadComputers(): Promise<void> {
   const { computers, here, container, missingFolders } = await api.computers();
   set({ computers, hereComputer: here ?? null, computersContainer: Boolean(container), missingFolders });
 }
-export const pairComputer = (address?: string) => api.pairComputer(address);
+export const pairComputer = (address?: string, temporary?: boolean) => api.pairComputer(address, temporary);
 export const patchComputer = (id: string, body: { name?: string; assistants?: string[] | null; agents?: Record<string, CodingAgentAccess> }) => api.patchComputer(id, body).then(loadComputers);
 export const computerAgents = (id: string) => api.computerAgents(id);
 /** 工作目录变了，助手、群、话题要重新拉 */

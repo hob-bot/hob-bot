@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 // 使用 vi.mock / vi.stubEnv / vi.stubGlobal / vi.resetModules / vi.useFakeTimers、
 // 改写 process.env 或全局状态的服务端测试留在隔离组，其余服务端测试共享模块图。
 const ISOLATED_SERVER_TESTS = [
+  "server/test/computer-tools.test.ts",
   "server/test/plugin-api-host.test.ts",
   "server/test/browser-tool.test.ts",
   "server/test/desktop-place.test.ts",

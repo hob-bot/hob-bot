@@ -1,4 +1,4 @@
-// 演示用的电脑：加 &computers=1 有本机和两台接入电脑（一台在线一台离线，还有 12 个文件夹要改绑）；加 &computers=here 只有运行 Hob 的这台。
+// 演示用的电脑：加 &computers=1 有本机和两台接入电脑（一台在线，一台接入 24 小时已过期，还有 12 个文件夹要改绑）；加 &computers=here 只有运行 Hob 的这台。
 import { HOB_SIDE, type ComputerAgent, type ComputerView, type ConnectCommands, type HobAddress } from "../../shared/computers.ts";
 import type { HobEvent } from "../../shared/types.ts";
 import type { HobApi } from "./api.ts";
@@ -40,7 +40,7 @@ export function mockComputers(emit: (event: HobEvent) => void, mode: MockCompute
   };
   let list: ComputerView[] = resolved === "all" ? [
     { id: "studio", name: "studio", hostname: "studio", platform: "linux", user: "me", home: "/home/me", online: true, createdAt: ago(200), lastSeenAt: ago(5), version: "2.0.10" },
-    { id: "macbook", name: "MacBook", hostname: "macbook.local", platform: "darwin", home: "/Users/me", online: false, createdAt: ago(90), lastSeenAt: ago(20), assistants: ["planner"] },
+    { id: "macbook", name: "MacBook", hostname: "macbook.local", platform: "darwin", home: "/Users/me", online: false, createdAt: ago(90), lastSeenAt: ago(66), expiresAt: ago(66), assistants: ["planner"] },
   ] : [];
   const agentsByComputer: Record<string, ComputerAgent[]> = {
     ...(here ? {
@@ -57,15 +57,17 @@ export function mockComputers(emit: (event: HobEvent) => void, mode: MockCompute
     } : {}),
   };
   let missingFolders = resolved === "all" ? 12 : 0;
+  let day = false;
   return {
     computers: async () => ({ computers: list, ...(here ? { here } : {}), missingFolders }),
     computerAgents: async (id) => (agentsByComputer[id] ?? []).map((item) => ({ ...item })),
     adoptFolders: async () => { await new Promise((done) => setTimeout(done, 800)); const moved = missingFolders - 2; missingFolders = 2; return { moved, left: 2 }; },
-    pairComputer: async (address?: string) => {
+    pairComputer: async (address?: string, temporary?: boolean) => {
       const picked = demoAddresses.find((item) => item.url === address)?.url ?? demoAddresses[0]!.url;
+      day = Boolean(temporary);
       setTimeout(() => {
         if (list.some((item) => item.id === "homelab")) return;
-        list = [...list, { id: "homelab", name: "homelab", hostname: "homelab", platform: "linux", user: "me", home: "/home/me", online: true, createdAt: ago(0), version: "2.0.10" }];
+        list = [...list, { id: "homelab", name: "homelab", hostname: "homelab", platform: "linux", user: "me", home: "/home/me", online: true, createdAt: ago(0), version: "2.0.10", ...(day ? { expiresAt: ago(-24) } : {}) }];
         emit({ type: "computers" });
       }, 6000);
       return {

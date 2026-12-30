@@ -58,8 +58,8 @@ const CONFIRMED: Record<string, (runtime: HobRuntime, args: any, pressed: Record
   "computers.pair": (runtime, { computers }: { computers: ComputerToPair[] }) => {
     const windows = computers.some(({ system }) => system === "windows");
     const { address, addresses } = pickHobAddress(runtime);
-    const lines = computers.map(({ name, system }) => {
-      const pairing = runtime.computers.startPairing(address, { minutes: 30, addresses });
+    const lines = computers.map(({ name, system, temporary }) => {
+      const pairing = runtime.computers.startPairing(address, { minutes: 30, addresses, temporary });
       return `- ${name}（${system === "windows" ? "Windows，在 PowerShell 里运行" : "macOS / Linux"}）：\n${pairing[system].both}`;
     });
     const others = addresses.filter((item) => item.url !== address).map((item) => `${item.url}（${item.kind}）`);
@@ -182,24 +182,24 @@ export async function answerConfirmCard(runtime: HobRuntime, record: CardRecord,
 
 // ---------- 接入电脑 ----------
 
-export interface ComputerToPair { name: string; system: "unix" | "windows" }
+export interface ComputerToPair { name: string; system: "unix" | "windows"; /** 只接入 24 小时 */ temporary?: true }
 
 /** 不认识接入卡的客户端看到的样子：同一条命令，加一个取消 */
-function computerCard({ name, system, ...commands }: ComputerSetup): Card {
+function computerCard({ name, system, temporary, ...commands }: ComputerSetup): Card {
   return {
     schema: "2.0",
     header: { title: t("接入电脑：{name}", { name }) },
     body: { elements: [
-      { tag: "markdown", content: `${system === "windows" ? t("在要接入的电脑上打开 PowerShell，运行以下命令：") : t("在要接入的电脑上打开终端，运行以下命令：")}\n\`\`\`\n${commands[system].both}\n\`\`\`` },
+      { tag: "markdown", content: `${system === "windows" ? t("在要接入的电脑上打开 PowerShell，运行以下命令：") : t("在要接入的电脑上打开终端，运行以下命令：")}\n\`\`\`\n${commands[system].both}\n\`\`\`${temporary ? `\n${t("24 小时后自动断开。")}` : ""}` },
       button(t("取消"), "cancel"),
     ] },
   };
 }
 
-function computerSetup(runtime: HobRuntime, cardId: string, { name, system }: ComputerToPair, requestedAddress?: string): ComputerSetup {
+function computerSetup(runtime: HobRuntime, cardId: string, { name, system, temporary }: ComputerToPair, requestedAddress?: string): ComputerSetup {
   const { address, addresses } = pickHobAddress(runtime, undefined, requestedAddress);
-  const { expiresAt, unix, windows } = runtime.computers.startPairing(address, { card: cardId, addresses });
-  return { kind: "computer", name, system, unix, windows, expiresAt, address, addresses };
+  const { expiresAt, unix, windows } = runtime.computers.startPairing(address, { card: cardId, addresses, temporary });
+  return { kind: "computer", name, system, ...(temporary ? { temporary } : {}), unix, windows, expiresAt, address, addresses };
 }
 
 export async function askComputer(runtime: HobRuntime, assistantId: string, place: Place | undefined, computer: ComputerToPair): Promise<void> {
@@ -255,9 +255,9 @@ export function watchComputers(runtime: HobRuntime): void {
     const card = runtime.store.card(cardId);
     if (card?.status === "open" && card.setup?.kind === "computer") save(runtime, card, { setup: { ...card.setup, computer: computer.id, name: computer.name } });
   };
-  computers.onOnline = ({ id, name, platform }) => {
+  computers.onOnline = ({ id, name, platform, expiresAt }) => {
     for (const card of openCards(runtime)) if (card.setup?.kind === "computer" && card.setup.computer === id) {
-      void finish(runtime, card, `「${name}」接好了，现在在线。它是一台 ${SYSTEMS[platform]} 电脑，在工具的 computer 参数里写 ${id}，以后开机或登录后会自动连接。`, { setup: { ...card.setup, outcome: "joined" } })
+      void finish(runtime, card, `「${name}」接好了，现在在线。它是一台 ${SYSTEMS[platform]} 电脑，在工具的 computer 参数里写 ${id}，${expiresAt ? "这次只接入 24 小时，到时自动断开" : "以后开机或登录后会自动连接"}。`, { setup: { ...card.setup, outcome: "joined" } })
         .catch((error: unknown) => console.error(`接入电脑的卡片没有收尾：${error instanceof Error ? error.message : String(error)}`));
     }
   };

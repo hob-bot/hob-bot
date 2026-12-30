@@ -37,7 +37,7 @@ export function registerComputerRoutes(app: Hono, runtime: HobRuntime): void {
       const prefix = forwardedPrefix(c.req.header("x-forwarded-prefix"));
       const current = origin ? `${origin.origin}${prefix}` : undefined;
       const { address, addresses } = pickHobAddress(runtime, current, data.address);
-      return c.json(computers.startPairing(address, { addresses }), 201);
+      return c.json(computers.startPairing(address, { addresses, temporary: data.temporary === true }), 201);
     }
     catch (error) { return failed(c, error); }
   });

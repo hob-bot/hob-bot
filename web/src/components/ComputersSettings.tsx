@@ -1,7 +1,7 @@
 // 设置 → 电脑：接入自己的电脑，和每台允许哪些助手使用。电脑那一头运行 `hob connect`。
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../shared/i18n.ts";
-import { shownPath, SYSTEMS, type CodingAgentAccess, type ComputerAgent, type ComputerPairing, type ComputerView, type HobAddress } from "../../../shared/computers.ts";
+import { computerExpired, shownPath, SYSTEMS, type CodingAgentAccess, type ComputerAgent, type ComputerPairing, type ComputerView, type HobAddress } from "../../../shared/computers.ts";
 import { hasAccount } from "../account.ts";
 import { Icon } from "../icons.tsx";
 import { AgentIcon } from "../brand-icons.tsx";
@@ -56,7 +56,8 @@ export function HobAddressHint({
 function Pair({ onClose }: { onClose: () => void }) {
   const computers = useAppSelect((s) => s.computers) ?? [];
   const me = useAppSelect((s) => s.me);
-  const before = useRef(new Set(computers.map((item) => item.id)));
+  // 重新接入的还是原来那台，接入时间会变
+  const before = useRef(new Set(computers.map((item) => item.id + item.createdAt)));
   const [pairing, setPairing] = useState<ComputerPairing | null>(null);
   const [addresses, setAddresses] = useState<HobAddress[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<string | undefined>(undefined);
@@ -64,19 +65,20 @@ function Pair({ onClose }: { onClose: () => void }) {
   const [round, setRound] = useState(0);
   const [expired, setExpired] = useState(false);
   const [system, setSystem] = useState<"unix" | "windows">(/win/i.test(navigator.platform) ? "windows" : "unix");
+  const [temporary, setTemporary] = useState(false);
   useEffect(() => {
     let left = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setPairing(null); setError(null); setExpired(false);
-    pairComputer(selectedAddress).then((next) => {
+    pairComputer(selectedAddress, temporary).then((next) => {
       if (left) return;
       setPairing(next);
       setAddresses(next.addresses);
       timer = setTimeout(() => setExpired(true), Math.max(0, Date.parse(next.expiresAt) - Date.now()));
     }, (caught) => { if (!left) setError(errText(caught)); });
     return () => { left = true; clearTimeout(timer); };
-  }, [round, selectedAddress]);
-  const joined = computers.find((item) => !before.current.has(item.id));
+  }, [round, selectedAddress, temporary]);
+  const joined = computers.find((item) => !before.current.has(item.id + item.createdAt));
   const activeUrl = pairing?.address ?? selectedAddress ?? addresses[0]?.url;
   const activeAddress = addresses.find((item) => item.url === activeUrl) ?? addresses[0];
 
@@ -116,6 +118,11 @@ function Pair({ onClose }: { onClose: () => void }) {
               />
             </div>
           ) : null}
+          <div className="gcreate-field">
+            <span id="cp-period">{t("有效期")}</span>
+            <Seg ariaLabelledBy="cp-period" items={[{ key: "long", label: t("长期") }, { key: "day", label: t("24 小时") }]} value={temporary ? "day" : "long"} onChange={(next) => setTemporary(next === "day")} />
+            {temporary ? <p className="note cp-addr-hint">{t("24 小时后自动断开。")}</p> : null}
+          </div>
           <p className="note">{system === "windows" ? t("在要接入的电脑上打开 PowerShell，运行以下命令：") : t("在要接入的电脑上打开终端，运行以下命令：")}</p>
           {pairing ? <Command value={pairing[system].connect} disabled={expired} /> : error ? null : <DelayedSkeleton count={1} compact />}
           {error || expired ? (
@@ -205,7 +212,7 @@ function CodingAgentsField({
   );
 }
 
-function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; isHere?: boolean; onClose: () => void }) {
+function Edit({ computer, isHere = false, onClose, onAgain }: { computer: ComputerView; isHere?: boolean; onClose: () => void; onAgain: () => void }) {
   const assistants = useAppSelect((s) => s.assistants);
   const computersContainer = useAppSelect((s) => s.computersContainer);
   const [name, setName] = useState(computer.name);
@@ -271,6 +278,12 @@ function Edit({ computer, isHere = false, onClose }: { computer: ComputerView; i
         />
       ) : (
         <>
+          {computerExpired(computer) ? (
+            <div className="gcreate-field">
+              <p className="note">{t("接入已过期。重新接入后，名称、允许使用的助手和绑定的工作目录保持不变。")}</p>
+              <div><button type="button" className="hob-btn" onClick={onAgain}>{t("重新接入")}</button></div>
+            </div>
+          ) : computer.expiresAt ? <p className="note">{t("这台电脑只接入了 24 小时，{time} 到期。", { time: fmtWhen(computer.expiresAt) })}</p> : null}
           <label className="gcreate-field"><span>{t("名称")}</span><input maxLength={40} value={name} onChange={(event) => setName(event.target.value)} /></label>
           <div className="gcreate-field">
             <span>{t("允许使用的助手")}</span>
@@ -358,9 +371,9 @@ export function ComputersSection() {
               <span className="hob-row-ic"><Icon name="term" size={16} /></span>
               <span className="cp-text">
                 <strong>{item.name}</strong>
-                <small>{[SYSTEMS[item.platform], item.user && t("系统用户 {name}", { name: item.user }), item.assistants ? t("{n} 位助手可用", { n: item.assistants.length }) : t("全部助手可用")].filter(Boolean).join(" · ")}</small>
+                <small>{[SYSTEMS[item.platform], item.user && t("系统用户 {name}", { name: item.user }), item.assistants ? t("{n} 位助手可用", { n: item.assistants.length }) : t("全部助手可用"), item.expiresAt && !computerExpired(item) && t("{time} 到期", { time: fmtWhen(item.expiresAt) })].filter(Boolean).join(" · ")}</small>
               </span>
-              <span className={`cp-state${item.online ? " on" : ""}`}>{item.online ? t("在线") : item.lastSeenAt ? t("离线，最后在线 {time}", { time: fmtWhen(item.lastSeenAt) }) : t("离线")}</span>
+              <span className={`cp-state${item.online ? " on" : ""}`}>{computerExpired(item) ? t("已过期") : item.online ? t("在线") : item.lastSeenAt ? t("离线，最后在线 {time}", { time: fmtWhen(item.lastSeenAt) }) : t("离线")}</span>
               <Icon name="chev" size={14} />
             </button>
           ))}
@@ -369,7 +382,7 @@ export function ComputersSection() {
       {computers?.length ? <p className="note">{t("新建助手、群或话题时，可以将工作目录绑定到电脑上的文件夹。未绑定时，也可以在对话中指定电脑。")}</p> : null}
       {computers?.length && missingFolders ? <p className="note">{t("有 {n} 个工作目录在 Hob 所在的电脑上不存在。打开对应的电脑，可以改为绑定到该电脑。", { n: missingFolders })}</p> : null}
       {adding ? <Pair onClose={() => setAdding(false)} /> : null}
-      {current ? <Edit computer={current} isHere={current.id === hereComputer?.id} onClose={() => setEditing(null)} /> : null}
+      {current ? <Edit computer={current} isHere={current.id === hereComputer?.id} onClose={() => setEditing(null)} onAgain={() => { setEditing(null); setAdding(true); }} /> : null}
     </>
   );
 }
