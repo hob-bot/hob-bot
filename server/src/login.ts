@@ -182,7 +182,7 @@ function recentKey(screenId: string, candidate: Pick<FillLoginCandidate, "provid
 }
 
 function autoFor(home: string, candidate: FillLoginCandidate, scope: string): LoginAutoEntry | undefined {
-  return readLoginAuto(home).find((entry) => entry.provider === candidate.provider && entry.itemId === candidate.id && entry.host === scope && entry.username === candidate.username);
+  return readLoginAuto(home).find((entry) => !entry.assistantId && entry.provider === candidate.provider && entry.itemId === candidate.id && entry.host === scope && entry.username === candidate.username);
 }
 
 function markRecent(runtime: HobRuntime, screenId: string, candidate: FillLoginCandidate, scope: string, grant: LoginApprovalScope, binding: LoginTargetBinding, place?: Place, jobId?: string) {

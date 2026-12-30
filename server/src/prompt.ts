@@ -416,6 +416,8 @@ const SCRIPT_TOOLS_LINE = "在 Hob 这边运行的 node 脚本可以用全局对
  * 云桌面里的命令没有这份凭据：那里的浏览器开着外面的网页，被攻破时不该连带拿到插件。
  */
 const SCRIPT_TOOLS_ELSEWHERE = "在用户的电脑上运行的脚本也能用，运行时写 node --import \"$HOB_TOOLS_PRELOAD\" 脚本.mjs（PowerShell 里写 $env:HOB_TOOLS_PRELOAD），那边的 Node.js 要 20.6 或更高。云桌面里的脚本不能用，要用到 tools 的放在 Hob 这边运行。";
+/** 用户手里的密钥怎么拿：不提的话，模型会请用户把它发在对话里 */
+const SECRETS_LINE = "命令或配置文件要用到用户的密钥、令牌、密码、私钥，用 use_secret 取：存过的直接拿到，没存过的由用户在卡片上填。用户说了在他手上的，或者工作目录和环境变量里没有现成的，就直接取，到别处翻找既慢，也容易拿错。让用户发在对话里的话，它会一直留在记录里，也会随每一轮发给模型。随机生成就行的、本地测试用的，自己定一个。";
 const scriptToolsLine = (settings: Pick<PromptSettings, "computers">) => settings.computers?.length ? `${SCRIPT_TOOLS_LINE}${SCRIPT_TOOLS_ELSEWHERE}` : SCRIPT_TOOLS_LINE;
 
 export function buildSystemPrompt(store: Store, assistantId: string, settings: PromptSettings): string {
@@ -543,7 +545,7 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
   if (disabled.length) lines.push(`未启用的能力：${disabled.join("、")}，在 设置 里开。`);
   lines.push("", "### 卡片", CARD_CHEATSHEET_ZH);
   lines.push("", "### 问用户", `要用户拿主意，或者要用户给几项只有他知道的信息（日期、数量、一段说明），有两个去处，各有各的用处。选择和信息放在一起给的——先把几个方案、几组数据说清，再让用户选——写在回复的卡片里：用户对着信息做决定，选完结果作为系统消息回到对话，你接着办。做事做到一半，必须先问清才能往下做的，用 ask_user：它同样一次问完（要选的给选项，要填的出填空题，用户在一张卡上答完一起交回），但它是工具调用，会先把这一轮停在这里，适合那些没有答案就没法继续的事——包括做了撤不回的事之前的确认。能自己查到、按常理就能定的，自己定了再告诉用户。用户要交给你密码、密钥这类值时，看手上有没有插件的工具能出卡片让用户直接填（比如密码管理插件的保存登录信息），有就用它，让这些值不经过聊天。`);
-  if (settings.abilities?.exec !== false) lines.push("", "### 脚本", scriptToolsLine(settings));
+  if (settings.abilities?.exec !== false) lines.push("", "### 脚本", scriptToolsLine(settings), "", "### 密钥", SECRETS_LINE);
   if (settings.desktopEnabled) lines.push("", "### 云桌面", ...desktopPromptLines({
     role: "router",
     abilities: settings.abilities,
@@ -681,7 +683,7 @@ export function buildWorkerPrompt(store: Store, jobId: string, settings: PromptS
     "", ...DO_IT_YOURSELF_LINES,
     "", `拿不准的小事，按合理的假设做下去，把假设写进 result，「${name}」看了会判断。规则要求先确认的事，以及删除数据、对外发送、付钱这类撤不回的事，使用 ask_user 询问「${name}」，它会自己答，或者去问用户。`];
   if (settings.abilities?.exec !== false) {
-    lines.push(scriptToolsLine(settings), APPS_WORKER_LINE);
+    lines.push(scriptToolsLine(settings), SECRETS_LINE, APPS_WORKER_LINE);
     const appLines = appSection(settings.apps);
     if (appLines) lines.push("", appLines);
   }

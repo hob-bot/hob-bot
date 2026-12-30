@@ -1,4 +1,5 @@
 import { restrictLoginScope } from "./login-auto.ts";
+import { SECRET_USE } from "../../shared/cards.ts";
 import { t } from "../../shared/i18n.ts";
 import { allowAlwaysRuleText, askFirstRuleText, matchesRememberRule } from "../../shared/rules.ts";
 import { parseSprite } from "../../shared/sprites.ts";
@@ -583,8 +584,8 @@ export function saveCardValues(runtime: HobRuntime, cardId: string, input: CardV
     return { status: 413, body: { error: `卡片存值请求不能超过 ${MAX_CARD_VALUES_BODY_BYTES} 字节` } };
   }
 
-  // 密码只在提交时交上来，不存草稿
-  const entries = Object.entries(input.values).filter(([name]) => { const field = cardField(record, name)?.element; return !(field?.tag === "input" && field.input_type === "password"); });
+  // 密码和密钥只在提交时交上来，不存草稿
+  const entries = Object.entries(input.values).filter(([name]) => { if (record.confirm?.action === SECRET_USE && name === "secret") return false; const field = cardField(record, name)?.element; return !(field?.tag === "input" && field.input_type === "password"); });
   for (const [name, value] of entries) {
     const sizeErr = checkFieldByteLimit(name, value);
     if (sizeErr) return { status: 413, body: { error: sizeErr } };

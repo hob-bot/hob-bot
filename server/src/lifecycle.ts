@@ -68,6 +68,7 @@ export async function stopRuntime(runtime: HobRuntime, options: { recordInterrup
     stopPasskeySessions(runtime);
     stopBrowserUiMonitors(runtime);
     runtime.loginSaves.stop();
+    runtime.secretUse.stop();
     runtime.routines.stop();
     runtime.proactive.stop();
     runtime.ideas.stop();

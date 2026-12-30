@@ -856,7 +856,7 @@ export function PasswordsSection() {
                 {vaultPlugin.autoLogins?.length ? (
                   <div className="pw-sub-block">
                     <div className="pw-sub-head">
-                      <span className="pw-switch-title">{t("不用每次批准的网站")}</span>
+                      <span className="pw-switch-title">{t("无需每次批准的登录和密钥")}</span>
                       <span className="pw-sub-meta">{t("{n} 个", { n: vaultPlugin.autoLogins.length })}</span>
                     </div>
                     <div className="pw-auto-list">

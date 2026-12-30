@@ -541,6 +541,8 @@ export interface LoginAutoEntry {
   host: string;
   username: string;
   at: Iso;
+  /** 有它就不是网站登录：这个助手可以直接取用这条密钥，host 是密钥的名字，username 是助手的名字 */
+  assistantId?: string;
 }
 
 export type Iso = string; // ISO 8601 时间

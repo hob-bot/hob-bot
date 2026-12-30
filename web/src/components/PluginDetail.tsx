@@ -603,7 +603,7 @@ export function PluginDetail({ id }: { id: string }) {
       />
     ) : null}
 
-    {item.autoLogins?.length ? <section className="plugin-section"><h2>{t("自动填写的网站")} <span className="plugin-state">{t("不用每次批准")}</span></h2><div className="plugin-list">{item.autoLogins.map((entry) => (
+    {item.autoLogins?.length ? <section className="plugin-section"><h2>{t("无需每次批准的登录和密钥")}</h2><div className="plugin-list">{item.autoLogins.map((entry) => (
       <div className="plugin-tool" key={`${entry.host}:${entry.username}`}>
         <div className="tool-info"><div className="tool-name">{entry.host}</div><div className="tool-desc">{entry.username}</div></div>
         <button className="plugin-link" disabled={busy} onClick={() => void run(() => removePluginLoginAuto(id, entry.host, entry.username))}>{t("改为每次确认")}</button>

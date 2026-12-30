@@ -39,6 +39,7 @@ import { CodingAgentOff, codingAgentsOn } from "./computers/manager.ts";
 import { newId } from "./ids.ts";
 import { placeFields, placeOf, samePlace } from "./place.ts";
 import { appTools } from "./apps-tools.ts";
+import { useSecretTool } from "./secret-use.ts";
 import { expireAppCard, expireAppCardsForJob, isAppCardInFlight, waitInFlightAppCards } from "./app-cards.ts";
 import { searchMarketAppsTool } from "./search-market-apps.ts";
 import { resolveMovedPath } from "./layout.ts";
@@ -897,6 +898,7 @@ export class JobManager {
     if (abilities.exec) {
       customTools.push(searchMarketAppsTool(this.runtime, job.assistantId));
       customTools.push(...appTools(this.runtime, job.assistantId, placeOf(job), workerCwd, job.id, place));
+      if (!sediment) customTools.push(useSecretTool(this.runtime, job.assistantId, placeOf(job), { jobId: job.id, ...(place ? { bound: place } : {}) }));
     }
     customTools.push(...searchTools(this.runtime.home, () => this.runtime.settings.settings.search, () => this.runtime.settings.settings.providers, () => this.runtime.settings.settings.general));
     const screenId = await this.resolveWorkerDesktopScreen(job, sediment);

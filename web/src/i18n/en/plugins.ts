@@ -132,8 +132,6 @@ export const pluginsEn = {
   "去市场看看": "Browse marketplace",
   "没有返回具体原因": "No further reason was returned.",
   "工具": "Tools",
-  "自动填写的网站": "Auto-fill websites",
-  "不用每次批准": "No approval each time",
   "改为每次确认": "Ask every time",
   "代填两步验证码": "Fill 2FA codes",
   "打开后，网站要两步验证码时 Hob 用这里存的密钥算出来填好，在网站上开启两步验证时也由 Hob 把密钥存进这里。这样密码和验证码都在 Hob 手里，所以默认关。": "When on, Hob works out 2FA codes from the secrets stored here and fills them in, and stores new secrets here when you turn on 2FA on a site. That puts both the password and the second factor in Hob's hands, so it's off by default.",

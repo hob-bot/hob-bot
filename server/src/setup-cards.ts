@@ -3,7 +3,7 @@
 // - 确认卡（confirm）：助手要做的事先请用户点头，点了由服务端来做，助手只收到结果。
 import { t } from "../../shared/i18n.ts";
 import { CODING_AGENT_ACCESS, HOB_SIDE, SYSTEMS, type CodingAgentAccess, type ComputerSetup, type ComputerView } from "../../shared/computers.ts";
-import { LOGIN_SAVE } from "../../shared/cards.ts";
+import { LOGIN_SAVE, SECRET_USE } from "../../shared/cards.ts";
 import type { Card, CardActionRequest, CardRecord, ChannelSetup, Place } from "../../shared/types.ts";
 import { nextCardVersion } from "./app-cards.ts";
 import { publicCardRecord } from "./cards.ts";
@@ -156,6 +156,7 @@ const running = new Set<string>();
 
 export async function answerConfirmCard(runtime: HobRuntime, record: CardRecord, input: CardActionRequest): Promise<Answer> {
   if (record.confirm!.action === LOGIN_SAVE) return runtime.loginSaves.answer(record, input);
+  if (record.confirm!.action === SECRET_USE) return runtime.secretUse.answer(record, input);
   const kind = (input.action as { kind?: unknown }).kind, title = record.card.header?.title ?? "";
   const buttonText = input.button_text || (kind === "confirm" ? t("确定") : t("取消")), result = { action: input.action, buttonText };
   if (kind === "cancel") return { status: 200, body: { card: await finish(runtime, record, `用户没有同意「${title}」，什么都没有做。`, { result }) } };

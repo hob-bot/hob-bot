@@ -161,6 +161,7 @@ const TERMINATING_TOOLS = new Set([
   "login",
   "fill_new_password",
   "request_secret",
+  "use_secret",
   "message_assistant",
   "message_group",
   "hand_back",
@@ -263,7 +264,7 @@ export interface TurnOutcome {
 /** 成功调用这些工具代表把活继续交出去异步执行，本轮收尾不推过渡语。 */
 const DISPATCH_TOOLS = new Set(["start_job", "message_assistant", "message_group", "open_topic", "hand_back", "reply_job"]);
 /** 这些工具在出审批/登录卡并结束本轮时已独立推送专用通知，本轮收尾不再重复推。 */
-const APPROVAL_TOOLS = new Set(["ask_user", "login", "fill_new_password", "request_secret", "install_market_app", "request_app_secrets", "connect_computer", "connect_channel"]);
+const APPROVAL_TOOLS = new Set(["ask_user", "login", "fill_new_password", "request_secret", "use_secret", "install_market_app", "request_app_secrets", "connect_computer", "connect_channel"]);
 
 interface PendingEvent {
   text: string;
@@ -295,7 +296,7 @@ async function eventContent(home: string, text: string, files: string[] | undefi
  */
 const GROUP_TOOL_NAMES = new Set([
   "read", "read_tool_output", "bash", "desktop_app", "edit", "write", "search_history", "search_plugins", "search_market_apps", "check_job", "start_job", "reply_job", "stop_job", "ask_user", "send_file", "send_to_channel", "react", "save_skill", "review_job", "set_rule", "remove_rule", "create_routine", "update_routine", "delete_routine", "show_webhook", "create_webhook", "update_webhook", "delete_webhook", "delete_skill", "update_todos", "start_app", "stop_app", "show_app", "delete_app", "install_market_app", "show_app_env", "update_app_env", "request_app_secrets",
-  "find_knowledge", "search_knowledge", "web_search", "web_fetch", "generate_image", "login", "fill_new_password", "desktop_screen",
+  "find_knowledge", "search_knowledge", "web_search", "web_fetch", "generate_image", "login", "use_secret", "fill_new_password", "desktop_screen",
   "browser", "desktop_window", "desktop_screenshot", "desktop_action", "desktop_browser_ui",
   "open_topic", "close_topic", "report_back",
 ]);

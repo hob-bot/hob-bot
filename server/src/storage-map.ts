@@ -20,7 +20,7 @@ const DATA_FILES: { dir: string; names: string[] }[] = [
     dir: "system",
     names: [
       "settings.json", "secrets.json", "passwords.json", "push.json", "stars.json", "seeded.json", "plugins.json", "provider-plugins.json", "plugin-sources.json",
-      "desktop-screens.json", "login-auto.json", "login-skips.json", "webhooks.json", "proactive.json", "suggestions.json", "home-suggestions.json", "ideas.json",
+      "desktop-screens.json", "login-auto.json", "login-skips.json", "secret-files.json", "webhooks.json", "proactive.json", "suggestions.json", "home-suggestions.json", "ideas.json",
       "interrupted-turns.json", "backup-state.json", "computers.json", "channels.json", "channel-map.json", "channel-posts.json", "background-usage.jsonl",
     ],
   },

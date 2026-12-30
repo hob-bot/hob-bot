@@ -3,7 +3,7 @@ name: hob-cards
 description: 在回复正文里写卡片时读：标签写法、组件属性、图标名和表单细节。只用速查里那几个组件的简单卡片不用读。
 metadata:
   title: 写卡片
-  checked: 2026-12-30 21:24
+  checked: 2026-12-31 01:15
   sources: server/src/cards.ts server/src/actions.ts
 ---
 
@@ -336,7 +336,7 @@ metadata:
 <input name="note" label="补充说明" type="multiline" placeholder="可选" />
 ```
 
-`type`：`text`（默认）、`multiline`、`number`。**不能写 `type="password"`**：密码和密钥这类值交给插件的卡片收（比如密码管理插件），不经过你。
+`type`：`text`（默认）、`multiline`、`number`。**不能写 `type="password"`**：网站的密码用 `login` 填，密钥和令牌用 `use_secret` 取，都不经过你。
 
 ### 选择 `<choice>`
 

@@ -11,6 +11,7 @@ import type { Assistant } from "../../shared/types.ts";
 import { parseComputerPlace } from "../../shared/computers.ts";
 import { serve } from "@hono/node-server";
 import type { AddressInfo } from "node:net";
+import { answerCard } from "../src/actions.ts";
 import { createApp } from "../src/http.ts";
 import { attachWebSockets } from "../src/main.ts";
 import { keepConnected } from "../src/computers/agent.ts";
@@ -42,7 +43,7 @@ const link: ComputerLink = {
   },
   stat: async (path) => { try { const info = statSync(path); return { kind: info.isDirectory() ? "dir" : "file", size: info.size }; } catch { return { kind: "none" }; } },
   readFile: async (path) => readFileSync(path),
-  writeFile: async () => { throw new Error("没用到"); },
+  writeFile: async (path, data) => { writeFileSync(path, data as Buffer); },
   connect: async () => { throw new Error("没用到"); },
   expose: async () => { throw new Error("没用到"); },
   freePort: async () => { throw new Error("没用到"); },
@@ -447,4 +448,20 @@ describe("Hob 搬到服务器以后，原来的绑定改到电脑上", () => {
     expect(missingFolders(hob.runtime)).toBe(1);
     expect(await adoptFolders(hob.runtime, id)).toEqual({ moved: 0, left: 1 });
   });
+});
+
+it("取用的密钥放在要用的那台电脑上，只有本人能读；过了一天，在线就删掉", async () => {
+  const id = connect(), { secretUse } = hob.runtime;
+  const { waiting } = await secretUse.request("hob", undefined, { name: "部署令牌", reason: "发布网站", once: true, computer: id }) as { waiting: string };
+  await answerCard(hob.runtime, waiting, { action: { kind: "confirm" }, form_value: { secret: "tok_abcdef123456" } } as never);
+  const { path } = secretUse["files"]()[0]!;
+  expect(path.startsWith(join(box, ".hob-secrets"))).toBe(true);
+  expect(statSync(join(box, ".hob-secrets")).mode & 0o777).toBe(0o700);
+  expect(readFileSync(path, "utf8")).toBe("tok_abcdef123456");
+  online.delete(id);
+  await secretUse.sweep(Date.now() + 25 * 3600_000);
+  expect(existsSync(path)).toBe(true);
+  online.add(id);
+  await secretUse.sweep(Date.now() + 25 * 3600_000);
+  expect(existsSync(path)).toBe(false);
 });

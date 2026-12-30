@@ -89,6 +89,7 @@ import {
   type AtomicFileWriteHooks,
 } from "./oauth-policy.ts";
 import { sandboxFor } from "./sandbox/index.ts";
+import { hideGivenSecrets } from "./secret-mask.ts";
 import { sandboxBashTool, sandboxFileTools } from "./sandbox/session-tools.ts";
 import { computerTools, copyFilesTool, type SessionComputers } from "./computers/session-tools.ts";
 import { protectedFileTools } from "./write-protection.ts";
@@ -1525,6 +1526,14 @@ export class PiHost {
       extensionFactories: [
         ...(this.claudeFactory ? [this.claudeFactory] : []),
         ...(options.toolSearch ? [createToolSearchExtension()] : []),
+        // 取用过的密钥先从工具结果里抹掉，再落盘、再交给模型
+        ((pi) => {
+          pi.on("tool_result", async (event) => {
+            const { content, details, structuredContent } = event as { content: typeof event.content; details?: unknown; structuredContent?: never };
+            const hidden = hideGivenSecrets(home, { content, details, structuredContent });
+            return hidden.content === content && hidden.details === details && hidden.structuredContent === structuredContent ? undefined : hidden;
+          });
+        }) satisfies ExtensionFactory,
         ...(options.hooks ? [options.hooks.before] : []),
         ...(options.spillDir ? [((pi) => {
           const SPILL_EXEMPT_TOOLS = new Set(["read", READ_TOOL_OUTPUT_TOOL_NAME, "show_assistant", "show_webhook", "create_webhook", "update_webhook"]);

@@ -69,7 +69,7 @@ export const passwordsEn: Record<string, string> = {
   "开启后，经确认可使用已保存的通行密钥代为登录，并将新添加的通行密钥保存到这里。默认关闭。": "When enabled, Hob can use saved passkeys to sign in after you confirm and save newly added passkeys here. Off by default.",
   "未选择": "None selected",
   "{n} 位助手": "{n} assistants",
-  "不用每次批准的网站": "Sites allowed without asking",
+  "无需每次批准的登录和密钥": "Logins and secrets allowed without asking",
   "其他密码管理器": "Other password managers",
   "复制到这里": "Copy here",
   "正在复制…": "Copying…",

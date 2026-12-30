@@ -210,6 +210,8 @@ export interface AppEnvCardSpec {
 
 /** 确认卡（confirm）里保存登录的那一件：密码不在卡片记录里，界面用 POST /api/cards/:id/password 取 */
 export const LOGIN_SAVE = "logins.save";
+/** 确认卡里请用户给助手一个密钥、或者允许助手用存着的那一件（secret-use.ts） */
+export const SECRET_USE = "secrets.use";
 
 export interface CardRecord extends CardState {
   id: string;

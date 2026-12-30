@@ -46,10 +46,14 @@ import type {
 } from "../../shared/types.ts";
 
 const DEFAULT_OVERWRITE_RULE = "删除文件、数据和备份，或者用新内容整个盖掉原来的内容之前，先问我。";
+const DEFAULT_SECRET_RULE = "凭据（密码、密钥、令牌、Cookie）不回显，不写进回复和报告。程序的配置文件要用到的，写在那个文件里，只让自己能读，不提交到代码仓库。";
 const REPLACED_DEFAULT_RULES: Record<string, string> = {
   "删除或覆盖文件、数据和备份之前，先问我。": DEFAULT_OVERWRITE_RULE,
   "Ask me before deleting or overwriting files, data or backups.":
     "Ask me before deleting files, data or backups, or replacing existing content entirely.",
+  "凭据（密码、密钥、令牌、Cookie）只在用的时候读取，不回显，不写进文件和报告，也不存起来。": DEFAULT_SECRET_RULE,
+  "Read credentials (passwords, keys, tokens, cookies) only when you use them; don't echo them, write them into files or reports, or store them.":
+    "Don't echo credentials (passwords, keys, tokens, cookies) or write them into replies or reports. When a program's config file needs one, put it in that file, readable only by you, and keep it out of the code repository.",
 };
 
 function cleanRule(rule: Rule): Rule {
@@ -183,7 +187,7 @@ export class Store {
       "改网络、防火墙、登录方式这类可能让我连不上的设置之前，先问我。",
       "过去的记录是线索不是现状：动手前先核实实际状态。",
       "改配置、改数据前先留好退路（备份或记下原值）；改完用实际效果验证，不只看命令返回。",
-      "凭据（密码、密钥、令牌、Cookie）只在用的时候读取，不回显，不写进文件和报告，也不存起来。",
+      DEFAULT_SECRET_RULE,
     ];
     this.saveGlobalRules(defaults.map((text) => ({ id: newId("r-"), text: t(text, {}, locale), changedAt })));
   }

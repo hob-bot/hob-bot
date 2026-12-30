@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { settlePluginCard } from "./actions.ts";
 import { LoginSaves } from "./login-saves.ts";
+import { SecretUse } from "./secret-use.ts";
 import { PluginHost } from "./plugin-host.ts";
 import type { OfficialMarketCache } from "./plugin-sources.ts";
 import { ProviderPluginManager, type ProviderPluginManagerOptions } from "./provider-plugins.ts";
@@ -126,6 +127,7 @@ export interface HobRuntime {
   desktopScreens: DesktopScreenManager;
   desktopEvents: DesktopEvents;
   loginSaves: LoginSaves;
+  secretUse: SecretUse;
   /** 服务商：设置里存不敏感的，Key 存 secrets.json，变动套进引擎 */
   providers: ProviderService;
   /** 引擎注册表里现在能用的模型（设置页、派任务时看） */
@@ -374,6 +376,8 @@ export function createRuntime(options: CreateRuntimeOptions): HobRuntime {
   runtime.desktopScreens = new DesktopScreenManager(runtime, options.env ?? process.env);
   runtime.loginSaves = new LoginSaves(runtime);
   runtime.loginSaves.start();
+  runtime.secretUse = new SecretUse(runtime);
+  runtime.secretUse.start();
   runtime.desktopEvents = new DesktopEvents(runtime);
   runtime.desktop.onWake = () => runtime.desktopEvents.nudge();
   runtime.router = new RouterManagerImpl(runtime);
