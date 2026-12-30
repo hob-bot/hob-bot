@@ -860,6 +860,10 @@ export function buildRouterTools(
           if (!note) return fail("note 不能为空：写清交接说明后再调用一次。");
           const parsedDesktop = parseStartJobDesktopOption(params.desktop);
           if ("error" in parsedDesktop) return fail(parsedDesktop.error);
+          // 有些模型会填满可选参数。只把清理后剩下的默认主屏占位当作未指定，不丢弃直连等显式要求。
+          const primaryPlaceholder = params.agent && parsedDesktop.config?.mode === "primary"
+            && Object.entries(params.desktop).every(([key, value]) =>
+              (key === "mode" && value === "primary") || (key === "proxy_source" && value === "default"));
           const files = Array.isArray(params.files) ? await Promise.all(params.files.map((file: unknown) => here(String(file)))) : [];
           // 群里可以指名成员：任务以它的身份跑（提示词、技能、记忆、默认模型都算它的），结果回到这个会话
           const assignee = assigneeOf(groupId ? params.assistantId : undefined);
@@ -891,7 +895,7 @@ export function buildRouterTools(
             ...(params.model ? { model: String(params.model) } : {}),
             ...(params.thinking ? { thinking: String(params.thinking) } : {}),
             ...(params.agent ? { agent: String(params.agent).trim() } : {}),
-            ...(parsedDesktop.config ? { desktop: parsedDesktop.config } : {}),
+            ...(parsedDesktop.config && !primaryPlaceholder ? { desktop: parsedDesktop.config } : {}),
             ...(router.currentDelegation(assistantId, place) ? { delegationId: router.currentDelegation(assistantId, place) } : {}),
             ...(router.currentRoutineId(assistantId, place) ? { routineId: router.currentRoutineId(assistantId, place) } : {}),
             ...(origin.proactive ? { origin: "proactive" as const } : {}),

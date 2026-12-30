@@ -18,6 +18,7 @@ import { buildRouterTools } from "../src/router-tools.ts";
 import type { SandboxChild } from "../src/sandbox/index.ts";
 import { readSettingsArea } from "../src/settings-areas.ts";
 import { visibleSkills } from "../src/skills.ts";
+import { stripEmptyToolArgs } from "../src/tool-args.ts";
 import { makeHob, text, waitFor } from "./helpers.ts";
 import { fileOf, readFileSync as readStoredFile } from "./stored-files.ts";
 
@@ -568,6 +569,35 @@ describe("外部编程助手任务（ACP）", () => {
     } finally {
       hob.close();
     }
+  });
+
+  it("start_job 派给编程助手时容忍默认主屏占位，仍拒绝实际的桌面要求", async () => {
+    const hob = makeHob();
+    try {
+      const comp = attachFakeComputer(hob, { name: "书房" });
+      const view = hob.runtime.desktop.view();
+      vi.spyOn(hob.runtime.desktop, "view").mockReturnValue({ ...view, enabled: true, url: "http://localhost", tokenConfigured: true });
+      const [start] = stripEmptyToolArgs(buildRouterTools(hob.runtime, "hob").filter((t) => t.name === "start_job"));
+      const run = (desktop: object) => {
+        const args = start.prepareArguments!({ title: "改代码", note: "改一下", cwd: comp.projectDir, agent: `claude@${comp.id}`, desktop });
+        return start.execute("call", args as never, undefined, undefined, undefined as never);
+      };
+      for (const desktop of [
+        { mode: "ephemeral" }, { mode: "named", screen_id: "sc-12345678" },
+        { mode: "primary", timezone: "Asia/Tokyo" }, { mode: "primary", proxy_source: "direct" },
+      ]) {
+        expect((await run(desktop) as { isError?: boolean }).isError).toBe(true);
+      }
+      expect(hob.runtime.store.jobs()).toHaveLength(0);
+      hob.faux.setResponses([text("好了")]);
+      const result = await run({ mode: "primary", isolated: false, screen_id: "", proxy: "", proxy_preset: "", proxy_source: "default", timezone: "", lang: "" });
+      expect((result as { isError?: boolean }).isError).not.toBe(true);
+      await hob.runtime.jobs.waitIdle();
+      await hob.runtime.router.waitIdle("hob");
+      const [job] = hob.runtime.store.jobs();
+      expect(job.agent?.id).toBe("claude");
+      expect(job.desktop).toBeUndefined();
+    } finally { hob.close(); }
   });
 
   it("start_job 参数暴露与校验：没开启的也列出来，填了说清原因；开启后校验 cwd、互斥项、主动做与 Webhook", async () => {
