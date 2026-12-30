@@ -19,6 +19,7 @@ const ALLOWED: Record<string, string> = {
   "bun-runtime.ts": "只有单机走这里，服务器版在沙箱里装",
   "plugin-sources.ts": "git 只有单机走这里；服务器版只跑 tar，解开的是沙箱送来的包",
   "claude-status.ts": "Claude 订阅只有单机能用",
+  "local-desktop.ts": "本机浏览器只有单机单用户能用，程序是随包带的 desktopd，浏览器路径只有机器的主人能设",
   "tailscale.ts": "远程访问只有单机能用，只调用 tailscale 命令且参数写死",
   "memory/providers/kioku-client.ts": "只有单机走这里",
   "cli-doctor.ts": "命令行，不在服务里",
