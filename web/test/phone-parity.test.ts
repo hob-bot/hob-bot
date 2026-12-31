@@ -89,9 +89,10 @@ async function tap(selector: string, text?: string) {
 }
 
 async function openHobChat() {
-  await open("?mock=1&scene=s1&tab=chats");
-  await tap(".pin", "Hob");
+  await open("?mock=1&scene=s1");
   await page.waitForSelector(".mpane.chat .mmsgs");
+  // 标签栏自己有深色图标，下面量的是它底下那一层
+  await page.addStyleTag({ content: ".mtabs { display: none !important; }" });
 }
 
 /**
@@ -120,45 +121,37 @@ async function darkest(clip: { x: number; y: number; width: number; height: numb
 }
 
 describe("群信息在手机上进得去", () => {
-  it("群页右上角的「…」和群对话里的「…」都打开同一份群信息，里面有成员", async () => {
+  it("群对话右上角的「…」打开群信息，里面有成员", async () => {
     await open("?mock=1&scene=g-chat");
-    // 手机点群先进话题列表：这一页也有入口
-    await page.waitForSelector(".mpane.topics .gtopics-head");
-    await tap(".gtopics-head .hob-icon-btn[title=群信息]");
+    await page.waitForSelector(".mpane.chat .mmsgs");
+    await tap(".mpane.chat .chead-btn.right");
     await page.waitForSelector(".mfull .gmembers");
     expect(await page.locator(".mfull .gmembers .gm-open").count()).toBeGreaterThanOrEqual(3);
     // 成员、定时任务、技能、规则、未点名时、导出都在这一页
     const info = await page.locator(".mfull .pbody").innerText();
     for (const label of ["成员", "定时任务", "技能", "规则", "未点名时", "导出"]) expect(info).toContain(label);
-    // 关掉再进对话页，右上角的「…」还是它
-    await tap(".mfull .panel-head .hob-icon-btn");
-    await page.waitForSelector(".mfull", { state: "detached" });
-    await tap(".mpane.topics .general-row");
-    await page.waitForSelector(".mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.right");
-    await page.waitForSelector(".mfull .gmembers");
-    expect(await page.locator(".mfull .gmembers .gm-open").count()).toBeGreaterThanOrEqual(3);
   });
 
-  it("看过一个话题再退回列表，「…」讲的是这个群自己，不是上次那个话题", async () => {
+  it("看过一个话题再从侧边栏回到综合，「…」讲的是这个群自己，不是上次那个话题", async () => {
     await open("?mock=1&scene=topics");
-    await page.waitForSelector(".mpane.topics .gtopics-head");
-    const groupName = (await page.locator(".gtopics-head .gside-id strong").first().textContent())!;
-    await tap(".mpane.topics .home-row.topic-row:not(.general-row)");
-    await page.waitForSelector(".mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.left");
-    await page.waitForSelector(".mpane.topics .gtopics-head");
-    await tap(".gtopics-head .hob-icon-btn[title=群信息]");
+    await tap(".mpane.chat .dr-open");
+    const groupName = (await page.locator(".mdrawer .home-row.sel").first().innerText());
+    await tap(".mdrawer .topic-row:not(.general-row)");
+    await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
+    await tap(".mpane.chat .dr-open");
+    await tap(".mdrawer .general-row");
+    await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
+    await tap(".mpane.chat .chead-btn.right");
     await page.waitForSelector(".mfull .sidebar-identity strong");
-    expect(await page.locator(".mfull .sidebar-identity strong").first().textContent()).toBe(groupName);
+    expect(groupName).toContain((await page.locator(".mfull .sidebar-identity strong").first().textContent())!);
   });
 
-  it("多话题助手的话题列表：「…」讲的是助手本人，不是上次那个话题", async () => {
+  it("多话题助手的主对话：「…」讲的是助手本人，不是上次那个话题", async () => {
     await open("?mock=1&scene=assistant-topics");
-    await page.waitForSelector(".mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.left");
-    await page.waitForSelector(".mpane.topics .gtopics-head");
-    await tap(".gtopics-head .hob-icon-btn[title=助手信息]");
+    await tap(".mpane.chat .dr-open");
+    await tap(".mdrawer .general-row");
+    await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
+    await tap(".mpane.chat .chead-btn.right");
     await page.waitForSelector(".mfull .sidebar-identity strong");
     const body = await page.locator(".mfull .pbody").innerText();
     expect(body).not.toContain("关闭这个话题");
@@ -172,7 +165,7 @@ describe("应用页的图标和收藏页的来源筛选", () => {
     await page.waitForSelector(".mapps .app-tile");
     await tap(".mapps .app-tile >> nth=0");
     await page.waitForSelector(".app-open .app-body.use iframe");
-    expect(await page.locator("iframe").count()).toBe(1);
+    expect(await page.locator(".app-open iframe").count()).toBe(1);
     expect(await page.locator(".app-side").count()).toBe(0);
     await tap(".app-open-detail");
     await page.waitForSelector(".app-side .app-facts");

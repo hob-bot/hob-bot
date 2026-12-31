@@ -83,8 +83,7 @@ vi.mock("./store.ts", () => ({
   pinGroup: vi.fn(async () => null),
   select: vi.fn(async () => undefined),
   goHome: vi.fn(),
-  leaveChat: vi.fn(),
-  leaveTopicList: vi.fn(),
+  openDrawer: vi.fn(),
   toggleSideCollapsed: vi.fn(),
   expandPanel: vi.fn(),
   openSheet: vi.fn(),
@@ -132,7 +131,7 @@ vi.mock("react-dom", async (importOriginal) => ({
   createPortal: (node: unknown) => node,
 }));
 
-import { AssistantSidebar, ClosedTopic, MobileAssistantTopics, TopicClose } from "./components/Topics.tsx";
+import { AssistantSidebar, AssistantTopicRows, ClosedTopic, TopicClose } from "./components/Topics.tsx";
 import { AssistantTopicCard } from "./components/Items.tsx";
 import { Chat } from "./components/Chat.tsx";
 
@@ -233,7 +232,7 @@ describe("助手多话题二级页组件", () => {
     vi.unstubAllGlobals();
   });
 
-  it("AssistantSidebar 与 MobileAssistantTopics 渲染主对话、进行中、已关闭与等待状态", () => {
+  it("AssistantSidebar 与手机侧边栏里的话题列表渲染主对话、进行中、已关闭与等待状态", () => {
     state.approvals = {
       "ap-main": {
         id: "ap-main",
@@ -270,10 +269,11 @@ describe("助手多话题二级页组件", () => {
     expect(desk).toContain("topic-busy");
     expect(desk).toContain('title="创建新话题"');
 
-    const mob = renderToStaticMarkup(<MobileAssistantTopics />);
+    const mob = renderToStaticMarkup(<AssistantTopicRows a={state.assistants[0]!} assistants={state.assistants} drawer />);
     expect(mob).toContain("主对话");
     expect(mob).toContain("下月搬家筹备");
-    expect(mob).toContain("防水报价对比");
+    expect(mob).toContain("已关闭 1");
+    expect(mob).not.toContain("防水报价对比"); // 折着
   });
 
   it("没有话题时二级页只显示「主对话」一行和头部「创建新话题」；超过 5 个已关闭显示查看更多", () => {

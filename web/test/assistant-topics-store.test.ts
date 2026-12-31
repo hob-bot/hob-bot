@@ -102,65 +102,59 @@ describe("助手多话题 store 状态机", () => {
     expect(store.getState().mobile).toBe("chat");
   });
 
-  it("窄屏下 select 多话题助手先进二级页列表，openAssistantMain 进主对话，leaveChat 回 topics", async () => {
-    innerWidth = 390;
-    const { realApi } = await import("../src/api.ts");
-    const store = await import("../src/store.ts");
-    const { primary, multi, single, topic } = setupAssistants();
-
-    const loadItems = vi.spyOn(realApi, "items").mockResolvedValue({ items: [], approvals: [], jobs: [], drafts: [], hasMore: false });
-    const loadProfile = vi.spyOn(realApi, "profile").mockResolvedValue({ assistant: multi, rules: [], routines: [], worklog: [] });
-    const markRead = vi.spyOn(realApi, "markRead").mockResolvedValue(undefined);
-
-    Object.assign(store.getState(), { assistants: [primary, multi, single], assistantTopics: [topic] });
-
-    await store.select("planner");
-    expect(store.getState().mobile).toBe("topics");
-    expect(markRead).not.toHaveBeenCalled();
-    expect(loadItems).not.toHaveBeenCalled();
-    expect(loadProfile).not.toHaveBeenCalled();
-
-    await store.openAssistantMain("planner");
-    expect(store.getState().mobile).toBe("chat");
-    expect(store.getState().tsel).toBeNull();
-    expect(markRead).toHaveBeenCalledWith("planner");
-    expect(loadItems).toHaveBeenCalledWith("planner", undefined);
-    expect(loadProfile).toHaveBeenCalledWith("planner");
-
-    store.leaveChat();
-    expect(store.getState().mobile).toBe("topics");
-
-    await store.select("bird");
-    expect(store.getState().mobile).toBe("chat");
-    store.leaveChat();
-    expect(store.getState().mobile).toBe("list");
-  });
-
-  it("窄屏下只有主对话的多话题助手直接进主对话，返回回首页；关掉的话题不算，从对话里仍去得了话题列表", async () => {
+  it("手机上选助手直接进主对话并算看过；侧边栏拉开再收起，看的还是原来那段，这段时间来的消息也算看过", async () => {
     innerWidth = 390;
     const { realApi } = await import("../src/api.ts");
     const store = await import("../src/store.ts");
     const { layers } = await import("../src/history.ts");
     const { primary, multi, topic } = setupAssistants();
+    const loadItems = vi.spyOn(realApi, "items").mockResolvedValue({ items: [], approvals: [], jobs: [], drafts: [], hasMore: false });
+    vi.spyOn(realApi, "profile").mockResolvedValue({ assistant: multi, rules: [], routines: [], worklog: [] });
+    const markRead = vi.spyOn(realApi, "markRead").mockResolvedValue(undefined);
+    Object.assign(store.getState(), { assistants: [primary, multi], assistantTopics: [topic] });
+
+    await store.select("planner");
+    expect(store.getState()).toMatchObject({ mobile: "chat", sel: "planner", tsel: null });
+    expect(loadItems).toHaveBeenCalledTimes(1);
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(layers(store.getState(), true)).toEqual([]);
+
+    store.openDrawer();
+    expect(layers(store.getState(), true)).toEqual(["drawer"]);
+    Object.assign(store.getState(), { assistants: [primary, { ...multi, unread: 2 }] });
+    store.showPhoneChat();
+    expect(store.getState()).toMatchObject({ mobile: "chat", sel: "planner", tsel: null });
+    expect(markRead).toHaveBeenCalledTimes(2);
+    expect(loadItems).toHaveBeenCalledTimes(1); // 已经拉过的不再拉一遍
+
+    // 切到别的标签再回来：正在新建的话题还在
+    store.openNewAssistantTopic("planner");
+    store.setMobileTab("me");
+    expect(store.getState().mobile).toBe("list");
+    store.showPhoneChat();
+    expect(store.getState()).toMatchObject({ mobile: "chat", sel: "planner" });
+    expect(store.getState().newTopic).toBeTruthy();
+  });
+
+  it("手机没有首页：收起整页回到原来的标签，对话留着；还没打开过对话时是主助手", async () => {
+    innerWidth = 390;
+    const { realApi } = await import("../src/api.ts");
+    const store = await import("../src/store.ts");
+    const { primary, multi } = setupAssistants();
     vi.spyOn(realApi, "items").mockResolvedValue({ items: [], approvals: [], jobs: [], drafts: [], hasMore: false });
     vi.spyOn(realApi, "profile").mockResolvedValue({ assistant: multi, rules: [], routines: [], worklog: [] });
     vi.spyOn(realApi, "markRead").mockResolvedValue(undefined);
-
-    for (const assistantTopics of [[], [{ ...topic, closedAt: "2026-11-27T00:00:00Z" }]]) {
-      Object.assign(store.getState(), { assistants: [primary, multi], assistantTopics });
-      await store.select("planner");
-      expect(store.getState()).toMatchObject({ mobile: "chat", sel: "planner", tsel: null });
-      expect(layers(store.getState(), true)).toEqual(["chat"]);
-      store.leaveChat();
-      expect(store.getState().mobile).toBe("list");
-    }
+    Object.assign(store.getState(), { assistants: [primary, multi], assistantTopics: [], sel: null, gsel: null, tsel: null, newTopic: null });
+    store.showPhoneChat();
+    expect(store.getState()).toMatchObject({ mobile: "chat", sel: primary.id });
     await store.select("planner");
-    store.setMobile("topics");
-    expect(layers(store.getState(), true)).toEqual(["topics"]);
-    // 从列表里开着新话题、已关闭的话题，返回还是列表
-    store.openNewAssistantTopic("planner");
-    store.leaveChat();
-    expect(store.getState().mobile).toBe("topics");
+    store.openKnowledge();
+    store.goHome();
+    expect(store.getState()).toMatchObject({ page: "main", mobile: "chat", sel: "planner" });
+    store.setMobileTab("me");
+    store.openKnowledge();
+    store.goHome();
+    expect(store.getState()).toMatchObject({ page: "main", mobile: "list", mtab: "me", sel: "planner" });
   });
 
   it("新话题空白页不预先创建；未发离开不留空话题；发消息时调用 POST 创建并切换进去", async () => {

@@ -95,8 +95,9 @@ describe("地址 hash", () => {
       panel: { kind: "file", path: "/a/报告.md", full: false },
     });
 
-    // 窄屏在话题列表时不带 hash
-    expect(routeHash({ page: "main", section: null, sel: "planner", tsel: "tp-123456", mobile: "topics" }, true)).toBe("");
+    // 窄屏停在别的标签时不带 hash；侧边栏拉开时还是那段对话
+    expect(routeHash({ page: "main", section: null, sel: "planner", tsel: "tp-123456", mobile: "list" }, true)).toBe("");
+    expect(routeHash({ page: "main", section: null, sel: "planner", tsel: "tp-123456", mobile: "drawer" }, true)).toBe("#/chat/planner/topic/tp-123456");
     // 缺 topicId 或损坏编码时回到助手主对话，不崩溃
     expect(parseRoute("#/chat/planner/topic")).toEqual({ sel: "planner", settings: false, section: null });
     expect(parseRoute("#/chat/planner/topic/%E0")).toEqual({ sel: "planner", settings: false, section: null });

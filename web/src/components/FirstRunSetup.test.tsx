@@ -107,7 +107,7 @@ vi.mock("../store.ts", () => {
   expandPanel: vi.fn(),
   toggleSideCollapsed: vi.fn(),
   focusComposer: vi.fn(),
-  leaveChat: vi.fn(),
+  openDrawer: vi.fn(),
   loadOlderGroupItems: vi.fn(),
   loadOlderItems: vi.fn(),
   loadNewerGroupItems: vi.fn(),
@@ -138,7 +138,6 @@ vi.mock("../sprites.tsx", () => ({ Avatar: () => <span className="avatar" /> }))
 
 import { Chat } from "./Chat.tsx";
 import { Home } from "./Home.tsx";
-import { PhoneHome } from "./PhoneHome.tsx";
 
 describe("首次使用引导卡片", () => {
   beforeEach(() => {
@@ -152,7 +151,7 @@ describe("首次使用引导卡片", () => {
     state.me = null;
   });
 
-  it("没配模型时桌面和手机首页只显示卡片，配好后卡片消失并恢复输入框", () => {
+  it("没配模型时桌面首页只显示卡片，配好后卡片消失并恢复输入框", () => {
     const emptyDesktop = renderToStaticMarkup(<Home />);
     expect(emptyDesktop).toContain("home-setup");
     expect(emptyDesktop).toContain("添加一个模型");
@@ -161,16 +160,6 @@ describe("首次使用引导卡片", () => {
     expect(emptyDesktop).not.toContain("hs-tiles");
     expect(emptyDesktop).not.toContain("hs-starters");
     expect(emptyDesktop).not.toContain("hs-resume-list");
-
-    const emptyPhone = renderToStaticMarkup(<PhoneHome />);
-    expect(emptyPhone).toContain("home-setup");
-    expect(emptyPhone).toContain("添加一个模型");
-    expect(emptyPhone).toContain("添加服务商");
-    expect(emptyPhone).not.toContain("ph-say");
-    expect(emptyPhone).not.toContain("hs-tiles");
-    expect(emptyPhone).not.toContain("hs-starters");
-    expect(emptyPhone).not.toContain("hs-resume-list");
-    expect(emptyPhone).not.toContain("现在没有要你处理的事");
 
     state.models = {
       roster: [{ ref: "my-proxy/gpt-1", note: "" }],
@@ -184,21 +173,12 @@ describe("首次使用引导卡片", () => {
     expect(readyDesktop).toContain("home-welcome");
     expect(readyDesktop).not.toContain("hs-tiles");
     expect(readyDesktop).not.toContain("今天暂无待办事项");
-
-    const readyPhone = renderToStaticMarkup(<PhoneHome />);
-    expect(readyPhone).not.toContain("home-setup");
-    expect(readyPhone).toContain("ph-say");
-    expect(readyPhone).toContain("hs-starters");
-    expect(readyPhone).toContain("选一件，现在就开始");
-    expect(readyPhone).not.toContain("hs-tiles");
-    expect(readyPhone).not.toContain("今天暂无待办事项");
-    expect(readyPhone).not.toContain("现在没有要你处理的事");
   });
 
   it("普通用户没有可用模型：能用自己的 Key 的请他添加；不能用的说明情况和找谁，不叫他去添加", () => {
     const show = (ownKeys: boolean) => {
       state.me = { id: "u1", name: "Ann", email: "ann@example.com", role: "member", can: { hostSettings: false, ownKeys } };
-      return [<Home />, <PhoneHome />, <Chat />].map((page) => renderToStaticMarkup(page));
+      return [<Home />, <Chat />].map((page) => renderToStaticMarkup(page));
     };
     for (const html of show(false)) {
       expect(html).toContain("模型暂不可用");
@@ -206,12 +186,10 @@ describe("首次使用引导卡片", () => {
       expect(html).not.toMatch(/添加一个模型|添加服务商/);
     }
     // 首页是一张卡片，对话里直接就是三步
-    const inviting = ([home, phone, chat]: string[]) => {
+    const inviting = ([home, chat]: string[]) => {
       expect(chat).toMatch(/welcome-step[\s\S]*添加服务商[\s\S]*配置模型[\s\S]*开始对话/);
-      for (const html of [home, phone]) {
-        expect(html).toMatch(/添加一个模型[\s\S]*填写自己的 API Key 后即可开始对话。[\s\S]*hob-btn-primary[^>]*>添加服务商/);
-        expect(html).not.toContain("暂不可用");
-      }
+      expect(home).toMatch(/添加一个模型[\s\S]*填写自己的 API Key 后即可开始对话。[\s\S]*hob-btn-primary[^>]*>添加服务商/);
+      expect(home).not.toContain("暂不可用");
     };
     inviting(show(true));
 
@@ -219,7 +197,7 @@ describe("首次使用引导卡片", () => {
     state.models = { roster: [{ ref: "hob-shared/shared/m", note: "" }], conversation: { ref: "hob-shared/shared/m", thinking: "low" }, work: { ref: "hob-shared/shared/m", thinking: "high" } };
     for (const html of show(true)) expect(html).not.toContain("添加一个模型");
     state.me = { ...state.me!, can: { hostSettings: false, ownKeys: true, sharedModels: false } };
-    inviting([<Home />, <PhoneHome />, <Chat />].map((page) => renderToStaticMarkup(page)));
+    inviting([<Home />, <Chat />].map((page) => renderToStaticMarkup(page)));
 
     // 发过消息：那句提示点了就去添加
     state.items = { hob: [{ kind: "note", id: "n1", at: "2026-01-01T00:00:01Z", icon: "info", text: "尚无可用模型。请在「设置 → 服务商」中添加自己的 API Key。" }] };

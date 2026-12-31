@@ -311,12 +311,11 @@ describe("全新安装首次配模型端到端", () => {
       expect(chatBox.head).toBeTruthy();
       expect(chatBox.prompt!.top).toBeGreaterThan(chatBox.head!.bottom);
 
-      await page.locator(".chead.mobile .chead-btn.left").click();
-      await page.locator(".mtab", { hasText: "首页" }).click();
-      await page.waitForSelector(".ph-dock .ph-say");
-      expect(await page.locator("main.ph .hs-tiles").count()).toBe(1);
-      expect(await page.locator(".ph-quiet").count()).toBe(0);
-      expect(await page.locator(".push-prompt").count()).toBe(0);
+      // 切到别的标签，这张提示不跟着（刚发完一句，光标还在输入框里，先离开，标签栏才出来）
+      await page.locator(".mcomp textarea").blur();
+      await page.locator(".mtab", { hasText: "应用" }).click();
+      await page.waitForSelector(".mapps:not([hidden])");
+      expect(await page.locator(".push-prompt").isVisible()).toBe(false);
     } finally {
       await context.close();
       await mobileVite.close();

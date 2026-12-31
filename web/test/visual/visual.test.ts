@@ -50,13 +50,16 @@ type View = {
   mobileReady?: string;
 };
 
-// 每页电脑、手机各一张；首页和对话再加深色。手机上的首页是「首页」标签，对话和设置这些整页照常。
+// 每页电脑、手机各一张；首页和对话再加深色。
 const VIEWS: View[] = [
   { id: "home", scene: "s1", hash: "", size: DESKTOP, click: ".side-home", ready: "main.home .hboard" },
-  { id: "home", scene: "s1", hash: "", size: MOBILE, ready: ".mtabpage.mhome main.ph" },
   // 深色首页：同一份数据换个主题（?dark=1 是演示模式切深色的开关）
   { id: "home-dark", scene: "s1", query: "&dark=1", hash: "", size: DESKTOP, click: ".side-home", ready: "main.home .hboard" },
-  { id: "home-dark", scene: "s1", query: "&dark=1", hash: "", size: MOBILE, ready: ".mtabpage.mhome main.ph" },
+  // 手机没有首页：侧边栏（助手、群和话题），以及从它顶上的件数进去的「今天」
+  ...[false, true].flatMap((dark): View[] => [
+    { id: dark ? "drawer-dark" : "drawer", scene: "assistant-topics", query: dark ? "&dark=1" : "&light=1", hash: "", size: MOBILE, click: ".mpane.chat .dr-open", ready: ".mstage.open" },
+    { id: dark ? "today-dark" : "today", scene: "s1", query: `${dark ? "&dark=1" : "&light=1"}&tab=today`, hash: "", size: MOBILE, ready: ".mtabpage.mhome main.ph" },
+  ]),
   // 一条工具行（「搜索：最新 AI 动态」）加一张应用卡
   { id: "chat", scene: "act-tool", hash: "#/chat/hob", size: DESKTOP, ready: "main.chat .appcard" },
   { id: "chat", scene: "act-tool", hash: "#/chat/hob", size: MOBILE, ready: "main.chat .appcard", mobileReady: ".mpane.chat .appcard" },

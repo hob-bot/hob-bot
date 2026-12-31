@@ -19,7 +19,7 @@ export const RUN_SCENE_IDS = [
 export type RunSceneId = (typeof RUN_SCENE_IDS)[number];
 
 /** 场景在界面上怎么打开：任务用 #/job/<id>，回复用 #/chat/<助手>/turn/<条目>；侧栏和移动端的样子照 mock 其他场景。 */
-export const RUN_SCENE_UI: Record<RunSceneId, { sel: string | null; panel: string; collapsed: boolean; dark: boolean; mobile: "list" | "topics" | "chat" }> = {
+export const RUN_SCENE_UI: Record<RunSceneId, { sel: string | null; panel: string; collapsed: boolean; dark: boolean; mobile: "chat" | "drawer" | "list" }> = {
   "run-job-running": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "run-job-brief-open": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "run-job-done": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },

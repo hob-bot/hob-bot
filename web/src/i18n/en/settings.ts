@@ -86,7 +86,7 @@ export const settingsEn: Record<string, TranslationEntry> = {
   "很快": "Very fast",
   "配色": "Color theme", "海盐": "Sea salt", "森林": "Forest", "暮紫": "Dusk", "玫瑰": "Rose", "深色和浅色各有一套颜色，配色不影响深浅；选了只存在这台设备的浏览器里，不跟着账号同步。": "Dark and light each have their own colors, and the color theme does not change which one you get. Your choice is saved in this browser only.",
   "界面样式": "Layout style", "圆角": "Rounded", "平铺": "Flat", "只影响电脑上的布局，手机不变；和配色一样只存在这台设备的浏览器里。": "Only changes the layout on computers; phones stay the same. Like the color theme, it is saved in this browser only.",
-  "打开时进入": "Open to", "外观": "Appearance", "主题、配色、界面样式、界面语言和头像。": "Theme, color theme, layout style, language and avatars.",
+  "外观": "Appearance", "主题、配色、界面样式、界面语言和头像。": "Theme, color theme, layout style, language and avatars.",
   "时区、网络代理、个人信息、登录密码。": "Time zone, network proxy, about you and login password.",
   "头像": "Avatars", "形象": "Look", "原画风": "Original style",
   "{n} 种画风": { one: "{n} style", other: "{n} styles" }, "形象：{name}": "Look: {name}",

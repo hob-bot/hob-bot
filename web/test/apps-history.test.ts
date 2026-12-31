@@ -134,7 +134,11 @@ async function resetMode(narrow: boolean) {
     assistantTopics,
     groups,
     apps: [...sampleApps],
-    mtab: "home",
+    mobile: "chat",
+    mtab: "feed",
+    sel: null,
+    gsel: null,
+    tsel: null,
     items: {
       hob: [{ kind: "app", id: "item-daka", at: "2026-01-01T00:00:00Z", appId: "daka" }],
       "planner@tp-move": [{ kind: "app", id: "item-pack", at: "2026-01-01T00:00:00Z", appId: "packlist" }],
@@ -154,7 +158,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await resetMode(true);
   });
 
-  it("第 1 节四步复现：手机进对话→点应用卡→侧滑→再进别的助手不再串入应用页", async () => {
+  it("第 1 节四步复现：手机在对话里点应用卡→侧滑→再进别的助手不再串入应用页", async () => {
     await store.select("hob");
     await flush();
     expect(store.getState()).toMatchObject({ page: "main", mobile: "chat", sel: "hob" });
@@ -164,16 +168,12 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await flush();
     expect(store.getState()).toMatchObject({ page: "apps", openAppId: "daka", appReturn: [], mobile: "chat", sel: "hob" });
     expect(loc.hash).toBe("#/apps/daka");
-    expect(entries.map((e) => e.state?.hobDepth)).toEqual([0, 1, 2]);
+    expect(entries.map((e) => e.state?.hobDepth)).toEqual([0, 1]);
 
     // 侧滑一次回到 hob 对话
     await swipeBack();
     expect(store.getState()).toMatchObject({ page: "main", openAppId: null, appReturn: null, mobile: "chat", sel: "hob" });
     expect(loc.hash).toBe("#/chat/hob");
-
-    // 再侧滑回到列表
-    await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", openAppId: null, mobile: "list" });
 
     // 再点进别的助手 coin：进入对话而非应用页
     await store.select("coin");
@@ -188,9 +188,9 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await flush();
     expect(hist.layers(store.getState(), true)).toEqual(["apps"]);
     expect(loc.hash).toBe("#/apps");
-    // 侧滑返回首页
+    // 侧滑回到来之前的对话
     await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", mobile: "list", openAppId: null });
+    expect(store.getState()).toMatchObject({ page: "main", mobile: "chat", openAppId: null });
     expect(histIndex).toBe(0);
 
     // 用返回键 goHome() 退出后，历史同步退掉，不再留多余条目
@@ -267,7 +267,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     const savedPanel = store.getState().panelStack;
     store.openApp("daka", true);
     await flush();
-    expect(hist.layers(store.getState(), true)).toEqual(["chat", "sheet", "panelPage", "app"]);
+    expect(hist.layers(store.getState(), true)).toEqual(["sheet", "panelPage", "app"]);
     await swipeBack();
     expect(store.getState()).toMatchObject({ page: "main", sel: "hob", sheet: true, panelStack: savedPanel, openAppId: null });
 
@@ -277,7 +277,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await flush();
     store.openApp("packlist", true);
     await flush();
-    expect(hist.layers(store.getState(), true)).toEqual(["topics", "chat", "app"]);
+    expect(hist.layers(store.getState(), true)).toEqual(["app"]);
     store.closeApp();
     await flush();
     expect(store.getState()).toMatchObject({ page: "main", sel: "planner", tsel: "tp-move", mobile: "chat", openAppId: null });
@@ -288,7 +288,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await flush();
     store.openApp("nas-panel", true);
     await flush();
-    expect(hist.layers(store.getState(), true)).toEqual(["topics", "chat", "app"]);
+    expect(hist.layers(store.getState(), true)).toEqual(["app"]);
     await swipeBack();
     expect(store.getState()).toMatchObject({ page: "main", gsel: "g-home", mobile: "chat", openAppId: null });
 
@@ -306,7 +306,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
   });
 
   it("在对话里查看（showAppInChat）：跳到对应会话，再退回到上一层不卡死", async () => {
-    // 手机从应用页跳进群对话，再侧滑依次退回话题列表和首页
+    // 手机从应用页跳进群对话：对话在最底下，多出来的历史同步退掉
     store.openApps();
     await flush();
     store.openApp("nas-panel");
@@ -314,10 +314,8 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await store.showAppInChat(sampleApps[2]!);
     await flush();
     expect(store.getState()).toMatchObject({ page: "main", gsel: "g-home", mobile: "chat", openAppId: null, appReturn: null });
-    await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", gsel: "g-home", mobile: "topics" });
-    await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", gsel: null, mobile: "list" });
+    await flush();
+    expect(histIndex).toBe(0);
 
     // 桌面端浏览器后退回到打开的应用
     await resetMode(false);
@@ -340,7 +338,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     entries.push({ state: { hobDepth: 0 }, url: "/#/apps/daka" });
     histIndex = 0;
     setLoc("/#/apps/daka");
-    Object.assign(store.getState(), { page: "apps", openAppId: "daka", appReturn: null, appFromTab: false, sel: null, gsel: null, mobile: "list" });
+    Object.assign(store.getState(), { page: "apps", openAppId: "daka", appReturn: null, appFromTab: false, sel: null, gsel: null, mobile: "chat" });
     frames.length = 0;
     stopHistory = hist.startHistory();
     // booting 留一条首页在 index 0，两帧后压 #/apps/daka
@@ -350,9 +348,9 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     expect(entries.map((e) => e.state?.hobDepth)).toEqual([0, 2]);
     expect(entries[1]!.url).toBe("/#/apps/daka");
 
-    // 侧滑直接回到首页（不退出 Hob）
+    // 侧滑回到对话那一页（不退出 Hob）
     await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", openAppId: null, mobile: "list" });
+    expect(store.getState()).toMatchObject({ page: "main", openAppId: null, mobile: "chat" });
     expect(histIndex).toBe(0);
     expect(loc.hash).toBe("");
   });
@@ -365,7 +363,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     store.openSettingsSection("apps");
     await flush();
     expect(store.getState()).toMatchObject({ page: "settings", section: "apps" });
-    expect(hist.layers(store.getState(), true)).toEqual(["chat", "app", "section"]);
+    expect(hist.layers(store.getState(), true)).toEqual(["app", "section"]);
 
     // 侧滑退回打开的应用
     await swipeBack();
@@ -397,9 +395,9 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     store.applyEvent({ type: "app_removed", id: "daka" });
     await flush();
     expect(store.getState()).toMatchObject({ page: "main", sel: "hob", mobile: "chat", openAppId: null, appReturn: null });
-    // 此时侧滑一次回列表，不多退也不卡住
-    await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", mobile: "list" });
+    // 历史同步退掉，不多退也不卡住
+    await flush();
+    expect(histIndex).toBe(0);
 
     // 桌面端从列表进应用 -> 删除 -> 退回列表；浏览器后退到已删应用地址时兜底回列表
     await resetMode(false);
@@ -422,7 +420,7 @@ describe("应用页返回路径全覆盖（真实 store + history）", () => {
     await flush();
     expect(hist.layers(store.getState(), true)).toEqual(["stars"]);
     await swipeBack();
-    expect(store.getState()).toMatchObject({ page: "main", mobile: "list" });
+    expect(store.getState()).toMatchObject({ page: "main", mobile: "chat" });
 
     // 手机如果落到 page === "feed" 也能识别并侧滑退回
     store.openFeed();

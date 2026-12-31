@@ -30,11 +30,13 @@ export function GroupCluster({ g, assistants, size, mark }: { g: GroupSummary; a
   const pos = list.length === 1 ? [[d / 2, d / 2]] : list.length === 2 ? [[0, d / 2], [d, d / 2]] : [[d / 2, 0], [0, d], [d, d]];
   return (
     <div className="gav" style={{ "--gs": `${size}px`, "--av-size": `${size}px` } as CSSProperties} aria-hidden="true">
-      {list.map((a, i) => (
-        <span className="gav-one" key={a.id} style={{ left: pos[i][0], top: pos[i][1], zIndex: list.length - i }}>
-          <Avatar assistantId={a.id} sprite={a.sprite} size={inner} />
-        </span>
-      ))}
+      <span className="gav-in">
+        {list.map((a, i) => (
+          <span className="gav-one" key={a.id} style={{ left: pos[i][0], top: pos[i][1], zIndex: list.length - i }}>
+            <Avatar assistantId={a.id} sprite={a.sprite} size={inner} />
+          </span>
+        ))}
+      </span>
       {/* 首页那行：和助手头像的标记同一套画法（等你处理「?」、在跑三个点、做完没看对勾、受阻「!」） */}
       {mark ? (
         <span className={`av-mark present ${mark}`}>
@@ -56,10 +58,7 @@ export function groupPreview(g: GroupRowData | GroupSummary, assistants: Assista
 }
 
 /** 首页那行群头像上的标记：有话题等你回答优先，其次有人在忙。 */
-function groupMark(g: GroupRowData | GroupSummary): "busy" | "ask" | undefined {
-  if ("waiting" in g && g.waiting) return "ask";
-  return g.busy.length ? "busy" : undefined;
-}
+const groupMark = (g: GroupRowData | GroupSummary) => ("waiting" in g && g.waiting ? "ask" : g.busy.length ? "busy" : undefined);
 
 /** 置顶区里的群头像：叠放头像 + 群名 + 人数。 */
 export function GroupPin({ g, sel, size = 52, drag }: { g: GroupRowData; sel?: boolean; size?: number; drag?: Pick<PinDragTarget, "handlers" | "takeMoved"> }) {
@@ -92,7 +91,7 @@ export function UnreadCount({ n }: { n: number }) {
 /**
  * 左栏的群行：整行点开群聊；能像助手一样拖进置顶区和换先后。
  */
-export function GroupRow({ g, size = 42, sel, reorder = false, allowPin = true }: { g: GroupRowData; size?: number; sel?: boolean; reorder?: boolean; allowPin?: boolean }) {
+export function GroupRow({ g, size = 42, sel, reorder = false, allowPin = true, onClick }: { g: GroupRowData; size?: number; sel?: boolean; reorder?: boolean; allowPin?: boolean; onClick?: () => void }) {
   const s = useAppSelect(pickGroupRow, shallow);
   const pinned = Boolean(g.pinnedAt);
   const toPin = useRowToPin({ id: g.id, pinned, hidden: false }, reorder);
@@ -106,7 +105,8 @@ export function GroupRow({ g, size = 42, sel, reorder = false, allowPin = true }
           }}
           onClick={() => {
             if (allowPin && toPin.takeMoved()) return;
-            void openGroup(g.id);
+            if (onClick) onClick();
+            else void openGroup(g.id);
           }}
         >
           <GroupCluster g={g} assistants={s.assistants} size={size} mark={groupMark(g)} />

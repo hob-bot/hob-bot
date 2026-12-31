@@ -14,20 +14,21 @@ import { TurnOverlay } from "./components/TurnDetail.tsx";
 import { Login } from "./components/Login.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Plugins } from "./components/Plugins.tsx";
-import { MobileRoot, Sheet } from "./components/Mobile.tsx";
+import { MobileTabs, Sheet, TabBar } from "./components/Mobile.tsx";
 import { Panel } from "./components/Panel.tsx";
 import { SettingsPage } from "./components/Settings.tsx";
 import { Stars } from "./components/Stars.tsx";
 import { Apps } from "./components/Apps.tsx";
 import { Rail, Sidebar } from "./components/Sidebar.tsx";
-import { AssistantSidebar, GroupSidebar, MobileAssistantTopics, MobileTopics } from "./components/Topics.tsx";
+import { Drawer, useDrawerSwipe } from "./components/Drawer.tsx";
+import { AssistantSidebar, GroupSidebar } from "./components/Topics.tsx";
 import { Home } from "./components/Home.tsx";
 import { FeedPage, FeedWatchPage } from "./components/HomeBoard.tsx";
-import { assistantSidebarFor, groupSidebarFor, listsTopics } from "./topics.ts";
+import { assistantSidebarFor, groupSidebarFor } from "./topics.ts";
 import { useLayerMotion, useLeave } from "./motion.ts";
 import { applyUpdate } from "./pwa.ts";
 import { gonePages, layerList, pageKey, panelAssistant, panelDesk, type GonePage } from "./panel-stack.ts";
-import { setSideCrowded, backPanel, closeLoginDesktop, ensureVisibleChatLoaded, finishLoginDesktop, panelLogin, goHome, loadDesktopWidth, loadSideWidth, openAssistant, openGroup, saveDesktopWidth, saveSideWidth, shallow, start, tick, togglePanel, toggleSideCollapsed, useAppSelect, type NoticeItem, type PanelPage, type State } from "./store.ts";
+import { setSideCrowded, showPhoneChat, backPanel, closeLoginDesktop, ensureVisibleChatLoaded, finishLoginDesktop, panelLogin, goHome, loadDesktopWidth, loadSideWidth, openAssistant, openGroup, saveDesktopWidth, saveSideWidth, shallow, start, tick, togglePanel, toggleSideCollapsed, useAppSelect, type NoticeItem, type PanelPage, type State } from "./store.ts";
 import { conversations, pinList } from "./home.ts";
 import { isEditableElement, resolveDesktopShortcut } from "./shortcuts.ts";
 import { pageOverlayNeeded, sideCrowded, sideHiddenOf, type PanelMode } from "./side-fit.ts";
@@ -205,12 +206,14 @@ function AppShell() {
   const desktopFullscreen = useDesktopFullscreen();
   const [narrow, setNarrow] = useState(isNarrow);
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
-  const chat = useLeave(s.mobile === "chat" && Boolean(s.sel ?? s.gsel), 240);
+  const drawer = useLeave(s.mobile === "drawer", 300);
+  const stage = useRef<HTMLDivElement>(null);
+  const swipe = useDrawerSwipe(stage, s.mobile);
   const settings = useLeave(s.page === "settings", 180);
   const knowledge = useLeave(s.page === "knowledge", 180);
   const plugins = useLeave(s.page === "plugins", 180);
   const sheet = useLeave(s.sheet, 180);
-  // 左栏的群/多话题助手二级页（桌面）和手机的话题列表：退场时还要画着刚才那个群或助手，id 先记下来
+  // 左栏的群/多话题助手二级页：退场时还要画着刚才那个群或助手，id 先记下来
   const sideGroup = groupSidebarFor(s.gsel, s.sideHome, s.groups);
   const sideAssistant = sideGroup ? undefined : assistantSidebarFor({ ...s, newTopic: s.hasNewTopic });
   const hasSecondarySide = Boolean(sideGroup || sideAssistant);
@@ -227,17 +230,6 @@ function AppShell() {
   // 打开页面时就在群或助手二级页：直接在那，不播推入
   const sideStill = useRef(hasSecondarySide);
   if (!groupSide.mounted) sideStill.current = false;
-  const mobileAssistant = !s.gsel && listsTopics({ ...s, newTopic: s.hasNewTopic }) ? s.assistants.find((a) => a.id === s.sel) : undefined;
-  const topicsPane = useLeave(s.mobile !== "list" && Boolean(s.gsel || mobileAssistant), 180);
-  const topicsTarget = useRef<{ kind: "group" | "assistant"; id: string } | undefined>(undefined);
-  const topicsSelected = useRef<string | null>(null);
-  if (s.mobile !== "list" && s.gsel) {
-    topicsTarget.current = { kind: "group", id: s.gsel };
-    topicsSelected.current = s.gsel;
-  } else if (s.mobile !== "list" && mobileAssistant) {
-    topicsTarget.current = { kind: "assistant", id: mobileAssistant.id };
-    topicsSelected.current = null;
-  }
   const top = s.panelStack.at(-1);
 
   useLayoutEffect(() => {
@@ -307,7 +299,9 @@ function AppShell() {
 
   useEffect(() => {
     if (!narrow && s.phase === "ready") ensureVisibleChatLoaded();
-  }, [narrow, s.phase, s.gsel, s.sel, s.tsel, s.hasNewTopic]);
+    // 手机上总有一段对话开着：回收站、归档、从电脑宽度缩过来时补上主助手
+    else if (s.phase === "ready" && s.page === "main" && s.mobile === "chat" && !s.sel && !s.gsel) showPhoneChat();
+  }, [narrow, s.phase, s.page, s.mobile, s.gsel, s.sel, s.tsel, s.hasNewTopic]);
 
   // “进行中 · N 分钟”要自己走
   useEffect(() => {
@@ -545,28 +539,19 @@ function AppShell() {
   );
 
   if (narrow) {
-    const mobileLayersOpen = !overlayActive && mobileLayers.length > 0;
-    const listInactive = overlayActive || s.mobile !== "list" || sheet.mounted || mobileLayersOpen;
-    const topicsInactive = overlayActive || s.mobile !== "topics" || topicsPane.leaving || sheet.mounted || mobileLayersOpen;
-    const chatInactive = overlayActive || s.mobile !== "chat" || chat.leaving || sheet.mounted || mobileLayersOpen;
+    const covered = overlayActive || sheet.mounted || mobileLayers.length > 0;
+    const onChat = s.mobile !== "list", open = s.mobile === "drawer";
     return (
       <>
-        <div className="mapp" inert={overlayActive} aria-hidden={overlayActive || undefined}>
-          <div className={`mpane list${s.mobile === "list" ? "" : " back"}`} inert={listInactive} aria-hidden={listInactive || undefined}>
-            <MobileRoot />
+        <div className="mapp" inert={overlayActive} aria-hidden={overlayActive || undefined} {...swipe}>
+          <div className="mside" inert={!open || covered} aria-hidden={!open || undefined}>{drawer.mounted || open ? <Drawer /> : null}</div>
+          <div ref={stage} className={`mstage${open ? " open" : ""}`} inert={covered} aria-hidden={covered || undefined}>
+            {/* 对话一直挂着，切到别的标签只是藏起来，回来还在原来的位置 */}
+            <div className="mpane chat" data-off={onChat ? undefined : ""} inert={!onChat || open} aria-hidden={!onChat || undefined}>{s.sel || s.gsel ? <ChatPage /> : null}</div>
+            <div className="mpane list" hidden={onChat}><MobileTabs /></div>
+            <TabBar />
+            {open ? <button type="button" className="mscrim" aria-label={t("收起侧边栏")} onClick={showPhoneChat} /> : null}
           </div>
-          {topicsPane.mounted && topicsTarget.current ? (
-            <div className={`mpane topics${topicsPane.leaving ? " out" : s.mobile === "chat" ? " back" : ""}`} inert={topicsInactive} aria-hidden={topicsInactive || undefined}>
-              {topicsTarget.current.kind === "group"
-                ? <MobileTopics groupId={topicsTarget.current.id} selectedId={topicsSelected.current} leaving={topicsPane.leaving} />
-                : <MobileAssistantTopics assistantId={topicsTarget.current.id} leaving={topicsPane.leaving} />}
-            </div>
-          ) : null}
-          {chat.mounted ? (
-            <div className={`mpane chat${chat.leaving ? " out" : ""}`} inert={chatInactive} aria-hidden={chatInactive || undefined}>
-              <ChatPage />
-            </div>
-          ) : null}
           {sheet.mounted ? <Sheet leaving={sheet.leaving} page={null} /> : null}
           {!overlayActive ? mobileLayers : null}
         </div>

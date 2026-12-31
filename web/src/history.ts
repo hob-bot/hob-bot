@@ -1,4 +1,4 @@
-// 手机上的返回：每次打开页面（对话、助手信息、设置的各级、任务、文件预览）压一条浏览器历史。
+// 手机上的返回：底下是标签页（对话、发现、应用、我），每次打开一层（侧边栏、助手信息、设置的各级、任务、文件预览）压一条浏览器历史。
 // iPhone 侧滑、安卓返回键、浏览器后退都走 popstate，关到上一条历史那时的样子；
 // 点页面里的返回按钮关掉的，同步退掉多出来的历史，免得之后侧滑多退一次。
 // 桌面端同样支持浏览器后退 / 前进：页面地址变化时压一条历史，popstate 时按 hash 还原对应页面。
@@ -17,22 +17,19 @@ import {
   closeTextReader,
   getState,
   goHome,
-  leaveChat,
-  leaveTopicList,
-  setMobile,
   setSection,
+  showPhoneChat,
   subscribe,
   type State,
 } from "./store.ts";
 import { routeHash } from "./route.ts";
-import { listsTopics } from "./topics.ts";
 import { isNarrow } from "./theme.ts";
 
-type Layer = "plugins" | "pluginDetail" | "stars" | "apps" | "app" | "feed" | "feedWatch" | "chat" | "topics" | "sheet" | "knowledge" | "settings" | "section" | "sub" | "panelPage" | "textReader" | "viewer";
+type Layer = "plugins" | "pluginDetail" | "stars" | "apps" | "app" | "feed" | "feedWatch" | "today" | "drawer" | "sheet" | "knowledge" | "settings" | "section" | "sub" | "panelPage" | "textReader" | "viewer";
 
 function pushChatLayers(s: State, out: Layer[], sheet = s.sheet, panelStack = s.panelStack ?? []) {
-  if ((s.gsel || (s.assistants && listsTopics(s))) && s.mobile !== "list") out.push("topics");
-  if (s.mobile === "chat" && (s.sel || s.gsel)) out.push("chat");
+  if (s.mobile === "drawer") out.push("drawer");
+  if (s.mobile === "list" && s.mtab === "today") out.push("today");
   if (sheet) out.push("sheet");
   for (const _page of panelStack) out.push("panelPage");
 }
@@ -94,9 +91,9 @@ const CLOSE: Record<Layer, () => void> = {
   textReader: closeTextReader,
   viewer: closeImageViewer,
   sheet: closeSheet,
-  knowledge: () => { closeKnowledge(); setMobile("list"); },
-  chat: leaveChat,
-  topics: leaveTopicList,
+  knowledge: closeKnowledge,
+  today: showPhoneChat,
+  drawer: showPhoneChat,
   sub: closeSub,
   section: () => setSection(null),
   settings: closeSettings,

@@ -212,7 +212,7 @@ const CAST_ROLES: AvatarRole[] = [
 /** 302 选角角色的英文名（README 英文版的全家福截图用）。 */
 const CAST_ROLE_NAMES_EN = ["Tin Captain", "Paper-roll Typewriter", "Rack Keeper", "Antenna Scout"];
 
-export type SceneId = "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
+export type SceneId = "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "assistant-topics-hob" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
   // 302：新的头像设计流程，停在第一步、看选角、定基准、全家福
   // 321：主动联系（主对话里一条主动消息、定时列表里的跟进标记）
   | "cast-new" | "cast-review" | "cast-base" | "cast-lineup"
@@ -268,7 +268,7 @@ export type SceneId = "receipts" | "file-peek" | "file-peek-dark" | "job-agent" 
 /** 每个截图场景对应的界面状态（选中哪个助手或群、右栏开什么）。 */
 export const SCENE_UI: Record<
   SceneId,
-  { sel: string | null; gsel?: string | null; tsel?: string | null; newTopic?: boolean; sideHome?: boolean; panel: string; collapsed: boolean; dark: boolean; mobile: "list" | "topics" | "chat"; text?: string }
+  { sel: string | null; gsel?: string | null; tsel?: string | null; newTopic?: boolean; sideHome?: boolean; panel: string; collapsed: boolean; dark: boolean; mobile: "chat" | "drawer" | "list"; text?: string }
 > = {
   "cards-demo": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "cards-gallery": { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "chat" },
@@ -366,7 +366,7 @@ export const SCENE_UI: Record<
   "readme-knowledge": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "readme-profile": { sel: "page", panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
   "readme-group-now": { sel: null, gsel: "t-readme", panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "readme-mobile-list": { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
+  "readme-mobile-list": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "drawer" },
   "readme-mobile-chat": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "readme-site-chat": { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "chat" },
   "readme-site-desktop": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
@@ -423,7 +423,7 @@ export const SCENE_UI: Record<
   s3: { sel: "page", panel: "assistant", collapsed: false, dark: false, mobile: "list" },
   s4: { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "list" },
   s6: { sel: "hob", panel: "now", collapsed: false, dark: true, mobile: "list" },
-  mlist: { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
+  mlist: { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "drawer" },
   mchat: { sel: "page", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "d-running": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "d-waiting": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
@@ -475,6 +475,7 @@ export const SCENE_UI: Record<
   "assistant-topics-settings": { sel: "planner", tsel: null, sideHome: false, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
   "assistant-topics-single-settings": { sel: "house", tsel: null, sideHome: true, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
   "assistant-topics-draft": { sel: "hob", tsel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-hob": { sel: "hob", tsel: null, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "drawer" },
   // 聊天渠道：设置页、右栏三种状态、左栏和消息上的图标（设置页再加 channelLine=<线路 id> 或 channelAdd=<平台 id>）
   "channels-list": { sel: "planner", tsel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "list" },
   "channels-bound": { sel: "planner", tsel: null, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
@@ -5455,6 +5456,13 @@ cp now.txt "$seen"`,
           busy: false,
           last: { at: minsAgo(2), text: L("第三章的批注已经按接口边界和隐藏细节分成两组清单。", "Sorted the chapter 3 notes into interface boundaries and hidden details.") },
         },
+        ...(scene === "assistant-topics-hob" ? ([
+          [L("周末带孩子去哪玩", "Weekend with the kids"), 40, 1, false],
+          [L("新家网络怎么布线", "Wiring the new home"), 300, 0, true],
+          [L("体检报告解读", "Reading my checkup report"), 1500, 0, false],
+        ] as const).map(([name, mins, unread, busy], i): AssistantTopicSummary => ({
+          id: `tp-hob${i}`, assistantId: "hob", name, createdAt: minsAgo(mins + 60), createdBy: "user", unread, busy, last: { at: minsAgo(mins), text: name },
+        })) : []),
       ];
     })(),
     settings: {

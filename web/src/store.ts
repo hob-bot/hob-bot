@@ -157,9 +157,11 @@ export interface WorklogState {
   error?: string | null;
 }
 export type PluginPage = "installed" | "market" | "new";
-export type MobilePage = "list" | "topics" | "chat";
+/** 手机上现在是哪一层：chat 是「对话」标签，drawer 是它左边拉出来的侧边栏，list 是别的标签页（哪一页看 mtab）。 */
+export type MobilePage = "chat" | "drawer" | "list";
 /** 手机底部标签栏：首页、对话、我。切标签不进历史，返回键照旧退对话、退设置这些叠上去的页。 */
-export type MobileTab = "home" | "chats" | "feed" | "apps" | "me";
+/** today 不在标签栏里：从侧边栏顶上的「N 件待处理」「N 个进行中」进去。 */
+export type MobileTab = "today" | "feed" | "apps" | "me";
 export type { SettingsSection } from "./route.ts";
 
 /** 设置分栏下的一层：手机标题栏显示 title，返回回到分栏。 */
@@ -390,7 +392,7 @@ export interface State {
   nonce: number; // 让输入框重新聚焦／重新量高度
   focusComposerNonce?: number; // 显式调用 focusComposer 时的序号，切进刚挂载的对话也能聚焦
   mobile: MobilePage;
-  mtab: MobileTab; // 手机根页显示哪个标签（mobile 是 list 时）
+  mtab: MobileTab; // mobile 是 list 时显示哪一页
   sheet: boolean; // 手机上右栏内容的全屏页
   menu: { id: string; x: number; y: number } | null; // 助手右键 / 长按菜单（视口坐标）
   tick: number; // 定时刷新“进行中 · N 分钟”
@@ -525,14 +527,10 @@ export async function moveGroupPins() {
 
 /** 演示和截图可以用 ?dark=1 / ?light=1 固定主题（不然跟随系统）。 */
 const themeFromUrl = params.get("dark") === "1" ? "dark" : params.get("light") === "1" ? "light" : undefined;
-/** 手机打开时先进哪一页：首页或对话。和配色一样只存在这台设备的浏览器里。 */
-export type StartTab = "home" | "chats";
-export const startTab = (): StartTab => (loadUi().startTab === "chats" ? "chats" : "home");
-export const setStartTab = (tab: StartTab) => saveUi({ startTab: tab });
-/** 演示和测试可以用 ?tab=chats / ?tab=me 指定。 */
-function initialTab(): MobileTab {
+/** 演示和测试可以用 ?tab=apps / ?tab=me 指定手机停在哪个标签；平时打开就是和主助手的对话。 */
+function initialTab(): MobileTab | undefined {
   const tab = params.get("tab");
-  return tab === "chats" || tab === "feed" || tab === "apps" || tab === "me" ? tab : startTab();
+  return tab === "today" || tab === "feed" || tab === "apps" || tab === "me" ? tab : undefined;
 }
 
 /** 打开页面时地址里的 hash；读一次，后面 history 会改写地址。 */
@@ -691,8 +689,8 @@ function initial(): State {
     pending: {},
     nonce: 0,
     focusComposerNonce: 0,
-    mobile: "list",
-    mtab: initialTab(),
+    mobile: initialTab() ? "list" : "chat",
+    mtab: initialTab() ?? "feed",
     sheet: false,
     menu: null,
     tick: 0,
@@ -716,7 +714,7 @@ function initial(): State {
     const panel = parsePanel(ui.panel);
     state.panelStack = panel.kind === "now" ? [] : [panel];
     state.collapsed = ui.collapsed;
-    state.mobile = ui.mobile;
+    state.mobile = initialTab() ? "list" : ui.mobile === "drawer" ? "drawer" : "chat";
     state.theme = ui.dark ? "dark" : "light";
     const key = pendingKeyOf(state);
     if (key && ui.text) state.composerDrafts.set(key, { ...EMPTY_COMPOSER, text: ui.text });
@@ -724,6 +722,7 @@ function initial(): State {
   // ?view=feed：演示直接停在动态。电脑上是竖栏「发现」那一整页，手机上是底部「发现」标签。
   if (params.get("view") === "feed") {
     state.mtab = "feed";
+    state.mobile = "list";
     if (!isNarrow()) state.page = "feed";
   }
   const aParam = params.get("a");
@@ -755,6 +754,7 @@ function initial(): State {
   if (bootRoute.feed) {
     if (isNarrow()) {
       state.mtab = "feed";
+      state.mobile = "list";
       if (bootRoute.feedWatch) {
         state.page = "feed";
         state.feedWatchOpen = true;
@@ -785,12 +785,6 @@ function initial(): State {
 
 let state: State = initial();
 
-/** 启动时要不要直接进对话页：手机默认停在列表，只有 URL/场景指定了才进对话。 */
-function mobileWantsChat(): boolean {
-  if (bootRoute.sel) return true;
-  if (MOCK) return SCENE_UI[scene].mobile === "chat";
-  return !!params.get("a") || !isNarrow();
-}
 let themeExplicit = MOCK || themeFromUrl || storedTheme() !== null;
 const listeners = new Set<() => void>();
 
@@ -2041,16 +2035,17 @@ async function loadBootstrap(reconnect = false) {
       else if (state.sel && !state.newTopic) await Promise.all([loadItems(state.sel), loadProfile(state.sel)]);
     }
     // 群地址代表综合时间线；手机刷新也应直接回到综合。
-    else if (state.gsel && state.groups.some((g) => g.id === state.gsel)) await selectGroup(state.gsel, true, false, Boolean(bootRoute.group));
-    // 没指定对话就停在首页
-    else if (state.page === "main" && sel && state.sel) {
+    else if (state.gsel && state.groups.some((g) => g.id === state.gsel)) await selectGroup(state.gsel);
+    // 没指定对话：电脑停在首页，手机打开主助手
+    else if (state.page === "main" && sel && (state.sel || (isNarrow() && !state.gsel && state.mobile !== "list"))) {
+      const onChat = state.mobile !== "list";
       const keepPanel = Boolean(bootRoute.panel) || (MOCK && SCENE_UI[scene].panel !== "now");
       if (state.tsel && state.assistantTopics.some((t) => t.id === state.tsel && t.assistantId === sel)) {
-        await openAssistantTopic(sel, state.tsel, mobileWantsChat(), keepPanel);
+        await openAssistantTopic(sel, state.tsel, onChat, keepPanel);
       } else if (state.newTopic) {
         openNewAssistantTopic(sel);
       } else {
-        await select(sel, mobileWantsChat(), keepPanel, Boolean(bootRoute.sel) || (MOCK && SCENE_UI[scene].mobile === "chat"));
+        await select(sel, onChat, keepPanel);
       }
     } else if (groupsOk && state.gsel && !state.groups.some((g) => g.id === state.gsel)) {
       set({ gsel: null });
@@ -2329,7 +2324,7 @@ function applyEventState(ev: HobEvent) {
         const composerDrafts = updatedDrafts(s, EMPTY_COMPOSER, `group:${ev.id}`);
         if (s.gsel !== ev.id) return { groups, composerDrafts };
         const primary = s.assistants.find((a) => a.primary)?.id ?? s.assistants[0]?.id ?? null;
-        return { groups, composerDrafts, gsel: null, sel: primary ?? s.sel, mobile: "list" as const, panelStack: [] };
+        return { groups, composerDrafts, gsel: null, sel: primary ?? s.sel, mobile: "chat" as const, panelStack: [] };
       });
       break;
     case "group-item": {
@@ -2849,14 +2844,11 @@ export function pendingKeyOf(s: State): string | null {
 }
 
 /**
- * 打开一个群或话题。桌面上左栏换成这个群的二级页（话题页进它所属的群）；
- * 手机上点群先进话题列表，点话题才进对话。
+ * 打开一个群或话题。桌面上左栏换成这个群的二级页（话题页进它所属的群）。
  */
-export async function selectGroup(id: string, nav = true, keepStack = false, forceChat = false, skipLoad = false) {
+export async function selectGroup(id: string, nav = true, keepStack = false, skipLoad = false) {
   const previous = state.gsel ?? (state.sel ? assistantSessionKey(state.sel, state.tsel) : null);
   const group = state.groups.find((x) => x.id === id);
-  const narrow = isNarrow();
-  const opensTopics = !forceChat && narrow && Boolean(group && !group.parentId);
   set((s) => ({
     page: "main",
     gsel: id,
@@ -2869,22 +2861,22 @@ export async function selectGroup(id: string, nav = true, keepStack = false, for
     panelStack: selectPanelStack(s.panelStack, previous, id, keepStack),
     ...(s.scrollTarget && s.scrollTarget.key !== `group:${id}` ? { scrollTarget: null } : {}),
     ...(s.gsel !== id && !keepStack ? { worklog: null } : {}),
-    ...(nav ? { mobile: (opensTopics ? "topics" : "chat") as MobilePage, ...(!keepStack ? { sheet: false } : {}) } : {}),
+    ...(nav ? { mobile: "chat" as const, ...(!keepStack ? { sheet: false } : {}) } : {}),
     focusComposerNonce: 0,
     ...CLEAR_APP_STATE,
     ...CLEAR_FEED_STATE,
     settingsReturn: null,
   }));
-  if (group && group.unread > 0 && !opensTopics) {
+  if (group && group.unread > 0) {
     set((s) => ({ groups: s.groups.map((x) => (x.id === id ? { ...x, unread: 0 } : x)) }));
     void api.markGroupRead(id).catch(() => {});
   }
-  if (!skipLoad && !opensTopics) await openGroupItems(id);
+  if (!skipLoad) await openGroupItems(id);
 }
 
-/** 手机上从话题列表进综合：还是这个群，手机切到对话页。 */
+/** 进这个群的综合。 */
 export async function openGroupHome(id: string) {
-  await selectGroup(id, true, false, true);
+  await selectGroup(id);
 }
 
 /** 从管理提示进入目标群综合或群话题；群列表可能尚未收到新群事件。 */
@@ -2906,9 +2898,12 @@ export async function openNoteGroup(id: string) {
   }
 }
 
-/** 回首页：对话、右栏的页、弹层、设置和知识库一次全收起（左侧栏的返回、设置和知识库的返回、竖栏的首页键都走这里）。 */
+/**
+ * 手机没有首页：收起盖在上面的页，回到原来那个标签，打开着的对话留着。
+ * 电脑回首页：对话、右栏的页、弹层、设置和知识库一次全收起（左侧栏的返回、设置和知识库的返回、竖栏的首页键都走这里）。
+ */
 export function goHome() {
-  set({ page: "main", sel: null, gsel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [], sheet: false, viewer: null, textReader: null, mobile: "list", scrollTarget: null, settingsAnchor: null, focusComposerNonce: 0, ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, settingsOrigin: null });
+  set({ page: "main", ...(isNarrow() ? { mobile: state.mobile === "list" ? "list" as const : "chat" as const } : { sel: null, gsel: null, tsel: null, mobile: "chat" as const }), newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [], sheet: false, viewer: null, textReader: null, scrollTarget: null, settingsAnchor: null, focusComposerNonce: 0, ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, settingsOrigin: null });
 }
 
 function loadRoutePanelData(panel: PanelPage | undefined, assistantId: string | null) {
@@ -2987,7 +2982,7 @@ export function applyRoute(hash: string) {
         }
       } else {
         set({ page: "main", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, newTopic: null, newTopicBusy: false, newTopicError: null, ...CLEAR_APP_STATE, settingsReturn: null });
-        void selectGroup(route.group, true, true, true);
+        void selectGroup(route.group, true, true);
       }
       loadRoutePanelData(route.panel, null);
       return;
@@ -3008,14 +3003,14 @@ export function applyRoute(hash: string) {
       } else {
         set({ page: "main", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, newTopic: null, newTopicBusy: false, newTopicError: null, ...CLEAR_APP_STATE, settingsReturn: null });
         if (topic) void openAssistantTopic(route.sel, topic.id, true, true);
-        else void select(route.sel, true, true, true);
+        else void select(route.sel, true, true);
       }
       loadRoutePanelData(route.panel, route.sel);
       return;
     }
   }
   if (!route.group && !route.sel && route.panel) {
-    set({ page: "main", sel: null, gsel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [route.panel], sheet: false, viewer: null, textReader: null, mobile: "list", scrollTarget: null, ...CLEAR_APP_STATE, settingsReturn: null });
+    set({ page: "main", sel: null, gsel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [route.panel], sheet: false, viewer: null, textReader: null, mobile: "chat", scrollTarget: null, ...CLEAR_APP_STATE, settingsReturn: null });
     loadRoutePanelData(route.panel, null);
     return;
   }
@@ -3043,7 +3038,7 @@ export function openNotificationUrl(rawUrl: string): boolean {
   const assistantId = target.searchParams.get("a");
   if (assistantId) {
     if (state.assistants.some((a) => a.id === assistantId)) {
-      void select(assistantId, true, false, true);
+      void select(assistantId);
       return true;
     }
     return false;
@@ -3052,11 +3047,9 @@ export function openNotificationUrl(rawUrl: string): boolean {
   return true;
 }
 
-export async function select(id: string, nav = true, keepStack = false, forceChat = false, skipLoad = false) {
+export async function select(id: string, nav = true, keepStack = false, skipLoad = false) {
   const a = state.assistants.find((x) => x.id === id);
   const multiTopic = Boolean(a?.topics);
-  const narrow = isNarrow();
-  const opensTopics = !forceChat && narrow && listsTopics({ sel: id, assistants: state.assistants, assistantTopics: state.assistantTopics });
   const previous = state.gsel ?? (state.sel ? assistantSessionKey(state.sel, state.tsel) : null);
   set((s) => ({
     page: "main",
@@ -3070,18 +3063,16 @@ export async function select(id: string, nav = true, keepStack = false, forceCha
     panelStack: selectPanelStack(s.panelStack, previous, id, keepStack),
     ...(s.scrollTarget && s.scrollTarget.key !== id ? { scrollTarget: null } : {}),
     ...(previous !== id && !keepStack ? { worklog: null } : {}),
-    ...(nav ? { mobile: (opensTopics ? "topics" : "chat") as MobilePage, ...(!keepStack ? { sheet: false } : {}) } : {}),
+    ...(nav ? { mobile: "chat" as const, ...(!keepStack ? { sheet: false } : {}) } : {}),
     focusComposerNonce: 0,
     ...CLEAR_APP_STATE,
     ...CLEAR_FEED_STATE,
     settingsReturn: null,
   }));
-  if (a && !opensTopics && (a.unread > 0 || hasUnseenSessionEnd(id, undefined, a.readAt))) {
+  if (a && (a.unread > 0 || hasUnseenSessionEnd(id, undefined, a.readAt))) {
     markAssistantRead(id);
   }
-  if (!opensTopics) {
-    await Promise.all([skipLoad ? Promise.resolve() : openItems(id), openProfile(id)]);
-  }
+  await Promise.all([skipLoad ? Promise.resolve() : openItems(id), openProfile(id)]);
 }
 
 /** 刷新页面时对话区先露出来就开始取了，随后选中这段对话的等这一次，不再取一遍 */
@@ -3109,9 +3100,9 @@ export function ensureVisibleChatLoaded() {
   }
 }
 
-/** 手机上从多话题助手二级页进主对话：同 openGroupHome。 */
+/** 进这个助手的主对话。 */
 export async function openAssistantMain(id: string) {
-  await select(id, true, false, true);
+  await select(id);
 }
 
 /** 打开多话题助手的某个话题。 */
@@ -4106,9 +4097,9 @@ async function jumpToConversationTarget(options: {
     if (itemId) {
       // 目标 id 已知：命中已加载窗口时零请求直达，未命中时用 ?around= 一次请求取该段，不再逐页 while 拉取
       if (!sameConv) {
-        if (conversation.kind === "group") await selectGroup(conversation.groupId, true, !clearPanels, true, true);
+        if (conversation.kind === "group") await selectGroup(conversation.groupId, true, !clearPanels, true);
         else if (conversation.topicId) await openAssistantTopic(conversation.assistantId, conversation.topicId, true, !clearPanels, true);
-        else await select(conversation.assistantId, true, !clearPanels, true, true);
+        else await select(conversation.assistantId, true, !clearPanels, true);
         if (scrollNonce !== nonce) return;
       }
       if (!alreadyHere) {
@@ -4129,9 +4120,9 @@ async function jumpToConversationTarget(options: {
     }
 
     if (!sameConv || !loaded || hasMoreAfter) {
-      if (conversation.kind === "group") await selectGroup(conversation.groupId, true, !clearPanels, true);
+      if (conversation.kind === "group") await selectGroup(conversation.groupId, true, !clearPanels);
       else if (conversation.topicId) await openAssistantTopic(conversation.assistantId, conversation.topicId, true, !clearPanels);
-      else await select(conversation.assistantId, true, !clearPanels, true);
+      else await select(conversation.assistantId, true, !clearPanels);
     }
     if (scrollNonce !== nonce) return;
 
@@ -4633,7 +4624,7 @@ export async function enableAssistantTopics(id: string): Promise<string | null> 
       sideHome: false,
       panelStack: [],
       sheet: false,
-      mobile: (isNarrow() ? "topics" : "chat") as MobilePage,
+      mobile: (isNarrow() ? "drawer" : "chat") as MobilePage,
     }));
     await loadItems(id);
     return null;
@@ -5185,12 +5176,12 @@ function activeStarConversation(s: Pick<State, "gsel" | "sel" | "tsel" | "newTop
 }
 
 function isViewingFeed(s = state): boolean {
-  return s.page === "feed" || (isNarrow() && s.mtab === "feed");
+  return s.page === "feed" || (isNarrow() && s.mobile === "list" && s.mtab === "feed");
 }
 
 function isViewingHome(s = state): boolean {
   if (s.page !== "main") return false;
-  if (isNarrow()) return s.mobile === "list" && s.mtab === "home";
+  if (isNarrow()) return s.mobile === "list" && s.mtab === "today";
   return !s.sel && !s.gsel;
 }
 
@@ -5962,11 +5953,11 @@ export async function publishApp(id: string, body: { sourceId: string; note?: st
     appKey: null,
   }));
   if (job.groupId && state.groups.some((group) => group.id === job.groupId)) {
-    await selectGroup(job.groupId, true, true, true);
+    await selectGroup(job.groupId, true, true);
   } else if (job.topicId && state.assistantTopics.some((topic) => topic.id === job.topicId)) {
     await openAssistantTopic(job.assistantId, job.topicId, true, true);
   } else if (state.assistants.some((assistant) => assistant.id === job.assistantId)) {
-    await select(job.assistantId, true, true, true);
+    await select(job.assistantId, true, true);
   }
   openJob(job.id);
   return job;
@@ -6090,7 +6081,7 @@ export function finishFirstModelSetup() {
     return;
   }
   goHome();
-  if (isNarrow()) set({ mtab: "home" });
+  if (isNarrow()) showPhoneChat();
 }
 
 /** 从别的页跳到设置里的某一页（比如应用地址打不开时去设置 → 应用）。 */
@@ -6219,25 +6210,27 @@ export function setHomeOrder(homeOrder: State["homeOrder"]) {
   set({ homeOrder });
 }
 
-export function setMobile(page: MobilePage) {
-  set({ mobile: page, sheet: false });
+/** 手机：拉出侧边栏。 */
+export function openDrawer() {
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  set({ mobile: "drawer", sheet: false });
 }
 
-/** 手机上从对话返回：群和有话题的助手先回话题列表，只有主对话的回首页。 */
-export function leaveChat() {
-  set({ mobile: state.gsel || listsTopics(state) ? "topics" : "list", newTopic: null, newTopicBusy: false, newTopicError: null, focusComposerNonce: 0 });
-}
-
-/** 手机上从话题列表返回首页。 */
-export function leaveTopicList() {
-  set({ mobile: "list", gsel: null, sel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, focusComposerNonce: 0 });
+/** 手机：回到「对话」标签（收起侧边栏也走这里）。打开着的还是原来那个，离开这段时间来的消息算看过；还没打开过就是主助手。 */
+export function showPhoneChat() {
+  const { gsel, sel, tsel } = state;
+  if (gsel) return void selectGroup(gsel, true, true, state.groupItems[gsel] !== undefined);
+  if (state.newTopic) return set({ mobile: "chat" });
+  if (sel && tsel) return void openAssistantTopic(sel, tsel, true, true, state.items[assistantSessionKey(sel, tsel)] !== undefined);
+  const id = sel ?? state.assistants.find((a) => a.primary)?.id ?? state.assistants[0]?.id;
+  if (id) void select(id, true, true, state.items[id] !== undefined);
 }
 
 /** 电脑竖栏「发现」：灵感和动态的整页（像应用页那样不带对话列表）。手机上是底部标签里的一页，不进 page。传 focusId 时滚到对应那一条。 */
 export function openFeed(focusId?: string) {
   goHome();
   const nextFocus = focusId ?? null;
-  if (isNarrow()) set({ mtab: "feed", feedFocusId: nextFocus });
+  if (isNarrow()) set({ mtab: "feed", mobile: "list", feedFocusId: nextFocus });
   else set({ page: "feed", ...CLEAR_FEED_STATE, feedFocusId: nextFocus });
   void loadFeed();
   void loadFeedWatch();
@@ -6286,7 +6279,7 @@ export function openFeedWatch() {
   const fromTab = isNarrow();
   goHome();
   set({
-    ...(fromTab ? { mtab: "feed" as const } : {}),
+    ...(fromTab ? { mtab: "feed" as const, mobile: "list" as const } : {}),
     page: "feed",
     feedWatchOpen: true,
     feedFromTab: fromTab,
@@ -6304,9 +6297,9 @@ export function closeFeedWatch() {
   set({ feedWatchOpen: false });
 }
 
-/** 手机底部标签栏切到哪一页。 */
+/** 手机切到「对话」以外的哪一页。 */
 export function setMobileTab(mtab: MobileTab) {
-  set({ mtab });
+  set({ mtab, mobile: "list", sheet: false });
   if (mtab === "apps") void loadApps();
   if (mtab === "feed") {
     void loadFeed();
@@ -6316,20 +6309,6 @@ export function setMobileTab(mtab: MobileTab) {
 
 export function openSheet() {
   set({ sheet: true });
-}
-
-/**
- * 手机上从话题列表右上角的「…」打开信息：列表这一层讲的是这个群或这个助手，不是上次看过的话题。
- * 群话题退回它所属的群、清掉话题 id；右栏从根页开始。
- */
-export function openGroupSheet(id: string) {
-  const group = state.groups.find((g) => g.id === id);
-  set({ gsel: group?.parentId ?? id, tsel: null, sheet: true, panelStack: [] });
-}
-
-export function openAssistantSheet(id: string) {
-  set({ sel: id, tsel: null, sheet: true, panelStack: [] });
-  if (!state.profiles[id]) void openProfile(id);
 }
 
 export function closeSheet() {

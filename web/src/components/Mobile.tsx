@@ -1,77 +1,16 @@
-// 手机（宽 < 768px）：底部标签栏（首页、对话、动态、应用、我）的三个根页 + 右栏内容的整页。
-import { asksUser } from "../../../shared/activity-text.ts";
-import { Fragment, memo, useMemo, useRef, type ReactNode } from "react";
+// 手机（宽 < 768px）：底部标签栏（对话、发现、应用、我）和对话以外那几页 + 右栏内容的整页。对话那一页在 App.tsx，侧边栏在 Drawer.tsx。
+import { Fragment, memo, useRef, type ReactNode } from "react";
 import { t } from "../../../shared/i18n.ts";
 import { useLayerMotion } from "../motion.ts";
-import { conversations, gridPins, hasConfiguredChatModel, hasHomeHistory, homeStarters } from "../home.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { hasAccount } from "../account.ts";
-import { hostedPages, useHostedNews, useHostedPageNews } from "../hosted.tsx";
-import { openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
-import { triggerCommandPalette } from "./CommandPalette.tsx";
+import { HomeNotice, hostedPages, useHostedNews, useHostedPageNews } from "../hosted.tsx";
+import { openKnowledge, openPlugins, openSettings, openSettingsSection, openStars, setMobileTab, shallow, showPhoneChat, useAppSelect, type MobileTab, type PanelPage, type State } from "../store.ts";
 import { PhoneHome } from "./PhoneHome.tsx";
-import { StarterSection } from "./HomeBits.tsx";
 import { FeedPage } from "./HomeBoard.tsx";
 import { Apps } from "./Apps.tsx";
-import { HomeSections, pinLayout, Pin } from "./HomeSections.tsx";
-import { GroupPin } from "./Groups.tsx";
-import { PlusButton } from "./GroupCreate.tsx";
 import { Panel } from "./Panel.tsx";
-import { usePinDrag } from "./PinDrag.ts";
 import { UpdateDot, availableVersion } from "./SettingsParts.tsx";
-
-/** 手机首页只关心这几位：切页（mobile/sel/gsel）变了不重画这一大片。 */
-const pickList = (s: State) => ({
-  assistants: s.assistants,
-  assistantTopics: s.assistantTopics,
-  groups: s.groups,
-  approvals: s.approvals,
-  delegations: s.delegations,
-});
-
-/** 还没和谁说过话时，列表下面给几件能直接开口的事，点了填进主助手的输入框。 */
-function ListStarters() {
-  const fresh = useAppSelect((s: State) => s.assistants.length > 0 && hasConfiguredChatModel(s.settings?.settings?.models, s.me) && !hasHomeHistory(s));
-  return fresh ? <StarterSection starters={homeStarters()} /> : null;
-}
-
-export const MobileList = memo(function MobileList() {
-  const s = useAppSelect(pickList, shallow);
-  const pins = useMemo(
-    () => gridPins(conversations(s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations)),
-    [s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations],
-  );
-  const drag = usePinDrag(pins, false);
-  const layout = pinLayout(pins.length);
-
-  return (
-    <>
-      <div className="mhead">
-        <h1 className="mtitle">{t("对话")}</h1>
-        <span className="sp" />
-        <button className="hob-icon-btn" title={t("搜索对话和消息")} aria-label={t("搜索对话和消息")} onClick={triggerCommandPalette}>
-          <Icon name="search" size={19} />
-        </button>
-        <PlusButton size={21} />
-      </div>
-      <div className={`mpins${layout.cls}${drag.locked ? " locked" : ""}`} ref={drag.grid}>
-        {drag.order.map((row) => (
-          <div className={["pinslot", drag.className(row.id)].filter(Boolean).join(" ")} key={row.id} data-pin={row.id}>
-            {row.kind === "assistant" ? (
-              <Pin a={row.a} size={layout.size} drag={drag.target(row.id)} />
-            ) : (
-              <GroupPin g={row.g} size={layout.size} drag={drag.target(row.id)} />
-            )}
-          </div>
-        ))}
-      </div>
-      <div className="mlist">
-        <HomeSections size={pins.length ? 36 : 44} />
-        {pins.length ? null : <ListStarters />}
-      </div>
-    </>
-  );
-});
 
 /** 「我」：最上面是自己的账号（几个人一起用时才有），下面是电脑左栏底部那几项，照手机设置页的分组卡片排；插件和设置有新版本时带着小圆点。 */
 export function MobileMe() {
@@ -91,6 +30,7 @@ export function MobileMe() {
     <div className="mme">
       <div className="mhead"><h1 className="mtitle">{t("我")}</h1></div>
       <div className="setbody">
+        <HomeNotice />
         {hasAccount(s.me) ? (
           <section className="set-mgroup">
             <div className="set-mgroup-card">
@@ -121,22 +61,17 @@ export function MobileMe() {
 }
 
 const pickTabBar = (s: State) => ({
-  approvals: s.approvals,
-  query: s.query,
+  tab: s.mobile === "list" && s.mtab !== "today" ? s.mtab : "chats",
   feedUnreadCount: s.feedUnreadCount,
   feed: s.feed,
   update: s.update,
   pluginUpdates: s.pluginUpdates,
 });
 
-/** 底部标签栏：首页带等你处理的件数（最显眼），动态写没看过的条数、「我」有新版本时带圆点。 */
-const TabBar = memo(function TabBar({ tab }: { tab: MobileTab }) {
+/** 底部标签栏：「发现」写没看过的条数，「我」有新版本时带圆点。等你处理的事在对话左上角和侧边栏里提示。 */
+export const TabBar = memo(function TabBar() {
   const s = useAppSelect(pickTabBar, shallow);
   const news = useHostedNews();
-  const waiting = useMemo(
-    () => (s.query.trim() ? 0 : Object.values(s.approvals ?? {}).filter((a) => a.status === "pending" && asksUser(a)).length),
-    [s.approvals, s.query],
-  );
   const fresh = s.feedUnreadCount ?? s.feed.filter((post) => post.unread).length;
   const updateVersion = availableVersion(s.update);
   const pluginUpdateCount = (s.pluginUpdates ?? []).length;
@@ -146,8 +81,7 @@ const TabBar = memo(function TabBar({ tab }: { tab: MobileTab }) {
     pluginUpdateCount ? t("{n} 个插件有新版本", { n: pluginUpdateCount }) : null,
     news,
   ].filter(Boolean).join(t("，")) || undefined;
-  const tabs: { id: MobileTab; icon: IconName; label: string; ariaLabel?: string; badge?: ReactNode }[] = [
-    { id: "home", icon: "home", label: t("首页"), badge: waiting ? <span className="tab-count needs">{waiting > 99 ? "99+" : waiting}</span> : null },
+  const tabs: { id: MobileTab | "chats"; icon: IconName; label: string; ariaLabel?: string; badge?: ReactNode }[] = [
     { id: "chats", icon: "chat", label: t("对话") },
     { id: "feed", icon: "spark", label: t("发现"), badge: fresh ? <span className="tab-count">{fresh > 99 ? "99+" : fresh}</span> : null },
     { id: "apps", icon: "apps", label: t("应用") },
@@ -156,7 +90,7 @@ const TabBar = memo(function TabBar({ tab }: { tab: MobileTab }) {
   return (
     <nav className="mtabs" aria-label={t("标签栏")}>
       {tabs.map((item) => (
-        <button key={item.id} type="button" className={`mtab${tab === item.id ? " on" : ""}`} aria-current={tab === item.id ? "page" : undefined} aria-label={item.ariaLabel} onClick={() => setMobileTab(item.id)}>
+        <button key={item.id} type="button" className={`mtab${s.tab === item.id ? " on" : ""}`} aria-current={s.tab === item.id ? "page" : undefined} aria-label={item.ariaLabel} onClick={() => (item.id === "chats" ? showPhoneChat() : setMobileTab(item.id))}>
           <span className="mtab-ic"><Icon name={item.icon} size={24} />{item.badge}</span>
           <span className="mtab-label">{item.label}</span>
         </button>
@@ -165,17 +99,20 @@ const TabBar = memo(function TabBar({ tab }: { tab: MobileTab }) {
   );
 });
 
-/** 手机的根页：三个标签各一页，切走的那页留着（滚动位置不丢），底部是标签栏。 */
-export function MobileRoot() {
+/** 对话以外的几页：切走的那页留着（滚动位置不丢）。今天那一页是从侧边栏顶上进来的。 */
+export function MobileTabs() {
   const tab = useAppSelect((st: State) => st.mtab);
   return (
     <>
-      <div className="mtabpage mhome" hidden={tab !== "home"}><PhoneHome active={tab === "home"} /></div>
-      <div className="mtabpage" hidden={tab !== "chats"}><MobileList /></div>
+      {tab === "today" ? (
+        <div className="mtabpage mhome">
+          <button className="hob-icon-btn ph-back" title={t("返回")} aria-label={t("返回")} onClick={showPhoneChat}><Icon name="left" size={22} /></button>
+          <PhoneHome />
+        </div>
+      ) : null}
       <div className="mtabpage mfeed" hidden={tab !== "feed"}><FeedPage active={tab === "feed"} /></div>
       <div className="mtabpage mapps" hidden={tab !== "apps"}>{tab === "apps" ? <Apps narrow tab /> : null}</div>
       <div className="mtabpage" hidden={tab !== "me"}><MobileMe /></div>
-      <TabBar tab={tab} />
     </>
   );
 }

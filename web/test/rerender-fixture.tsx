@@ -2,11 +2,11 @@
 import { Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { HomeSections } from "../src/components/HomeSections.tsx";
-import { applyEvent, getState, leaveChat, leaveTopicList, setHomeFilter, useAppSelect } from "../src/store.ts";
+import { applyEvent, getState, openDrawer, setHomeFilter, useAppSelect } from "../src/store.ts";
 import type { State } from "../src/store.ts";
 
 const renders = { home: 0, picked: 0 };
-const api = window as Window & { __renders?: typeof renders; __go?: (what: "back" | "search", value?: string) => void; __where?: () => { mobile: string; gsel: string | null } };
+const api = window as Window & { __renders?: typeof renders; __go?: (what: "drawer" | "search", value?: string) => void; __where?: () => { mobile: string; gsel: string | null } };
 api.__renders = renders;
 api.__where = () => ({ mobile: getState().mobile, gsel: getState().gsel });
 
@@ -18,10 +18,8 @@ function Picked() {
 }
 
 api.__go = (what, value = "") => {
-  if (what === "back") {
-    // 手机上关群对话回话题列表，再回首页：连续两次 set
-    leaveChat();
-    leaveTopicList();
+  if (what === "drawer") {
+    openDrawer(); // 手机上在群里拉开侧边栏
     return;
   }
   setHomeFilter((value as State["homeFilter"]) || "assistants");

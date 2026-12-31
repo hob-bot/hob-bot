@@ -109,12 +109,13 @@ describe("命令面板与消息定位端到端", () => {
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(beforeHash);
   }, TIMEOUT);
 
-  it("手机：对话页搜索入口全屏打开命令面板并能定位较早消息", async () => {
+  it("手机：侧边栏里的搜索全屏打开命令面板并能定位较早消息", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${base}/?mock=1&lang=zh-CN&tab=chats`, { waitUntil: "load" });
+    await page.goto(`${base}/?mock=1&lang=zh-CN`, { waitUntil: "load" });
     await dismissPushPrompt();
 
-    await page.locator('.mhead button[title="搜索对话和消息"]').click();
+    await page.locator(".mpane.chat .dr-open").click();
+    await page.locator(".mdrawer .dr-search").click();
     const dialog = page.getByRole("dialog", { name: "快速跳转" });
     await expect.poll(() => dialog.isVisible()).toBe(true);
 

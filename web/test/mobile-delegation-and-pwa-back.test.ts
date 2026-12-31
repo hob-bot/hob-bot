@@ -135,114 +135,48 @@ describe("手机端委派卡宽度与通知返回穿透修复", () => {
     }
   }, 120_000);
 
-  it("手机端通知进入群话题 → 返回话题列表 → 点击话题行不穿透首页 → 连续返回与残留 popstate 均同步", async () => {
+  it("手机端通知进入群话题 → 拉开侧边栏换一个话题 → 返回键先收侧边栏，残留的 popstate 不把人带走", async () => {
     await withPage({ width: 390, height: 844 }, false, async (_ctx, page) => {
+      const now = () => page.evaluate(() => ({ depth: (history.state as { hobDepth?: number } | null)?.hobDepth ?? 0, hash: location.hash, open: Boolean(document.querySelector(".mstage.open")) }));
       await page.goto(`${base}/?mock=1&scene=readme-mobile-todos#/group/t-readme`, { waitUntil: "load" });
       await page.waitForSelector(".mpane.chat .mmsgs");
       await page.waitForTimeout(300);
+      // 对话就是最底下那一层
+      expect(await now()).toEqual({ depth: 0, hash: "#/group/t-readme", open: false });
 
-      // 冷启动完成后：history.state.hobDepth === 2，三层 z-index 严格递增，list 禁用命中
-      const initial = await page.evaluate(() => {
-        const list = document.querySelector<HTMLElement>(".mpane.list")!;
-        const topics = document.querySelector<HTMLElement>(".mpane.topics")!;
-        const chat = document.querySelector<HTMLElement>(".mpane.chat")!;
-        const ls = getComputedStyle(list);
-        const ts = getComputedStyle(topics);
-        const cs = getComputedStyle(chat);
-        return {
-          hobDepth: (history.state as { hobDepth?: number } | null)?.hobDepth,
-          listZ: Number(ls.zIndex),
-          topicsZ: Number(ts.zIndex),
-          chatZ: Number(cs.zIndex),
-          listPe: ls.pointerEvents,
-          topicsPe: ts.pointerEvents,
-          topicsContain: ts.contain,
-        };
-      });
-      expect(initial.hobDepth).toBe(2);
-      expect(initial.listZ).toBeLessThan(initial.topicsZ);
-      expect(initial.topicsZ).toBeLessThan(initial.chatZ);
-      expect(initial.listPe).toBe("none");
-      expect(initial.topicsPe).toBe("none");
-      expect(initial.topicsContain).not.toContain("layout");
-      expect(initial.topicsContain).not.toContain("paint");
-
-      // 点 < 返回话题列表
-      await page.locator(".mpane.chat .chead-btn.left").click();
-      await page.waitForSelector(".mpane.topics .gtopics-head");
+      await page.locator(".mpane.chat .dr-open").click();
       await page.waitForTimeout(350);
+      expect(await now()).toMatchObject({ depth: 1, open: true });
+      // 侧边栏里的话题行点得着，没被推开的对话盖住
+      const hits = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".mdrawer .topic-row")].slice(0, 3).map((row) => {
+        row.scrollIntoView({ block: "center" });
+        const r = row.getBoundingClientRect();
+        return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".mdrawer"));
+      }));
+      expect(hits.length).toBeGreaterThan(0);
+      expect(hits.every(Boolean)).toBe(true);
 
-      const onTopics = await page.evaluate(() => {
-        const list = document.querySelector<HTMLElement>(".mpane.list")!;
-        const topics = document.querySelector<HTMLElement>(".mpane.topics")!;
-        const ls = getComputedStyle(list);
-        const rows = Array.from(document.querySelectorAll<HTMLElement>(".mpane.topics .home-row.topic-row"));
-        const hits = rows.slice(0, 3).map((row) => {
-          const r = row.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return Boolean(hit && topics.contains(hit) && !list.contains(hit));
-        });
-        return {
-          hobDepth: (history.state as { hobDepth?: number } | null)?.hobDepth,
-          listPe: ls.pointerEvents,
-          listVis: ls.visibility,
-          hits,
-        };
-      });
-      expect(onTopics.hobDepth).toBe(1);
-      expect(onTopics.listPe).toBe("none");
-      expect(onTopics.listVis).toBe("hidden");
-      expect(onTopics.hits.length).toBeGreaterThan(0);
-      expect(onTopics.hits.every(Boolean)).toBe(true);
-
-      // 点击话题列表里的另一个话题：应打开对话页，绝不弹出任务详情 (.jd)
-      await page.locator(".mpane.topics .home-row.topic-row:not(.general-row)").first().click();
-      await page.waitForSelector(".mpane.chat .mmsgs");
+      // 换一个话题：进它的对话，不弹出任务详情
+      await page.locator(".mdrawer .topic-row:not(.general-row):not(.sel)").first().click();
+      await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
       await page.waitForTimeout(250);
       expect(await page.locator(".jd").count()).toBe(0);
-      expect(await page.evaluate(() => (history.state as { hobDepth?: number } | null)?.hobDepth)).toBe(2);
+      const other = await now();
+      expect(other.depth).toBe(0);
+      expect(other.hash).not.toBe("#/group/t-readme");
 
-      // 连续两次浏览器后退（话题对话 -> 话题列表 -> 首页）
-      await page.goBack();
-      await page.waitForTimeout(250);
-      expect(await page.evaluate(() => (history.state as { hobDepth?: number } | null)?.hobDepth)).toBe(1);
-      expect(await page.locator(".mpane.topics").isVisible()).toBe(true);
-
+      await page.locator(".mpane.chat .dr-open").click();
+      await page.waitForTimeout(350);
       await page.goBack();
       await page.waitForTimeout(350);
-      const onHome = await page.evaluate(() => {
-        const list = document.querySelector<HTMLElement>(".mpane.list")!;
-        const ls = getComputedStyle(list);
-        return {
-          hobDepth: (history.state as { hobDepth?: number } | null)?.hobDepth,
-          hash: location.hash,
-          listPe: ls.pointerEvents,
-          listVis: ls.visibility,
-          topicsCount: document.querySelectorAll(".mpane.topics").length,
-          chatCount: document.querySelectorAll(".mpane.chat").length,
-        };
-      });
-      expect(onHome.hobDepth).toBe(0);
-      expect(onHome.hash).toBe("");
-      expect(onHome.listPe).not.toBe("none");
-      expect(onHome.listVis).toBe("visible");
-      expect(onHome.topicsCount).toBe(0);
-      expect(onHome.chatCount).toBe(0);
+      expect(await now()).toEqual(other);
 
-      // 模拟残留旧会话 popstate（hobDepth=2 与 null）：停留在首页且状态覆写为 hobDepth=0
-      const afterStale = await page.evaluate(async () => {
-        window.dispatchEvent(new PopStateEvent("popstate", { state: { hobDepth: 2 } }));
-        await Promise.resolve();
-        window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
-        await Promise.resolve();
-        return {
-          hobDepth: (history.state as { hobDepth?: number } | null)?.hobDepth,
-          hash: location.hash,
-          topicsCount: document.querySelectorAll(".mpane.topics").length,
-          chatCount: document.querySelectorAll(".mpane.chat").length,
-        };
+      // 旧会话残留的 popstate（hobDepth=2 与 null）：停在原来的对话
+      const stale = await page.evaluate(async () => {
+        for (const state of [{ hobDepth: 2 }, null]) { window.dispatchEvent(new PopStateEvent("popstate", { state })); await Promise.resolve(); }
+        return { depth: (history.state as { hobDepth?: number } | null)?.hobDepth ?? 0, hash: location.hash, open: Boolean(document.querySelector(".mstage.open")) };
       });
-      expect(afterStale).toEqual({ hobDepth: 0, hash: "", topicsCount: 0, chatCount: 0 });
+      expect(stale).toEqual(other);
     });
   }, 120_000);
 });

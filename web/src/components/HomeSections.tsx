@@ -9,7 +9,7 @@ import { t } from "../../../shared/i18n.ts";
 import type { AssistantSummary, GroupSummary, Job } from "../../../shared/types.ts";
 import { plainText } from "../../../shared/plain-text.ts";
 import { isFollowUpRoutine } from "../../../shared/proactive.ts";
-import { assistantEndedMark, homeGroups, placeText, type AssistantRowData, type ConversationEntry } from "../home.ts";
+import { homeGroups, placeText, rowMark, type AssistantRowData, type ConversationEntry } from "../home.ts";
 import { assistantStatus } from "../sidebar-data.ts";
 import { Icon } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
@@ -72,18 +72,10 @@ function useHomeBusy(a: AssistantSummary | undefined): { busy: boolean; slot: nu
   return { busy: true, slot: s.assistants.filter((x) => isBusy(s, x)).findIndex((x) => x.id === a.id) };
 }
 
-/**
- * 头像右下角只显示最要紧的状态：等你处理（橙 ?）> 受阻（红 !）> 进行中（灰 ···）> 有新东西没看（绿色对勾）。
- * 受阻和完成未读按会话（单聊/主对话及多话题下各话题）各自判断最近结束的活与未读，未读清零后不再显示。
- */
+/** 受阻和完成未读按会话各自判断最近结束的活与未读，未读清零后不再显示（见 home.ts 的 rowMark）。 */
 function useMark(a: AssistantRowData, busy: boolean): AvatarMark | undefined {
   const s = useAppSelect(pickStatus, shallow);
-  if (assistantStatus(a, Object.values(s.jobs), Object.values(s.approvals), Object.values(s.delegations)) === "等你处理") return "ask";
-  const ended = assistantEndedMark(a, Object.values(s.jobs), Object.values(s.delegations), s.assistantTopics ?? []);
-  if (ended === "stuck") return "stuck";
-  if (busy) return "busy";
-  if (ended === "done") return "done";
-  return undefined;
+  return rowMark({ kind: "assistant", a }, s, busy);
 }
 
 export function Pin({

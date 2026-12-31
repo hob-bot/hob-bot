@@ -263,6 +263,45 @@ export function assistantEndedMark(
   return result;
 }
 
+/** 头像右下角只显示最要紧的状态：等你处理（橙 ?）> 受阻（红 !）> 进行中（蓝 ···）> 有新东西没看（绿色对勾）。 */
+export function rowMark(row: { kind: "assistant"; a: AssistantRowData } | { kind: "group"; g: GroupRowData }, s: Pick<HomeSource, "jobs" | "approvals" | "delegations" | "assistantTopics">, busy?: boolean): "ask" | "stuck" | "busy" | "done" | undefined {
+  if (row.kind === "group") return row.g.waiting ? "ask" : row.g.busy.length ? "busy" : undefined;
+  const jobs = Object.values(s.jobs), delegations = Object.values(s.delegations ?? {});
+  const status = assistantStatus(row.a, jobs, Object.values(s.approvals), delegations);
+  if (status === "等你处理") return "ask";
+  const ended = assistantEndedMark(row.a, jobs, delegations, s.assistantTopics ?? []);
+  return ended === "stuck" ? "stuck" : busy ?? status !== "空闲" ? "busy" : ended;
+}
+
+export interface Elsewhere {
+  row: ConversationEntry;
+  /** 还是眼前这一位，只是在它别的话题里 */
+  own: boolean;
+  mark: ReturnType<typeof rowMark>;
+}
+
+/** 手机左上角：除了眼前这段对话，别处最要紧的那一个。等你处理 > 受阻 > 有新消息 > 进行中。 */
+export function elsewhere(s: HomeSource, here: { gsel: string | null; sel: string | null; tsel: string | null }): Elsewhere | undefined {
+  const groups = s.groups, group = here.gsel ? groups.find((g) => g.id === here.gsel) : undefined;
+  const own = group?.parentId ?? here.gsel ?? here.sel;
+  const mine = (group ?? (here.tsel ? s.assistantTopics?.find((x) => x.id === here.tsel) : s.assistants.find((x) => x.id === here.sel)))?.unread ?? 0;
+  const asksOwn = Object.values(s.approvals).some((ap) => {
+    if (ap.status !== "pending" || !asksUser(ap)) return false;
+    if (ap.groupId) return ap.groupId !== here.gsel && (groups.find((g) => g.id === ap.groupId)?.parentId ?? ap.groupId) === own;
+    return !here.gsel && ap.assistantId === own && (ap.topicId ?? null) !== here.tsel;
+  });
+  let best: { rank: number; hit: Elsewhere } | undefined;
+  for (const row of conversations(s.assistants, groups, s.approvals, s.assistantTopics, s.delegations)) {
+    const mark = rowMark(row, s), unread = row.kind === "assistant" ? row.a.unread : row.g.unread;
+    const rank = row.id === own
+      ? asksOwn ? 0 : unread > mine ? 2 : undefined
+      : mark === "ask" ? 0 : mark === "stuck" ? 1 : unread > 0 || mark === "done" ? 2 : mark === "busy" ? 3 : undefined;
+    if (rank === undefined || (best && best.rank <= rank)) continue;
+    best = { rank, hit: { row, own: row.id === own, mark: row.id === own ? (asksOwn ? "ask" : undefined) : mark } };
+  }
+  return best?.hit;
+}
+
 /** 「等你处理」一节：头像上是 ask（在等用户）或 stuck（出了错还没看）的。做完没看的只挂绿色对勾，留在下面的列表里。 */
 function needsAttention(
   a: AssistantRowData,

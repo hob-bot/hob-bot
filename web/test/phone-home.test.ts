@@ -1,6 +1,5 @@
-// 350：手机底部标签栏（首页、对话、发现、应用、我）和手机首页。
-// 演示模式（?mock=1&scene=s1）下点真页面：标签切得过去、切走再回来位置还在、三格数字滚到对应区段、
-// 灵感最多三条、等你处理的卡能直接答。
+// 手机：打开就是对话，左边是侧边栏（助手、群和话题），底部标签栏切到发现、应用、我，侧边栏顶上的件数进「今天」。
+// 演示模式下点真页面、用真的触摸拖动。
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +26,7 @@ beforeAll(async () => {
   if (!address || typeof address === "string") throw new Error("测试服务器没有端口");
   base = `http://127.0.0.1:${address.port}`;
   browser = await launchTestBrowser();
-  page = await browser.newPage({ viewport: PHONE, locale: "zh-CN" });
+  page = await browser.newPage({ viewport: PHONE, locale: "zh-CN", hasTouch: true });
   page.setDefaultTimeout(60_000);
   // 演示模式下会弹「打开通知」那条提示；它盖在顶栏上，先当作已经关掉
   await page.addInitScript(() => localStorage.setItem("hob.push-prompt-dismissed", "1"));
@@ -42,53 +41,156 @@ afterAll(async () => {
   if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
-/** 打开手机首页（默认标签）。 */
-async function openHome(scene = "s1"): Promise<void> {
-  await page.goto(`${base}/?mock=1&scene=${scene}`);
-  await page.waitForSelector(".mtabpage.mhome main.ph");
+const state = <T,>(pick: string) => page.evaluate(`import("/src/store.ts").then((m) => { const s = m.getState(); return ${pick}; })`) as Promise<T>;
+const depth = () => page.evaluate(() => (history.state as { hobDepth?: number } | null)?.hobDepth ?? 0);
+const settled = () => page.waitForTimeout(350);
+
+async function open(scene = "s1", extra = ""): Promise<void> {
+  await page.goto(`${base}/?mock=1&lang=zh-CN&scene=${scene}${extra}`);
+  await page.waitForSelector(".mpane.chat .chead");
 }
 
-/** 点底部标签。 */
 async function openTab(label: string): Promise<void> {
   await page.locator(".mtab", { hasText: label }).click();
 }
 
+async function openDrawer(): Promise<void> {
+  await page.locator(".mpane.chat .dr-open").click();
+  await page.waitForSelector(".mstage.open");
+  await settled();
+}
+
+/** 一根手指从 x1 拖到 x2；用真的触摸事件，和手机上走同一条路。 */
+async function drag(x1: number, x2: number, y1 = 420, y2 = y1): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+  await send("touchStart", x1, y1);
+  for (let i = 1; i <= 8; i++) await send("touchMove", x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8);
+  await send("touchEnd");
+  await cdp.detach();
+  await settled();
+}
+
 describe("手机底部标签栏", () => {
-  it("五个标签：首页、对话、发现、应用、我，每个都切得过去", async () => {
-    await openHome();
-    expect(await page.locator(".mtab-label").allInnerTexts()).toEqual(["首页", "对话", "发现", "应用", "我"]);
-    const pages = [
-      ["首页", ".mtabpage.mhome main.ph"],
-      ["对话", ".mtabpage:not([hidden]) .mlist"],
-      ["发现", ".feedpage"],
-      ["应用", ".mtabpage.mapps .setpage.apps-page"],
-      ["我", ".mme .setitem"],
-    ] as const;
-    for (const [label, ready] of pages) {
+  it("四个标签：对话、发现、应用、我，每个都切得过去；打开停在主助手的对话", async () => {
+    await open();
+    expect(await page.locator(".mtab-label").allInnerTexts()).toEqual(["对话", "发现", "应用", "我"]);
+    expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("对话");
+    expect(await state("s.assistants.find((a) => a.id === s.sel)?.primary")).toBe(true);
+    for (const [label, ready] of [["发现", ".mfeed:not([hidden]) .feedpage"], ["应用", ".mapps:not([hidden]) .setpage.apps-page"], ["我", ".mme .setitem"], ["对话", ".mpane.chat:not([data-off]) .mmsgs"]] as const) {
       await openTab(label);
       await page.waitForSelector(ready);
       expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe(label);
     }
   }, TIMEOUT);
 
-  it("切走再回来，首页还停在原来的位置", async () => {
-    await openHome();
-    const scroller = page.locator(".mtabpage.mhome main.ph");
-    await scroller.evaluate((el) => el.scrollTo(0, 620));
-    await page.waitForTimeout(200);
-    const before = await scroller.evaluate((el) => el.scrollTop);
-    expect(before).toBeGreaterThan(300);
-
+  it("切走再回来，对话还停在原来的位置", async () => {
+    await open("long-message", "#/chat/hob");
+    const top = () => page.locator(".mpane.chat .mmsgs").evaluate((el) => el.scrollTop);
+    await settled();
+    await page.locator(".mpane.chat .mmsgs").evaluate((el) => el.scrollTo(0, 40));
+    await settled();
+    const before = await top();
+    await openTab("应用");
+    await page.waitForSelector(".mapps:not([hidden])");
     await openTab("对话");
-    await page.waitForSelector(".mtabpage:not([hidden]) .mlist");
-    await openTab("首页");
-    await page.waitForSelector(".mtabpage.mhome:not([hidden]) main.ph");
-    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(before);
+    await settled();
+    expect(await top()).toBe(before);
+  }, TIMEOUT);
+
+  it("打字时收起，写完再出来", async () => {
+    await open();
+    expect(await page.locator(".mtabs").isVisible()).toBe(true);
+    await page.locator(".mpane.chat textarea.ta").focus();
+    await page.waitForFunction(() => { const bar = document.querySelector(".mtabs")!, s = getComputedStyle(bar); return s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0; });
+    await page.locator(".mpane.chat textarea.ta").blur();
+    await page.waitForFunction(() => { const s = getComputedStyle(document.querySelector(".mtabs")!); return s.visibility === "visible" && s.display !== "none" && Number(s.opacity) === 1; });
+  }, TIMEOUT);
+
+  it("「我」页列着收藏、知识库、插件、设置", async () => {
+    await open();
+    await openTab("我");
+    await page.waitForSelector(".mme .setitem");
+    expect(await page.locator(".mme .setitem-label").allInnerTexts()).toEqual(["收藏", "知识库", "插件", "设置"]);
+  }, TIMEOUT);
+});
+
+describe("手机侧边栏", () => {
+  it("点左上角打开，点露出来的对话、按返回键都收回", async () => {
+    await open();
+    expect(await page.locator(".mside").getAttribute("inert")).not.toBeNull();
+    await openDrawer();
+    expect(await depth()).toBe(1);
+    expect(await page.locator(".mdrawer .home-row").count()).toBeGreaterThan(2);
+    await page.locator(".mscrim").click();
+    await page.waitForSelector(".mstage:not(.open)");
+    await openDrawer();
+    await page.goBack();
+    await page.waitForSelector(".mstage:not(.open)");
+    expect(await depth()).toBe(0);
+    expect(await page.locator(".mpane.chat").getAttribute("inert")).toBeNull();
+  }, TIMEOUT);
+
+  it("在对话上往右拖拉出来，往左拖收回；上下滑和拖得不够远不算", async () => {
+    await open();
+    await drag(80, 130);
+    await drag(200, 240, 300, 600);
+    expect(await state("s.mobile")).toBe("chat");
+    await drag(60, 300);
+    expect(await state("s.mobile")).toBe("drawer");
+    await drag(370, 120);
+    expect(await state("s.mobile")).toBe("chat");
+    // 松手以后位置交还给样式，不留在半路
+    expect(await page.locator(".mstage").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+  }, TIMEOUT);
+
+  it("点没有话题的助手直接进它的对话", async () => {
+    await open();
+    await openDrawer();
+    const row = page.locator(".mdrawer .home-row:not(.sel)").first();
+    const name = (await row.locator("strong, .home-name, .nm").first().innerText()).trim();
+    await row.click();
+    await page.waitForSelector(".mstage:not(.open)");
+    await page.waitForSelector(".mpane.chat .mmsgs, .mpane.chat .hello");
+    expect(await page.locator(".mpane.chat .chead").innerText()).toContain(name);
+  }, TIMEOUT);
+
+  it("选中有话题的助手，下面列出它的话题，点一个进去；左上角还能再打开", async () => {
+    await open("assistant-topics");
+    await openDrawer();
+    const topics = page.locator(".mdrawer .dr-topics .topic-row");
+    expect(await topics.count()).toBeGreaterThan(1);
+    const row = page.locator(".mdrawer .dr-topics .topic-row:not(.general-row):not(.sel)").first();
+    await row.click();
+    await page.waitForSelector(".mstage:not(.open)");
+    expect(await state("Boolean(s.tsel)")).toBe(true);
+    expect(await page.locator(".jd").count()).toBe(0);
+    await openDrawer();
+    expect(await page.locator(".mdrawer .dr-topics .topic-row.sel").count()).toBe(1);
+  }, TIMEOUT);
+});
+
+describe("手机的「今天」", () => {
+  const openToday = async (scene = "s1") => {
+    await open(scene);
+    await openDrawer();
+    await page.locator(".dr-chip").first().click();
+    await page.waitForSelector(".mtabpage.mhome main.ph");
+  };
+
+  it("从侧边栏顶上的件数进来，返回回到对话", async () => {
+    await openToday();
+    expect(await page.locator("main.ph > section").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.part))).toEqual(["asks", "live", "today"]);
+    await page.locator(".ph-back").click();
+    await page.waitForSelector(".mpane.chat:not([data-off]) .mmsgs");
+    expect(await state("s.mobile")).toBe("chat");
+    expect(await depth()).toBe(0);
   }, TIMEOUT);
 
   it("三格数字点了滚到对应的区段", async () => {
-    for (const [label, part] of [["等你处理", "asks"], ["进行中", "live"], ["今日已完成", "today"]] as const) {
-      await openHome();
+    await openToday();
+    for (const [label, part] of [["今日已完成", "today"], ["进行中", "live"], ["等你处理", "asks"]] as const) {
+      await page.locator("main.ph").evaluate((el) => el.scrollTo(0, 0));
       await page.locator(".hs-tile", { hasText: label }).click();
       await page.waitForFunction((name) => {
         const scroller = document.querySelector(".mtabpage.mhome main.ph");
@@ -101,20 +203,11 @@ describe("手机底部标签栏", () => {
     }
   }, TIMEOUT);
 
-  it("等你处理排在「发现」前面；「发现」最多三张，点了灵感就开始，打开那个助手的对话", async () => {
-    await openHome();
-    await page.waitForSelector("main.ph .home-disc [data-feed-preview]");
-    expect(await page.locator("main.ph > section").evaluateAll((els) => els.slice(0, 3).map((el) => (el as HTMLElement).dataset.part))).toEqual(["asks", "ideas", "live"]);
-    expect(await page.locator("main.ph .disc-row").count()).toBe(3);
-    await page.locator("main.ph [data-idea]").nth(1).click();
-    await page.waitForSelector(".mpane.chat .mmsgs");
-  }, TIMEOUT);
-
-  it("等你处理的卡能直接答，答完这张就不在首页了", async () => {
-    await openHome();
+  it("等你处理的卡能直接答，答完这张就不在了", async () => {
+    await openToday();
     const before = await page.locator(".hs-ask").count();
     expect(before).toBeGreaterThan(0);
-    const pending = () => page.evaluate(`import("/src/store.ts").then((m) => Object.values(m.getState().approvals).filter((a) => a.status === "pending").map((a) => a.id))`) as Promise<string[]>;
+    const pending = () => state<string[]>('Object.values(s.approvals).filter((a) => a.status === "pending").map((a) => a.id)');
     const ids = await pending();
     const card = page.locator(".hs-ask").first();
     await card.scrollIntoViewIfNeeded();
@@ -123,55 +216,9 @@ describe("手机底部标签栏", () => {
     const left = await pending();
     expect(ids.some((id) => !left.includes(id))).toBe(true);
   }, TIMEOUT);
+});
 
-  it("「我」页列着收藏、知识库、插件、设置", async () => {
-    await openHome();
-    await openTab("我");
-    await page.waitForSelector(".mme .setitem");
-    const labels = await page.locator(".mme .setitem-label").allInnerTexts();
-    expect(labels).toEqual(["收藏", "知识库", "插件", "设置"]);
-  }, TIMEOUT);
-
-  it("闲时手机首页首屏可继续上次并自然露出动态：不改未读角标，点击动态跳动态页并定位", async () => {
-    await openHome("home-idle");
-    await page.waitForSelector("main.ph [data-feed-preview]");
-    expect(await page.locator("main.ph .hs-resume-row").count()).toBe(3);
-    expect(await page.locator("main.ph [data-feed-preview]").count()).toBe(2);
-    const homeText = await page.locator("main.ph").innerText();
-    expect(homeText).toContain("整理季度复盘提纲");
-    expect(homeText).toContain("周末扩容方案");
-    expect(homeText).toContain("剁椒鱼头");
-    expect(homeText).not.toContain("整理本月书摘索引");
-    expect(homeText).not.toContain("旧版备份方案");
-    expect(homeText).not.toContain("读书方法论");
-    expect(homeText).not.toContain("山里白天 18 度");
-
-    // 底部「发现」角标保持未读数，不被首页预览清掉
-    const badgeBefore = (await page.locator(".mtab", { hasText: "发现" }).locator(".tab-count").innerText()).trim();
-    expect(Number(badgeBefore)).toBeGreaterThan(0);
-
-    // 3 条继续上次与第 1 条动态预览卡都在 390×844 首屏底栏之上完整可见
-    const fits = await page.evaluate(() => {
-      const tab = document.querySelector(".mtabs")?.getBoundingClientRect();
-      const rows = [...document.querySelectorAll("main.ph .hs-resume-row")].map((el) => el.getBoundingClientRect());
-      const firstFeed = document.querySelector("main.ph [data-feed-preview]")?.getBoundingClientRect();
-      return Boolean(tab && rows.length === 3 && firstFeed && firstFeed.bottom <= tab.top);
-    });
-    expect(fits).toBe(true);
-
-    // 点动态预览切到「发现」并定位到对应完整卡片
-    await page.locator('main.ph [data-feed-preview="feed-fish"]').click();
-    await page.waitForSelector('.mtabpage.mfeed:not([hidden]) .feed-card[data-feed-id="feed-fish"]');
-    expect(await page.locator(".mtab.on .mtab-label").innerText()).toBe("发现");
-
-    // 回到首页点已完成任务进它的对话，停在任务卡上，不开详情
-    await openTab("首页");
-    await page.waitForSelector("main.ph .hs-resume-row");
-    await page.locator("main.ph .hs-resume-row", { hasText: "整理季度复盘提纲" }).click();
-    await page.waitForSelector('.mpane.chat [data-item-id="idle-report-card"]');
-    expect(await page.locator(".jd").count()).toBe(0);
-  }, TIMEOUT);
-
+describe("第一次打开", () => {
   it("还没说过话时直接打开主对话，一张卡三句话，点一句就发出；关掉以后不再出现", async () => {
     await page.goto(`${base}/?mock=1&scene=home-empty`);
     await page.waitForSelector(".mpane.chat .welcome-start");

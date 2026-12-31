@@ -5,7 +5,7 @@ import { launchTestBrowser, startTestVite, type TestViteServer } from "./chrome.
 // 首页重画几次（票 188）：手机上从群里回到列表，首页那一大片不该跟着重画
 interface Probe {
   __renders: { home: number; picked: number };
-  __go: (what: "back" | "search", value?: string) => void;
+  __go: (what: "drawer" | "search", value?: string) => void;
   __where: () => { mobile: string; gsel: string | null };
 }
 
@@ -31,8 +31,8 @@ async function fixture() {
 
 const renders = () => page.evaluate(() => (window as unknown as Probe).__renders);
 const where = () => page.evaluate(() => (window as unknown as Probe).__where());
-const go = (what: "back" | "search", value = "") =>
-  page.evaluate(([w, v]) => (window as unknown as Probe).__go(w as "back" | "search", v), [what, value]);
+const go = (what: "drawer" | "search", value = "") =>
+  page.evaluate(([w, v]) => (window as unknown as Probe).__go(w as "drawer" | "search", v), [what, value]);
 
 describe("首页只订阅自己用的那几项", () => {
   it("挑出来的值没变就不重画，变了才重画", async () => {
@@ -46,12 +46,12 @@ describe("首页只订阅自己用的那几项", () => {
     expect((await renders()).picked).toBe(2);
   }, BROWSER_TEST_TIMEOUT);
 
-  it("手机上从群返回列表：首页不重画", async () => {
+  it("手机上在群里拉开侧边栏：列表不重画", async () => {
     await fixture();
     expect(await where()).toEqual({ mobile: "chat", gsel: "g-home" });
     expect((await renders()).home).toBe(1); // 只是挂载那一次
-    await go("back"); // 关群对话回话题列表，再回首页
-    expect(await where()).toEqual({ mobile: "list", gsel: null });
+    await go("drawer");
+    expect(await where()).toEqual({ mobile: "drawer", gsel: "g-home" });
     await page.waitForTimeout(100);
     expect((await renders()).home).toBe(1);
     // 对照：筛选条件变了，首页这一片真的重画，说明上面的计数不是死的（上一条用例已经切到「助手」并存进了本地，这里换一个）

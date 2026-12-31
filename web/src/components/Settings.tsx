@@ -142,8 +142,6 @@ import {
   setLocale,
   setLayout,
   setPalette,
-  setStartTab,
-  startTab,
   setSection,
   openSub,
   openAvatarSeries,
@@ -902,8 +900,6 @@ function AppearanceSection() {
   const paletteLabelId = `${ids}-palette`;
   const layoutLabelId = `${ids}-layout`;
   const localeLabelId = `${ids}-locale`;
-  const startLabelId = `${ids}-start`;
-  const [start, setStart] = useState(startTab);
   if (s.sub?.kind === "avatarSeriesDesign") return <SeriesDesign id="new" />;
   if (s.sub?.kind === "avatarSeries") {
     // 自己设计的还在设计中：进去接着做；别的是详情页（不认识的 id 也走详情页，那里会说找不到）
@@ -942,13 +938,6 @@ function AppearanceSection() {
         <Seg items={layoutItems()} value={s.layout} ariaLabelledBy={layoutLabelId} onChange={setLayout} />
         <div className="note">{t("只影响电脑上的布局，手机不变；和配色一样只存在这台设备的浏览器里。")}</div>
       </Group>
-
-      {isNarrow() ? (
-        <Group>
-          <div className="lbl" id={startLabelId}>{t("打开时进入")}</div>
-          <Seg items={[{ key: "home", label: t("首页") }, { key: "chats", label: t("对话") }]} value={start} ariaLabelledBy={startLabelId} onChange={(tab) => { setStart(tab); setStartTab(tab); }} />
-        </Group>
-      ) : null}
 
       <Group>
         <div className="lbl" id={localeLabelId}>{t("界面语言")}</div>

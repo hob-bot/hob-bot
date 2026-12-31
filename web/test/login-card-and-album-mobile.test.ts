@@ -51,16 +51,17 @@ describe("428 手机上的登录批准卡和多图展开按钮", () => {
     await server?.close();
   });
 
-  it("窄屏审批卡居中后，手动登录按钮可以直接点中", async () => {
+  it("窄屏把手动登录按钮滚进来以后可以直接点中，不压在输入框和标签栏下面", async () => {
     const { context, page, scroller } = await openScene("login-cards", { width: 320, height: 667 }, true);
     try {
       const card = page.locator(`${scroller} .qfill`).filter({ hasText: "forum.example.net" }).first();
       await card.waitFor();
       await page.evaluate(() => document.fonts.ready);
       await card.locator(".qfill-options .opt").last().tap();
-      await card.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       const self = card.locator(".qacts .qfill-self");
+      await page.locator(scroller).evaluate(el => el.scrollTo(0, 0));
+      await self.evaluate(el => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(await self.evaluate(el => {
         const box = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));

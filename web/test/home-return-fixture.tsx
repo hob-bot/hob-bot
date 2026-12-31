@@ -121,4 +121,4 @@ async function run(scenario: Scenario): Promise<{ beforeReturn: Frame; frames: F
 await start();
 seed();
 (window as Window & { __homeReturn?: { run: (scenario: Scenario) => Promise<{ beforeReturn: Frame; frames: Frame[] }> } }).__homeReturn = { run };
-createRoot(document.getElementById("root")!).render(<div className="mlist"><HomeSections size={36} /></div>);
+createRoot(document.getElementById("root")!).render(<div style={{ overflowY: "auto", flex: 1 }}><HomeSections size={36} /></div>);

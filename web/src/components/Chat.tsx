@@ -11,6 +11,7 @@ import { pastedFiles } from "../pasted-files.ts";
 import { fileIcon } from "../file-icons.ts";
 import { Icon } from "../icons.tsx";
 import { listsTopics } from "../topics.ts";
+import { DrawerButton } from "./Drawer.tsx";
 import { fmtWhen, sendName } from "../util.ts";
 import { Avatar } from "../sprites.tsx";
 import { hasConfiguredChatModel } from "../home.ts";
@@ -32,7 +33,6 @@ import {
   groupSpeaking,
   jumpToLatestGroupItems,
   jumpToLatestItems,
-  leaveChat,
   loadNewerGroupItems,
   loadNewerItems,
   loadOlderGroupItems,
@@ -44,7 +44,6 @@ import {
   renameAssistantTopic,
   send,
   selectGroup,
-  setMobile,
   setNewTopicCwd,
   setNewTopicTitle,
   setNotice,
@@ -1271,14 +1270,13 @@ export const Composer = memo(function Composer({ variant = "desktop", todos, job
   );
 });
 
-/** 手机上点助手行后切到对话页。 */
+/** 手机的「对话」标签。 */
 export const ChatPage = memo(function ChatPage() {
   const view = useConversationView();
   const { g, a, topic, parent, isNewTopic, sessionKey, targetKey, items, loaded, loading, error, hasMoreAfter, empty, busy, thinking, gen, scrollTarget, sel, tsel } = view;
   const think = useLeave(thinking, 180);
   const scrollRef = useRef<HTMLDivElement>(null);
   const jumping = Boolean(scrollTarget);
-  const listed = useAppSelect(listsTopics);
   const key = g ? `group:${g.id}|${gen}` : isNewTopic ? `${a?.id ?? ""}@new` : chatKey(sessionKey, gen);
   const scrollId = g ? g.id : sel;
 
@@ -1290,17 +1288,9 @@ export const ChatPage = memo(function ChatPage() {
   return (
     <>
       <div className="chead mobile">
-        <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn left" title={t("返回")} aria-label={t("返回")} onClick={leaveChat}>
-          <Icon name="left" size={22} />
-        </button>
+        <DrawerButton />
         <ChatHead g={g} a={a} topic={topic} isNewTopic={isNewTopic} parent={parent} mobile />
         <div className="chead-right">
-          {/* 只有主对话的不经过话题列表，从这里去看已关闭的、新建一个 */}
-          {!g && a?.topics && !listed ? (
-            <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={t("话题")} aria-label={t("话题")} onClick={() => setMobile("topics")}>
-              <Icon name="hash" size={20} />
-            </button>
-          ) : null}
           <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={g ? t("群信息") : t("助手信息")} aria-label={g ? t("群信息") : t("助手信息")} onClick={openSheet}>
             <Icon name="more" size={20} />
           </button>

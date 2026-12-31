@@ -100,7 +100,7 @@ vi.mock("../store.ts", () => ({
   setQuote: vi.fn(),
   setSection: vi.fn(),
   selectGroup: vi.fn(),
-  leaveChat: vi.fn(),
+  openDrawer: vi.fn(),
   send: vi.fn(),
   stopAssistant: vi.fn(),
   stopGroup: vi.fn(),

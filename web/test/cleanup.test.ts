@@ -143,8 +143,7 @@ describe("前端失败路径", () => {
     await check(top);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await go("?mock=1&a=hob&desktop=ready&lang=zh-CN&tab=chats");
-    await page.getByText("主助手", { exact: true }).first().click();
+    await go("?mock=1&a=hob&desktop=ready&lang=zh-CN");
     await page.getByRole("button", { name: "助手信息" }).click();
     expect(await page.getByRole("button", { name: "收起右栏" }).count()).toBe(0);
     await page.getByTitle("编辑助手").last().click();

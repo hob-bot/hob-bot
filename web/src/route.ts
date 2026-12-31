@@ -6,7 +6,7 @@ export const SETTINGS_SECTIONS = ["account", "multi-user", "general", "appearanc
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type SettingsSection = BuiltinSettingsSection | (string & {});
 
-type RouteState = { page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed"; feedWatchOpen?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; section: SettingsSection | null; sel: string | null; gsel?: string | null; tsel?: string | null; mobile: "list" | "topics" | "chat"; panelStack?: PanelPage[]; sub?: { kind: string; id?: string } | null; openAppId?: string | null };
+type RouteState = { page: "main" | "settings" | "knowledge" | "plugins" | "stars" | "apps" | "feed"; feedWatchOpen?: boolean; pluginId?: string | null; pluginPage?: "installed" | "market" | "new"; section: SettingsSection | null; sel: string | null; gsel?: string | null; tsel?: string | null; mobile: "chat" | "drawer" | "list"; panelStack?: PanelPage[]; sub?: { kind: string; id?: string } | null; openAppId?: string | null };
 
 function decode(arg: string | undefined): string | null {
   try {
@@ -156,7 +156,7 @@ export function routeHash(s: RouteState, narrow: boolean): string {
   }
   const conv = s.gsel ?? s.sel;
   if (!conv) return !narrow && top && (top.kind === "jobs" || top.kind === "job" || top.kind === "file") && topHash ? `#${topHash}` : "";
-  if (narrow && s.mobile !== "chat") return "";
+  if (narrow && s.mobile === "list") return "";
   const topic = !s.gsel && s.tsel ? `/topic/${encodeURIComponent(s.tsel)}` : "";
   return `#/${s.gsel ? "group" : "chat"}/${encodeURIComponent(conv)}${topic}${topHash}`;
 }

@@ -8,7 +8,8 @@ const { app, listeners } = vi.hoisted(() => ({
     sub: null,
     gsel: null as string | null,
     sel: null as string | null,
-    mobile: "list",
+    mobile: "chat",
+    mtab: "feed",
     sheet: false,
     panelStack: [] as { kind: string; id?: string }[],
     viewer: null,
@@ -37,14 +38,12 @@ vi.mock("../src/store.ts", () => ({
     if (app.feedFromTab) change({ page: "main", feedWatchOpen: false, feedFromTab: false });
     else change({ feedWatchOpen: false });
   },
-  leaveChat: () => change({ mobile: app.gsel ? "topics" : "list" }),
-  leaveTopicList: () => change({ mobile: "list", gsel: null }),
-  goHome: () => change({ page: "main", mobile: "list", gsel: null, sel: null, openAppId: null, appReturn: null, appReturnSheet: false, appFromTab: false, feedWatchOpen: false, feedFromTab: false, settingsReturn: null }),
+  showPhoneChat: () => change({ mobile: "chat" }),
+  goHome: () => change({ page: "main", openAppId: null, appReturn: null, appReturnSheet: false, appFromTab: false, feedWatchOpen: false, feedFromTab: false, settingsReturn: null }),
   closeImageViewer: () => undefined, closeTextReader: () => change({ textReader: null }), closeKnowledge: () => undefined, closePlugins: () => undefined, openPlugins: () => undefined,
-  closeSettings: () => change({ page: "main", mobile: "list", section: null, settingsReturn: null }),
+  closeSettings: () => change({ page: "main", section: null, settingsReturn: null }),
   closeSheet: () => change({ sheet: false }),
   closeSub: () => change({ sub: null }),
-  setMobile: () => undefined,
   setSection: (section: string | null) => {
     if (section === null && app.settingsReturn) {
       const back = app.settingsReturn;
@@ -74,69 +73,80 @@ beforeAll(async () => {
 });
 
 describe("手机历史", () => {
-  it("首页直接打开群里的任务：只压一条，侧滑一次回首页", async () => {
+  it("对话在最底下，不占一层；从对话直接打开信息里的任务只压一条，侧滑一次回到对话", async () => {
     change({ gsel: "g", mobile: "chat" });
+    await Promise.resolve();
+    expect(entries.map((e) => e.hobDepth)).toEqual([0]);
+    change({ sheet: true });
     change({ panelStack: [{ kind: "job", id: "j" }] });
     await Promise.resolve();
-    expect(entries.map((e) => e.hobDepth)).toEqual([0, 3]);
+    expect(entries.map((e) => e.hobDepth)).toEqual([0, 2]);
     index = 0;
     pop();
-    expect(app).toMatchObject({ mobile: "list", gsel: null, panelStack: [] });
+    expect(app).toMatchObject({ mobile: "chat", gsel: "g", sheet: false, panelStack: [] });
     expect(entries[index]!.hobDepth).toBe(0);
   });
 
   it("页面里的返回键先退一层：改写那一条，不退出应用", async () => {
-    change({ gsel: "g", mobile: "chat", panelStack: [{ kind: "job", id: "j" }] });
+    change({ gsel: "g", mobile: "chat", sheet: true, panelStack: [{ kind: "job", id: "j" }] });
     await Promise.resolve();
     change({ panelStack: [] });
     await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 2]);
-    change({ mobile: "topics" });
-    await Promise.resolve();
-    change({ mobile: "list", gsel: null });
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
+    change({ sheet: false });
     await Promise.resolve();
     await Promise.resolve();
     expect(index).toBe(0);
   });
 
-  it("一层层打开的，侧滑一层层退", async () => {
-    change({ gsel: "g", mobile: "topics" });
+  it("侧边栏压一层：侧滑收起它；在里面选了别的对话，多出来的那条同步退掉", async () => {
+    change({ gsel: null, sel: "hob", mobile: "drawer" });
     await Promise.resolve();
-    change({ mobile: "chat" });
-    await Promise.resolve();
-    change({ panelStack: [{ kind: "job", id: "j" }] });
-    await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1, 2, 3]);
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
     index--;
     pop();
     await Promise.resolve();
-    expect(app).toMatchObject({ mobile: "chat", gsel: "g", panelStack: [] });
+    expect(app).toMatchObject({ mobile: "chat", sel: "hob" });
+    change({ mobile: "drawer" });
+    await Promise.resolve();
+    change({ sel: "coin", mobile: "chat" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(index).toBe(0);
+    expect(app).toMatchObject({ mobile: "chat", sel: "coin" });
   });
 
-  it("背景四步复现：对话进应用后侧滑回对话、再侧滑回列表，再进别的助手不串回应用", async () => {
-    // 重置到列表首页
-    change({ page: "main", mobile: "list", sel: null, gsel: null, panelStack: [], sheet: false, openAppId: null, appReturn: null, appReturnSheet: false, appFromTab: false, settingsReturn: null });
+  it("从侧边栏进「今天」那一页，侧滑回到对话；换标签不压历史", async () => {
+    change({ mobile: "list", mtab: "today" });
     await Promise.resolve();
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
+    index--;
+    pop();
     await Promise.resolve();
-    // 1. 列表点进对话 hob
-    change({ sel: "hob", mobile: "chat" });
+    expect(app.mobile).toBe("chat");
+    change({ mobile: "list", mtab: "me" });
     await Promise.resolve();
-    // 2. 点应用卡进 daka
+    expect(index).toBe(0);
+    change({ mobile: "chat", mtab: "feed" });
+    await Promise.resolve();
+  });
+
+  it("对话进应用后侧滑回对话，再进别的助手不串回应用", async () => {
+    change({ page: "main", mobile: "chat", sel: "hob", gsel: null, panelStack: [], sheet: false, openAppId: null, appReturn: null, appReturnSheet: false, appFromTab: false, settingsReturn: null });
+    await Promise.resolve();
+    // 点应用卡进 daka
     change({ page: "apps", openAppId: "daka", appReturn: [], appReturnSheet: false });
     await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1, 2]);
-    // 3. 侧滑一次回到 hob 对话，再侧滑回到列表
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
+    // 侧滑一次回到 hob 对话
     index--;
     pop();
     await Promise.resolve();
     expect(app).toMatchObject({ page: "main", openAppId: null, appReturn: null, mobile: "chat", sel: "hob" });
-    index--;
-    pop();
-    await Promise.resolve();
-    expect(app).toMatchObject({ page: "main", openAppId: null, mobile: "list" });
-    // 4. 点进另一个助手 coin，进的是对话而不是应用页
+    // 换到另一个助手 coin，进的是对话而不是应用页
     change({ sel: "coin", mobile: "chat" });
     await Promise.resolve();
+    expect(index).toBe(0);
     expect(app).toMatchObject({ page: "main", openAppId: null, mobile: "chat", sel: "coin" });
   });
 
@@ -156,7 +166,7 @@ describe("手机历史", () => {
     pop();
     await Promise.resolve();
     expect(app).toMatchObject({ page: "apps", openAppId: "stock", section: null });
-    // 用页面返回键退回列表，历史也同步退掉，再侧滑只退回首页
+    // 用页面返回键退回列表，历史也同步退掉，再侧滑只退回来之前那一页
     change({ openAppId: null });
     await Promise.resolve();
     await Promise.resolve();
@@ -210,20 +220,20 @@ describe("手机历史", () => {
     await Promise.resolve();
     change({ textReader: { kind: "assistant", text: "一段很长的消息" } });
     await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1, 2]);
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
     // 侧滑 / 返回键：只关闭阅读页，留在对话里
     index--;
     pop();
     await Promise.resolve();
     expect(app).toMatchObject({ page: "main", sel: "hob", mobile: "chat", textReader: null });
-    // 再打开一次，通过页面关闭按钮关掉：历史也同步回退，再侧滑回列表不需退两次
+    // 再打开一次，通过页面关闭按钮关掉：历史也同步回退
     change({ textReader: { kind: "user", text: "用户原文" } });
     await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1, 2]);
+    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
     change({ textReader: null });
     await Promise.resolve();
     await Promise.resolve();
-    expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1]);
+    expect(index).toBe(0);
   });
 
   it("history.go 未触发 popstate 时 skipPops 超时自愈，不会永久锁死 sync()", async () => {
@@ -234,18 +244,17 @@ describe("手机历史", () => {
       try {
         change({ page: "main", mobile: "list", sel: null, gsel: null, panelStack: [], sheet: false, textReader: null });
         await Promise.resolve();
-        // 触发一次返回后再打开对话：在 skipPops 自愈前先推进定时器
-        change({ sel: "hob", mobile: "chat" });
+        // 打开信息再关掉：退历史的 popstate 没来，等定时器自愈
+        change({ sel: "hob", mobile: "chat", sheet: true });
+        await Promise.resolve();
+        change({ sheet: false });
         await Promise.resolve();
         vi.advanceTimersByTime(450);
         await Promise.resolve();
-        change({ sel: null, mobile: "list" });
+        // 自愈后再打开信息 -> 任务，历史仍正常推进
+        change({ sheet: true });
         await Promise.resolve();
-        vi.advanceTimersByTime(450);
-        // 自愈后再次进入话题列表 -> 对话，历史仍正常推进
-        change({ gsel: "g", mobile: "topics" });
-        await Promise.resolve();
-        change({ mobile: "chat" });
+        change({ panelStack: [{ kind: "job", id: "j" }] });
         await Promise.resolve();
         expect(entries.slice(0, index + 1).map((e) => e.hobDepth)).toEqual([0, 1, 2]);
       } finally {
