@@ -52,6 +52,29 @@ describe("GET /api/files 发大文件", () => {
   });
 });
 
+describe("GET /api/files 只要一段", () => {
+  it("Safari 播视频的几种问法都给 206，超出的给 416，看不懂的给整份", async () => {
+    const hob = makeHob();
+    try {
+      const { app, cookie } = await appWithCookie(hob.runtime, hob.home);
+      const work = join(hob.home, "assistants", "hob", "jobs", "t-aaaa", "work");
+      mkdirSync(work, { recursive: true });
+      writeFileSync(join(work, "片段.mp4"), "0123456789");
+      const get = async (range?: string) => {
+        const response = await app.request(`/api/files?path=${encodeURIComponent(join(work, "片段.mp4"))}`, { headers: { cookie, ...(range ? { range } : {}) } });
+        return [response.status, response.headers.get("content-range"), response.headers.get("content-length"), await response.text()];
+      };
+      expect(await get()).toEqual([200, null, "10", "0123456789"]);
+      expect(await get("bytes=0-1")).toEqual([206, "bytes 0-1/10", "2", "01"]);
+      expect(await get("bytes=4-")).toEqual([206, "bytes 4-9/10", "6", "456789"]);
+      expect(await get("bytes=8-99")).toEqual([206, "bytes 8-9/10", "2", "89"]);
+      expect(await get("bytes=-3")).toEqual([206, "bytes 7-9/10", "3", "789"]);
+      expect((await get("bytes=10-")).slice(0, 2)).toEqual([416, "bytes */10"]);
+      expect((await get("bytes=0-1,4-5"))[0]).toBe(200);
+    } finally { hob.close(); }
+  });
+});
+
 describe("GET /api/files 的安全规则", () => {
   it("符号链接指出 HOB_HOME 的 → 403，目录里的正常文件照常", async () => {
     const hob = makeHob();

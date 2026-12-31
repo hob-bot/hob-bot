@@ -191,7 +191,7 @@ async function serveApp(runtime: HobRuntime, id: string, rest: string, request: 
   const seen = page ? cookieValue(request, VISITOR_COOKIE) : undefined;
   const visitor = page ? seen ?? newVisitorId() : undefined;
   let response: Response;
-  if (!rec.command) response = serveStatic(runtime.home, rec, rest);
+  if (!rec.command) response = serveStatic(runtime.home, rec, rest, request.headers.get("range"));
   else if (!apps.alive(id)) return text(503, t("应用没在运行（{status}）。在 Hob 里看它的输出，或用 show_app 看原因。", { status: statusText(rec) }));
   else response = await proxy(runtime, rec, rest, request, url);
   // 应用的链接是发给特定的人的，默认不进搜索结果；想被搜到的应用自己写这个响应头
@@ -347,7 +347,7 @@ function authStart(runtime: HobRuntime, request: Request, url: URL): Response {
 }
 
 /** 静态网页：目录里的文件，目录取 index.html；不许跑出应用目录。 */
-function serveStatic(home: string, rec: AppRecord, rest: string): Response {
+function serveStatic(home: string, rec: AppRecord, rest: string, range: string | null): Response {
   let decoded: string;
   try { decoded = decodeURIComponent(rest); } catch { return text(400, t("路径不对。")); }
   const root = resolve(rec.dir);
@@ -355,8 +355,8 @@ function serveStatic(home: string, rec: AppRecord, rest: string): Response {
   if (file !== root && !file.startsWith(`${root}${sep}`)) return text(404, t("没有这个文件。"));
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file) || !statSync(file).isFile()) return text(404, t("没有这个文件。"));
-  const { size, body } = streamChecked(realInside(home, file));
-  return new Response(body, { headers: { "content-type": getMimeType(file) ?? "application/octet-stream", "content-length": String(size), "cache-control": "no-cache" } });
+  const { status, headers, body } = streamChecked(realInside(home, file), range);
+  return new Response(body, { status, headers: { ...headers, "content-type": getMimeType(file) ?? "application/octet-stream", "cache-control": "no-cache" } });
 }
 
 /** Hob 自己的 cookie：登录态（hob）、私有应用在应用源上的登录态（hob-app-<id>）、访问密钥的 cookie（hob-app-key-<id>）和访客 id（hob-app-vid），都不许带到应用程序那里。 */

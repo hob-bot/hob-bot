@@ -3862,8 +3862,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     }
     // 文本只拉开头：truncate=1 是预览面板要的前 1 MB，其余数字是字节数（对话里的预览小窗只要几 KB）
     const cut = Math.floor(Number(c.req.query("truncate")));
-    const { size, body } = streamChecked(info.path, info.text && cut > 0 ? (cut === 1 ? MAX_TEXT_BYTES : Math.min(cut, MAX_TEXT_BYTES)) : undefined);
-    return c.body(body, 200, { ...headers, "content-length": String(size) });
+    const { status, headers: about, body } = streamChecked(info.path, c.req.header("range"), info.text && cut > 0 ? (cut === 1 ? MAX_TEXT_BYTES : Math.min(cut, MAX_TEXT_BYTES)) : undefined);
+    return new Response(body, { status, headers: { ...headers, ...about } });
   });
 
   // 预览面板要的元数据：大小、修改时间、类型、是不是文本
