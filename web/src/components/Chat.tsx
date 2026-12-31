@@ -958,7 +958,7 @@ function FollowUpStrip({ items, group, prefix, onPick }: { items?: string[]; gro
     <ul className={`followup-strip${group ? " in-group" : ""}`} aria-label={t("推荐提问")}>
       {items.map((item) => (
         <li key={item}>
-          <button type="button" className="hob-chip" onClick={() => onPick(`${prefix ?? ""}${item}`)}>{item}</button>
+          <button type="button" className="followup-ask" onClick={() => onPick(`${prefix ?? ""}${item}`)}><Icon name="follow" size={13} /><span>{item}</span></button>
         </li>
       ))}
     </ul>

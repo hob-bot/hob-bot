@@ -3283,10 +3283,9 @@ svg.i {
 .followup-strip {
   align-self: flex-start;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
+  flex-direction: column;
   max-width: 548px;
-  margin: var(--sp-4) 0 0;
+  margin: var(--sp-3) 0 0;
   padding: 0;
   list-style: none;
   animation: followup-in 180ms ease both;
@@ -3300,7 +3299,19 @@ svg.i {
 .followup-strip.in-group { margin-left: 40px; }
 /* 手机上群消息不缩进（头像缩小放在名字前），推荐跟着气泡左对齐 */
 .mmsgs .followup-strip.in-group { margin-left: 0; }
-.followup-strip .hob-chip { max-width: 280px; }
+/* 没有底色，不像助手又说了一条 */
+.followup-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-align: left;
+}
+.followup-ask .i { flex: none; margin-top: 0.3em; color: var(--text3); }
+@media (hover: hover) { .followup-ask:hover, .followup-ask:hover .i { color: var(--text); } }
 @keyframes followup-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 .comp .pl {
   width: 34px;
@@ -13183,10 +13194,9 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .jd-comp .sendbtn.stop.confirming,
   .jd-comp .jd-stop-cancel { min-height: 44px; }
   :is(button, a, [role="button"]).hob-chip::after { inset: -7px 0; } /* 高 30 → 44，横向不外扩以免撑大 scrollWidth 并贴紧隔 4px 的相邻胶囊 */
-  /* 推荐提问保留纤细胶囊外观（~30px），加足行距与底部净空并用纵向 ::after 扩至 ≥44px 触高，两行及与底部待办条间不互侵（M01） */
-  .followup-strip { gap: var(--sp-7) var(--sp-3); padding-bottom: var(--sp-4); }
-  .followup-strip .hob-chip { min-height: 30px; }
-  .followup-strip .hob-chip::after { inset: -7px 0; }
+  /* 推荐提问一行就是一整块触区，不靠伪元素外扩（M01） */
+  .followup-ask { min-height: 44px; align-items: center; }
+  .followup-ask .i { margin-top: 0; }
   /* 取消引用改真实 44×44 占位（M01）；发送键上扩收回到间隙中线，避免压住取消引用 */
   .comp-quote-close { width: 44px; height: 44px; }
   .comp-quote-close::after { content: none; inset: auto; }
