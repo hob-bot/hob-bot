@@ -155,8 +155,8 @@ const IN_BACKGROUND = new Set(["computers.agent"]);
 const running = new Set<string>();
 
 export async function answerConfirmCard(runtime: HobRuntime, record: CardRecord, input: CardActionRequest): Promise<Answer> {
-  if (record.confirm!.action === LOGIN_SAVE) return runtime.loginSaves.answer(record, input);
-  if (record.confirm!.action === SECRET_USE) return runtime.secretUse.answer(record, input);
+  if (record.confirm!.action === LOGIN_SAVE && !record.confirm!.args.file) return runtime.loginSaves.answer(record, input);
+  if (record.confirm!.action === SECRET_USE || record.confirm!.action === LOGIN_SAVE) return runtime.secretUse.answer(record, input);
   const kind = (input.action as { kind?: unknown }).kind, title = record.card.header?.title ?? "";
   const buttonText = input.button_text || (kind === "confirm" ? t("确定") : t("取消")), result = { action: input.action, buttonText };
   if (kind === "cancel") return { status: 200, body: { card: await finish(runtime, record, `用户没有同意「${title}」，什么都没有做。`, { result }) } };

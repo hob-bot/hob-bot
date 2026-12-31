@@ -3389,8 +3389,8 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     return postCard(c, c.req.param("id"));
   });
   app.patch("/api/cards/:id/values", (c) => patchCard(c, c.req.param("id")));
-  app.post("/api/cards/:id/password", (c) => {
-    const password = runtime.loginSaves.password(c.req.param("id"));
+  app.post("/api/cards/:id/password", async (c) => {
+    const id = c.req.param("id"), password = runtime.loginSaves.password(id) ?? await runtime.secretUse.made(id);
     c.header("cache-control", "no-store");
     return password === undefined ? c.json({ error: t("卡片不存在") }, 404) : c.json({ password });
   });

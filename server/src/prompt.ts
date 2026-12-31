@@ -415,8 +415,8 @@ const SCRIPT_TOOLS_LINE = "在 Hob 这边运行的 node 脚本可以用全局对
  * 云桌面里的命令没有这份凭据：那里的浏览器开着外面的网页，被攻破时不该连带拿到插件。
  */
 const SCRIPT_TOOLS_ELSEWHERE = "在用户的电脑上运行的脚本也能用，运行时写 node --import \"$HOB_TOOLS_PRELOAD\" 脚本.mjs（PowerShell 里写 $env:HOB_TOOLS_PRELOAD），那边的 Node.js 要 20.6 或更高。云桌面里的脚本不能用，要用到 tools 的放在 Hob 这边运行。";
-/** 用户手里的密钥怎么拿：不提的话，模型会请用户把它发在对话里 */
-const SECRETS_LINE = "命令或配置文件要用到用户的密钥、令牌、密码、私钥，用 use_secret 取：存过的直接拿到，没存过的由用户在卡片上填。用户说了在他手上的，或者工作目录和环境变量里没有现成的，就直接取，到别处翻找既慢，也容易拿错。让用户发在对话里的话，它会一直留在记录里，也会随每一轮发给模型。随机生成就行的、本地测试用的，自己定一个。";
+/** 用户手里的密钥怎么拿，自己生成的放哪里：不提的话，模型会请用户把它发在对话里，或者把自己定的密码写在回复里 */
+const SECRETS_LINE = "命令或配置文件要用到用户的密钥、令牌、密码、私钥，用 use_secret 取：存过的直接拿到，没存过的由用户在卡片上填。用户说了在他手上的，或者工作目录和环境变量里没有现成的，就直接取，到别处翻找既慢，也容易拿错。让用户发在对话里的话，它会一直留在记录里，也会随每一轮发给模型。随机生成就行的、本地测试用的，自己定一个。自己定的以后还要登录、还要配到别处的，用 save_secret 存进密码库：值就在你手里，存好以后你、别的助手和 Hob 的设置都能按名字取用，不用让用户去找出来再抄一遍。";
 const scriptToolsLine = (settings: Pick<PromptSettings, "computers">) => settings.computers?.length ? `${SCRIPT_TOOLS_LINE}${SCRIPT_TOOLS_ELSEWHERE}` : SCRIPT_TOOLS_LINE;
 
 export function buildSystemPrompt(store: Store, assistantId: string, settings: PromptSettings): string {

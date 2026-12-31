@@ -2,7 +2,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Place } from "../../shared/types.ts";
 import type { HobRuntime } from "./runtime.ts";
 
-const CONTACT = new Set(["ask_user", "send_file", "send_to_channel", "request_secret", "use_secret", "request_app_secrets", "install_market_app", "connect_computer", "connect_channel", "login", "fill_new_password", "save_2fa_secret", "add_passkey"]);
+const CONTACT = new Set(["ask_user", "send_file", "send_to_channel", "request_secret", "use_secret", "save_secret", "request_app_secrets", "install_market_app", "connect_computer", "connect_channel", "login", "fill_new_password", "save_2fa_secret", "add_passkey"]);
 const TASK_WORK = new Set(["bash", "browser", "run-code", "report"]);
 
 export function proactiveContactReason(runtime: HobRuntime, assistantId: string, place?: Place, jobId?: string): string | undefined {

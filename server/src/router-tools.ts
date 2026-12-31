@@ -42,7 +42,7 @@ import { ensureFacePicture } from "./avatar-auto.ts";
 import { assistantForPlace, defaultWorkRef, jobModel, noteOf, thinkingLevelsOf, usableRefs } from "./models.ts";
 import { overviewTool } from "./overview.ts";
 import { appTools } from "./apps-tools.ts";
-import { useSecretTool } from "./secret-use.ts";
+import { secretTools } from "./secret-use.ts";
 import { searchTools } from "./search.ts";
 import { searchPluginsTool } from "./search-plugins.ts";
 import { searchMarketAppsTool } from "./search-market-apps.ts";
@@ -1570,7 +1570,7 @@ export function buildRouterTools(
     return { files };
   };
 
-  if (assistant().abilities?.exec !== false) tools.push(...appTools(runtime, assistantId, place, cwd, undefined, boundComputer), useSecretTool(runtime, assistantId, place, boundComputer ? { bound: boundComputer } : {}));
+  if (assistant().abilities?.exec !== false) tools.push(...appTools(runtime, assistantId, place, cwd, undefined, boundComputer), ...secretTools(runtime, assistantId, place, boundComputer ? { bound: boundComputer } : {}));
 
   {
     tools.push(

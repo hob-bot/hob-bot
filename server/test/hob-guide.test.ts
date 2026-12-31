@@ -19,6 +19,7 @@ import { searchTools } from "../src/search.ts";
 import { hobBuiltinSkillFile, hobBuiltinSkillsDir, visibleSkills } from "../src/skills.ts";
 import { installPluginZip } from "../src/avatar-series-plugin.ts";
 import { pluginToolsForAssistant } from "../src/plugin-host.ts";
+import { appScriptTools } from "../src/apps-tools.ts";
 import { buildZip } from "../src/zip.ts";
 import { makeHob, waitFor } from "./helpers.ts";
 
@@ -26,7 +27,7 @@ const GUIDE_DIR = join(hobBuiltinSkillsDir(), "hob-guide");
 const REFERENCES_DIR = join(GUIDE_DIR, "references");
 
 /** 文档中以反引号出现的非工具名下划线标识符（如工具参数名 prop_art）。 */
-const KNOWN_NON_TOOL_TOKENS = new Set(["prop_art", "messaging_postbacks", "group_add"]);
+const KNOWN_NON_TOOL_TOKENS = new Set(["prop_art", "proxy_secret", "messaging_postbacks", "group_add"]);
 
 const REQUIRED_SECTIONS = ["## 是什么", "## 在哪", "## 怎么用", "## 助手能代办什么", "## 常见情况"];
 
@@ -221,6 +222,7 @@ describe("自带技能 hob-guide", () => {
         ...searchTools(hob.home, () => [{ name: "searxng", enabled: true, baseUrl: "http://127.0.0.1:8888" }]).map((t) => t.name),
         ...STATIC_KIOKU_TOOLS.map((t) => t.name),
         READ_TOOL_OUTPUT_TOOL_NAME,
+        ...(await appScriptTools(hob.runtime, { id: "demo", assistantId: "hob", dir: hob.home } as never)).map((t) => t.name),
       ]);
       await desktopSession.dispose();
 

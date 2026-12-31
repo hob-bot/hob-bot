@@ -60,7 +60,7 @@ export class LoginSaves {
 
   /** 重启以后密码已经不在了，上次没答的卡不能再点 */
   start(): void {
-    for (const card of openCards(this.runtime)) if (card.confirm?.action === LOGIN_SAVE) this.expire(card);
+    for (const card of openCards(this.runtime)) if (card.confirm?.action === LOGIN_SAVE && !card.confirm.args.file) this.expire(card);
   }
 
   stop(): void {

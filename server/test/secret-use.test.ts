@@ -1,11 +1,14 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SECRET_USE } from "../../shared/cards.ts";
+import { LOGIN_SAVE, SECRET_USE } from "../../shared/cards.ts";
 import type { CardRecord } from "../../shared/types.ts";
 import { answerCard, saveCardValues } from "../src/actions.ts";
 import { readLoginAuto, removeLoginAuto } from "../src/login-auto.ts";
 import { hideGivenSecrets } from "../src/secret-mask.ts";
-import { useSecretTool } from "../src/secret-use.ts";
+import { saveSecretTool, useSecretTool } from "../src/secret-use.ts";
+import { readSecrets } from "../src/secrets.ts";
+import { buildSettingsTools } from "../src/settings-tools.ts";
 import { call as toolCall, makeHob, text, type TestHob } from "./helpers.ts";
 
 type Entry = { id: string; name: string; username: string; password: string; uris: string[] };
@@ -28,8 +31,8 @@ describe("取用密钥", () => {
   });
   afterEach(() => { vi.restoreAllMocks(); hob.close(); });
 
-  const call = async (params: object, assistant = "hob") => {
-    const result = await useSecretTool(hob.runtime, assistant, undefined).execute("1", { reason: "推送代码", ...params } as never, undefined as never, undefined as never, undefined as never) as { content: { text: string }[]; isError?: boolean; terminate?: boolean };
+  const call = async (params: object, assistant = "hob", make = useSecretTool) => {
+    const result = await make(hob.runtime, assistant, undefined).execute("1", { reason: "推送代码", ...params } as never, undefined as never, undefined as never, undefined as never) as { content: { text: string }[]; isError?: boolean; terminate?: boolean };
     return { ...result, text: result.content[0]!.text };
   };
   const card = () => hob.runtime.store.cards().find((item) => item.status === "open" && item.confirm?.action === SECRET_USE)!;
@@ -113,6 +116,58 @@ describe("取用密钥", () => {
     expect(JSON.stringify(card())).not.toContain(VALUE);
     await press("confirm", { secret: "BEGIN\r\nabc\r\nEND\r\n" });
     expect(readFileSync(JSON.parse(JSON.stringify(hob.runtime.secretUse["files"]())).at(-1).path, "utf8")).toBe("BEGIN\nabc\nEND\n");
+  });
+
+  it("助手自己生成的：出一张卡，用户看过点保存才存；之后按名字用，设置也能直接取", async () => {
+    const { runtime } = hob, file = join(runtime.home, "made"), made = () => runtime.store.cards().find((item) => item.status === "open" && item.confirm?.action === LOGIN_SAVE)!;
+    const keep = (params: object) => call({ name: "图床管理员", file, ...params }, "hob", saveSecretTool);
+    const answer = async (kind: string, form_value?: object) => {
+      hob.faux.setResponses([text("好。")]);
+      const done = await answerCard(runtime, made().id, { action: { kind }, ...(form_value ? { form_value } : {}) } as never) as { body: { card: CardRecord } };
+      await runtime.router.waitIdle("hob");
+      return done.body.card;
+    };
+    const fill = async () => (await buildSettingsTools(runtime, "hob", undefined, { primary: true }).find((tool) => tool.name === "request_secret")!.execute("1", { area: "search", field: "key:tavily", reason: "搜索", from: "图床管理员" } as never, undefined as never, undefined as never, undefined as never)) as { content: { text: string }[]; isError?: boolean };
+
+    expect((await keep({})).isError).toBe(true);
+    writeFileSync(file, `${VALUE}\n`);
+    const asked = await keep({ account: "admin" });
+    expect(asked).not.toHaveProperty("terminate");
+    expect(asked.isError).toBeUndefined();
+    expect(items).toEqual([]);
+    expect(JSON.stringify(made())).toContain("由「Hob」生成");
+    expect(JSON.stringify(runtime.store.cards()) + asked.text).not.toContain(VALUE);
+    expect(await runtime.secretUse.made(made().id)).toBe(VALUE);
+    expect((await keep({})).text).toContain("已经有一张");
+    expect((await fill()).content[0]!.text).toContain("还在等用户处理");
+    // Hob 重启以后还能点，这时从文件读
+    runtime.loginSaves.start();
+    runtime.secretUse["values"].clear();
+    expect(await runtime.secretUse.made(made().id)).toBe(VALUE);
+    expect(await answer("confirm", { username: "admin" })).toMatchObject({ status: "done", result: { buttonText: "已保存" } });
+    expect(items).toMatchObject([{ name: "图床管理员", username: "admin", password: VALUE, uris: [] }]);
+    expect((await call({ name: "图床管理员" })).text).toContain("账号是 admin");
+    const filled = await fill();
+    expect(filled.isError).toBeUndefined();
+    expect(JSON.stringify(filled)).not.toContain(VALUE);
+    expect(JSON.stringify(readSecrets(runtime.home))).toContain(VALUE);
+
+    // 换过的值更新同一条；用户改过以他填的为准；文件没了说清楚；不保存就不动
+    writeFileSync(file, "second-value-222");
+    await keep({});
+    expect(made().card.header!.title).toBe("更新「图床管理员」？");
+    // 文件先被清掉也能存；重启过又没有文件，才请用户填
+    rmSync(file);
+    expect(await runtime.secretUse.made(made().id)).toBe("second-value-222");
+    runtime.secretUse["values"].clear();
+    expect(JSON.stringify(await answer("confirm", { username: "admin" }))).toContain("读不到生成的内容");
+    await answer("confirm", { username: "root", password: "typed-value-333" });
+    expect(items).toMatchObject([{ username: "root", password: "typed-value-333" }]);
+    writeFileSync(file, "BEGIN\nabc\nEND\n");
+    await keep({ name: "主机私钥" });
+    expect(await runtime.secretUse.made(made().id)).toBeUndefined();
+    await answer("cancel");
+    expect(items).toHaveLength(1);
   });
 
   it("命令输出带出来的值，模型看到的是抹掉的", async () => {

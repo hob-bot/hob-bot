@@ -133,6 +133,7 @@ export function activityLabel(
     case "update_settings": labelText = t("修改设置"); break;
     case "request_secret": labelText = t("请求填写密钥"); break;
     case "use_secret": labelText = t("取用密钥"); break;
+    case "save_secret": labelText = t("保存密钥"); break;
     case "connect_computer": labelText = t("准备接入电脑"); break;
     case "connect_channel": labelText = t("准备接入聊天渠道"); break;
     case "search_market_apps": labelText = withValue(t("搜索市场应用"), value("query")); break;

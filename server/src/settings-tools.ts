@@ -4,12 +4,14 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { t } from "../../shared/i18n.ts";
 import type { CardRecord, Place } from "../../shared/types.ts";
 import { newId } from "./ids.ts";
+import { hideSecrets } from "./login.ts";
 import { placeFields } from "./place.ts";
 import type { HobRuntime } from "./runtime.ts";
 import {
   listSettingsAreas,
   readSettingsArea,
   resolveSecretField,
+  saveSecretField,
   updateSettingsArea,
   type SettingsAreaContext,
 } from "./settings-areas.ts";
@@ -204,13 +206,14 @@ export function buildSettingsTools(
     {
       name: "request_secret",
       label: "请求填写密钥",
-      description: "请用户填一个密钥、令牌或密码：对话里出一张卡，用户在卡上填，Hob 直接存好，你看不到这个值，只会收到填没填好。",
+      description: "请用户填一个密钥、令牌或密码：对话里出一张卡，用户在卡上填，Hob 直接存好，你看不到这个值，只会收到填没填好。密码库里已经有的，写上 from，Hob 直接取来存好，不用请用户填。",
       parameters: Type.Object({
         area: Type.String({ description: "哪一块设置的 id" }),
         field: Type.String({ description: "要填的是哪一项，照 show_settings 返回的名字" }),
         reason: Type.String({ description: "一句话告诉用户为什么要填、去哪拿" }),
+        from: Type.Optional(Type.String({ description: "密码库里那一条的名字，save_secret 存过或 use_secret 取过的。填了就不出卡片" })),
       }),
-      execute: async (_id, params: { area?: unknown; field?: unknown; reason?: unknown }) => {
+      execute: async (_id, params: { area?: unknown; field?: unknown; reason?: unknown; from?: unknown }) => {
         const area = typeof params.area === "string" ? params.area.trim() : "";
         const field = typeof params.field === "string" ? params.field.trim() : "";
         const reason = typeof params.reason === "string" ? params.reason.trim() : "";
@@ -219,6 +222,13 @@ export function buildSettingsTools(
         }
         try {
           const resolved = await resolveSecretField(ctx, area, field);
+          const from = typeof params.from === "string" ? params.from.trim() : "";
+          if (from) {
+            const login = await runtime.secretUse.take(assistantId, place, from), value = resolved.inputKind === "credentials" ? JSON.stringify(login) : login.password;
+            const saved = await saveSecretField(ctx, resolved.area.id, resolved.field, value).catch((error) => { throw new Error(hideSecrets(error, [login.password, login.username])); });
+            await runtime.router.addItem(assistantId, { kind: "note", icon: "info", text: formatSettingsChangedNote([saved.label]) }, place);
+            return ok(`已用密码库里的「${from}」填好「${saved.label}」。${saved.testResult ?? ""}`);
+          }
           const formElements = resolved.inputKind === "credentials"
             ? [
                 {
