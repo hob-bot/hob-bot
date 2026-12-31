@@ -4,7 +4,7 @@ description: 用 browser 工具操作云桌面里的网页之前读：命令怎�
 metadata:
   title: 浏览器操作
   requires: exec
-  checked: 2026-12-30 15:50
+  checked: 2026-12-31 09:45
   sources: node_modules/playwright-core/lib/tools/skills/playwright-cli/SKILL.md server/src/playwright-cli.ts server/src/browser-tool.ts server/src/local-desktop.ts
 ---
 
@@ -27,6 +27,13 @@ async page => {
   await page.getByRef('e15').click();
   return { submitted: true };
 }
+```
+
+刚打开或刚跳转的页面，头几秒常常是过渡画面：还在加载、还在跳转、还在做检查，后面才是要用的内容。快照里只有「请稍候」这一类文字时，等一会儿再看，十几秒里多半会自己往前走：
+
+```
+run-code "async page => { await page.waitForTimeout(8000); }"
+snapshot
 ```
 
 页面改变后，重新 snapshot 再规划下一轮。ref 属于它出现的那张快照；如果页面导航、列表刷新或操作报 ref 找不到，先重新 snapshot，再从新的 ref 继续。不要用猜出来的选择器反复尝试，因为这会把一次明确的失败变成长时间等待。

@@ -506,7 +506,9 @@ export interface PasswordView extends PluginLoginView {
   /** 在「最近删除」里：什么时候删的；满 30 天真的删掉 */
   deletedAt?: Iso;
 }
-export interface PasswordsView { logins: PasswordView[]; deleted: PasswordView[]; folders: string[] }
+/** 用别家账号登录过的网站，没有密码。hosts 是网站，第一个给界面看；via 是哪一家（主机名）；username 没认出来就没有。 */
+export interface SignIn { id: string; hosts: string[]; via: string; username?: string; at: Iso }
+export interface PasswordsView { logins: PasswordView[]; deleted: PasswordView[]; folders: string[]; signIns?: SignIn[] }
 /** 打开一条时才取。history 是换下来的旧密码，新的在前。通行密钥的私钥不给界面。 */
 export interface PasswordSecret { username: string; password: string; totp?: string; notes?: string; history: { password: string; replacedAt: Iso }[] }
 /** 当前的两步验证码，到 expiresAt 为止有效；period 是一轮多少秒 */

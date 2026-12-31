@@ -60,11 +60,11 @@ describe("通行密钥页：存了通行密钥、插件开了「使用通行密�
     },
   }) as any;
 
-  it("开关关着：页面上没有账号密码框、登录存了通行密钥 → 自己登录卡，卡上和回模型的那句都说清开关在哪，不让人白找登录框", async () => {
+  it("开关关着：不出卡，告诉助手存着通行密钥、开关在哪，先看页面上有没有别的方式", async () => {
     const hob = makeHob();
     try {
       const prepared = await decideLogin(makeRuntime(hob), "hob", "passkey.example.org", undefined, page("https://passkey.example.org/login"), {action:"passkey"});
-      expect(prepared).toMatchObject({kind:"self",detail:expect.stringContaining("使用通行密钥")});
+      expect(prepared).toMatchObject({kind:"message",text:expect.stringMatching(/「设置 → 密码 → 使用通行密钥」[^]*别的方式/)});
     } finally { hob.close(); }
   });
 
@@ -89,7 +89,7 @@ describe("通行密钥页：存了通行密钥、插件开了「使用通行密�
     } finally { hob.close(); }
   });
 
-  it("登录没存通行密钥：隐式触发时不走这条路（照旧回「没有账号密码框」），助手明说 passkey 时自己登录卡并指路 add_passkey", async () => {
+  it("登录没存通行密钥：隐式触发时不走这条路（照旧回「没有账号密码框」），助手明说 passkey 时说清没存", async () => {
     const hob = makeHob();
     try {
       const implicit = await decideLogin(makeRuntime(hob, { usesPasskeys: true, logins: [logins[1]] }), "hob", "passkey.example.org", undefined, page("https://passkey.example.org/login"));
@@ -97,7 +97,7 @@ describe("通行密钥页：存了通行密钥、插件开了「使用通行密�
       if (implicit.kind !== "message") throw new Error("unreachable");
       expect(implicit.text).toContain("check_action");
       const explicit = await decideLogin(makeRuntime(hob, { usesPasskeys: true, logins: [logins[1]] }), "hob", "passkey.example.org", undefined, page("https://passkey.example.org/login"), { action:"passkey" });
-      expect(explicit).toMatchObject({kind:"self",detail:expect.stringContaining("通行密钥")});
+      expect(explicit).toMatchObject({kind:"message",text:expect.stringContaining("通行密钥")});
     } finally { hob.close(); }
   });
 
@@ -206,7 +206,7 @@ describe("login safety boundaries", () => {
       const tool = buildRouterTools(hob.runtime, "hob").find((tool) => tool.name === "login")!;
       expect(tool).toBeDefined();
       expect(tool.parameters.properties).toEqual({ site: expect.anything(), reason: expect.anything() });
-      expect(tool.description).toBe("请用户在云桌面里登录一个网站：会出一张卡，用户登录完会告诉你；共享登录屏幕之间共用登录态，独立登录屏幕各自单独保存。site 写哪个网站，reason 一句话写为什么要登录。");
+      expect(tool.description).toBe("要填密码的网站，请用户在云桌面里登录：会出一张卡，用户登录完会告诉你；共享登录屏幕之间共用登录态，独立登录屏幕各自单独保存。site 写哪个网站，reason 一句话写为什么要登录。");
       expect(buildRouterTools(hob.runtime, "hob").some((tool) => tool.name === "login")).toBe(true);
     } finally { hob.close(); }
   });
@@ -429,11 +429,11 @@ describe("验证码页：存了两步验证密钥、插件开了代填才由 Hob
     },
   }) as any;
 
-  it("开关关着：请用户自己填，原因里说在哪个插件的设置里开", async () => {
+  it("开关关着：不出卡，告诉助手开关在哪", async () => {
     const hob = makeHob();
     try {
       const prepared = await decideLogin(makeRuntime(hob), "hob", "bank.example.org", undefined, otpPage("http://bank.example.org/verify"), {action:"totp"});
-      expect(prepared).toMatchObject({kind:"self",detail:expect.stringContaining("代填两步验证码")});
+      expect(prepared).toMatchObject({kind:"message",text:expect.stringContaining("「设置 → 密码 → 代填两步验证码」")});
       expect(JSON.stringify(prepared)).not.toContain(TOTP);
     } finally { hob.close(); }
   });
@@ -452,9 +452,9 @@ describe("验证码页：存了两步验证密钥、插件开了代填才由 Hob
     const hob = makeHob();
     try {
       const noSecret = await decideLogin(makeRuntime(hob, { fillsTotp: true, logins: [logins[1]] }), "hob", "bank.example.org", undefined, otpPage("http://bank.example.org/verify"), {action:"totp"});
-      expect(noSecret).toMatchObject({kind:"self",detail:expect.stringContaining("没有存两步验证密钥")});
+      expect(noSecret).toMatchObject({kind:"message",text:expect.stringContaining("没有存两步验证密钥")});
       const none = await decideLogin(makeRuntime(hob, { fillsTotp: true, logins: [] }), "hob", "bank.example.org", undefined, otpPage("http://bank.example.org/verify"), {action:"totp"});
-      expect(none).toMatchObject({kind:"self",detail:expect.stringContaining("没有保存")});
+      expect(none).toMatchObject({kind:"message",text:expect.stringContaining("密码库里没有")});
       const mismatch = await decideLogin(makeRuntime(hob, { fillsTotp: true }), "hob", "bank.example.org", undefined, otpPage("http://bank-example.net.verify-login.io/verify"), {action:"totp"});
       expect(mismatch.kind).toBe("mismatch");
     } finally { hob.close(); }

@@ -25,6 +25,7 @@ import {
   type CredentialQueryOptions,
   type CredentialQueryResult,
 } from "./login-credentials.ts";
+import { signInFor } from "./sign-ins.ts";
 import {
   buildPasskeySettlement,
   cancelLoginFlowsForScreen,
@@ -82,9 +83,9 @@ export function loginParameters(credentials: boolean) {
     form: ref, usernameField: ref, codeField: ref, submitter: ref, submit: Type.Optional(Type.Boolean()),
   } : {}) });
 }
-export const LOGIN_DESCRIPTION = "登录已打开的云桌面网站。site 填目标网址，reason 写用途，account 可指定账号。用户在对话里给了密码的，填进 account 和 password，直接用它登录，账号和密码分两页的两次都填；没给就留空，由 Hob 从密码库取，或出卡请用户填。action 默认 inspect 只看脱敏结构，password 填账号或密码，totp 填验证器码，password_totp 同页填两者，passkey 挂通行密钥，self 请本人操作。多表单填 form，多按钮填 submitter，无标记账号或验证码框填 usernameField 或 codeField，均用本次快照中的 ref。submit 默认对原生安全 POST 表单按批准范围提交，现代 SPA / 无 <form> 等非原生提交表单仅安全填写（由你点击登录按钮），false 仅填写。做法见技能「登录网站」（hob-login）。";
+export const LOGIN_DESCRIPTION = "登录已打开的云桌面网站。site 填目标网址，reason 写用途，account 可指定账号。用户在对话里给了密码的，填进 account 和 password，直接用它登录，账号和密码分两页的两次都填；没给就留空，由 Hob 从密码库取，或出卡请用户填。action 默认 inspect，看页面的脱敏结构和密码库里这个网站存了哪些账号，password 填账号或密码，totp 填验证器码，password_totp 同页填两者，passkey 挂通行密钥，self 在用户说要自己登录时出卡。多表单填 form，多按钮填 submitter，无标记账号或验证码框填 usernameField 或 codeField，均用本次快照中的 ref。submit 默认对原生安全 POST 表单按批准范围提交，现代 SPA / 无 <form> 等非原生提交表单仅安全填写（由你点击登录按钮），false 仅填写。做法见技能「登录网站」（hob-login）。";
 /** 没有凭据插件时的说明：只请用户自己登录。 */
-export const LOGIN_DESCRIPTION_PLAIN = "请用户在云桌面里登录一个网站：会出一张卡，用户登录完会告诉你；共享登录屏幕之间共用登录态，独立登录屏幕各自单独保存。site 写哪个网站，reason 一句话写为什么要登录。";
+export const LOGIN_DESCRIPTION_PLAIN = "要填密码的网站，请用户在云桌面里登录：会出一张卡，用户登录完会告诉你；共享登录屏幕之间共用登录态，独立登录屏幕各自单独保存。site 写哪个网站，reason 一句话写为什么要登录。";
 
 export type LoginPreparation =
   | { kind: "message"; text: string }
@@ -325,6 +326,9 @@ function providerNamesOf(candidates: FillLoginCandidate[]): string {
   return [...new Set(candidates.map((candidate) => candidate.providerName))].join("、");
 }
 
+/** 代填两步验证码、使用通行密钥这两个开关在界面哪里：自带密码库在设置里，别的在插件页 */
+const switchPlace = (c: FillLoginCandidate): string => c.provider === "vault" ? "设置 → 密码" : `插件 → ${c.providerName}`;
+
 /** 存了几条登录却说不清填哪条时回给模型的几种原因（验证码页用）。 */
 function savedHostsOf(candidates: FillLoginCandidate[]): string {
   return [...new Set(candidates.flatMap((candidate) => candidate.uris.map((entry) => displayHostOf(credentialUriText(entry)) ?? credentialUriText(entry)).filter(Boolean)))].join("、");
@@ -408,8 +412,19 @@ export async function prepareLogin(
   const {form,usernameField,codeField,submitter,submit} = options;
   target.targetBinding = {form,usernameField,codeField,submitter,fillOnly:submit===false};
   const info = await inspectCurrentPage(runtime,assistantId,target,site);
-  if (!options.password && (!options.action || options.action === "inspect")) return {kind:"message", text:describePage(info)+"。读页面确认用途后指定 action，引用上面的表单和字段。"};
+  if (!options.password && (!options.action || options.action === "inspect")) return {kind:"message", text:`${describePage(info)}。${await savedHere(runtime, assistantId, site, info, screenId, options)}要填表单的，读页面确认用途后指定 action，引用上面的表单和字段。`};
   return decideLogin(runtime, assistantId, site, account, info, { ...options, ...(options.password ? { action: "password" } : {}), screenId });
+}
+
+/** 密码库里这个网站存了哪些账号、各存了什么：只报事实，走哪种方式由助手看着页面定 */
+async function savedHere(runtime: HobRuntime, assistantId: string, site: string, info: PageInfo, screenId: string, options: LoginDecisionOptions): Promise<string> {
+  if (!info.host) return "";
+  const host = displayHostOf(info.url) ?? info.host;
+  const last = signInFor(runtime.home, host), before = last ? `上次登录 ${host} 用的是 ${last.via} 的账号${last.username ? ` ${last.username}` : ""}。` : "";
+  const query = await querySiteCredentials(runtime, assistantId, site, undefined, info, { screenId, isolated: isIsolatedScreen(runtime, screenId), ...(options.providerId ? { providerId: options.providerId } : {}), ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}) });
+  if (!query.matched.length) return before + (query.hasUnavailableProviders || query.completeness === "unknown" ? summarizeQueryFailure(host, query) : `密码库里没有 ${host} 的登录，填密码得请用户来填；页面上能用别家账号登录的，先试那个。`);
+  const saved = query.matched.slice(0, 10).map((c) => `${c.username || c.name}（${[c.hasPassword !== false && "密码", c.hasTotp && "两步验证密钥", c.hasPasskey && "通行密钥"].filter(Boolean).join("、") || "没有密码"}）`);
+  return appendUnavailableNote(`${before}密码库里 ${host} 的登录：${saved.join("；")}${query.matched.length > saved.length ? `，另有 ${query.matched.length - saved.length} 个` : ""}。`, query);
 }
 
 /** 看过页面以后的决定。读页面那一步在 prepareLogin 里，这里直接给页面信息，测试不用真浏览器。 */
@@ -463,7 +478,6 @@ export async function decideLogin(
   const query = await querySiteCredentials(runtime,assistantId,site,account,info,{...queryBase,intent:passkey?"passkey":totp?"totp":"password"});
   target.assertScreenUnchanged?.();
   if (query.requestedProviderFailure) return {kind:"failed",text:summarizeRequestedProviderFailure(query.requestedProviderFailure,query.alternativeProviders)};
-  const handoff = (detail: string): LoginPreparation => ({ kind: "self", title: selfTitle(siteHost), detail });
   const {candidates,matched} = query;
   // 用户刚在卡上填过这个网站，分两页的登录填到第二页了：还没存进密码库，直接用他填的
   const typed = action === "password" && !matched.length ? runtime.loginSaves.typed(screenId, info.url) : undefined;
@@ -474,7 +488,7 @@ export async function decideLogin(
     if (query.hasUnavailableProviders || query.completeness === "unknown") return {kind:"failed",text:summarizeQueryFailure(siteHost,query)};
     const disabled = secretDisabledQueriedProviders(query);
     if (disabled.length) return {kind:"failed",text:disabled.join("、")+" 的凭据读取工具已关闭。"};
-    if (passkey || totp) return handoff(t("密码管理器里没有保存这个网站的登录，请在云桌面里完成验证。"));
+    if (passkey || totp) return {kind:"message",text:`密码库里没有 ${siteHost} 的登录，填不了${passkey?"通行密钥":"两步验证码"}。看看页面上有没有别的方式。`};
   const providers = entryProviders(runtime, assistantId, options.providerId);
   const canAutoSubmit = !passkey && options.submit !== false && info.submitMode === "native";
   if (providers.length) {
@@ -493,13 +507,13 @@ export async function decideLogin(
       const detail = matched.map(c => {
         const provider = c.providerName;
         if (passkey) return c.hasPasskey
-          ? t("{provider} 存有通行密钥，但未开启「插件 → {provider} → 使用通行密钥」。", { provider })
-          : t("{provider} 没有存通行密钥。", { provider });
-        if (!c.hasTotp) return t("{provider} 没有存两步验证密钥。", { provider });
-        if (!runtime.plugins.fillsTotp(c.provider)) return t("{provider} 存有两步验证密钥，但未开启「插件 → {provider} → 代填两步验证码」。", { provider });
-        return t("{provider} 的这条登录没有可用的密码。", { provider });
+          ? `${provider} 存有通行密钥，但「${switchPlace(c)} → 使用通行密钥」没有打开。`
+          : `${provider} 没有存通行密钥。`;
+        if (!c.hasTotp) return `${provider} 没有存两步验证密钥。`;
+        if (!runtime.plugins.fillsTotp(c.provider)) return `${provider} 存有两步验证密钥，但「${switchPlace(c)} → 代填两步验证码」没有打开。`;
+        return `${provider} 的这条登录没有可用的密码。`;
       });
-      return handoff(appendUnavailableNote([...new Set(detail)].join("") + t("请在云桌面里完成验证。"), query));
+      return {kind:"message",text:appendUnavailableNote([...new Set(detail)].join("")+"看看页面上有没有别的方式。",query)};
     }
     const why = disabled.length ? "凭据读取工具已关闭" : "没有可用的密码";
     return {kind:"message",text:appendUnavailableNote(names+"："+why+"。检查插件设置和其他登录方式。",query)};

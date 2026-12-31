@@ -988,14 +988,13 @@ describe("B+C 组合回归：未配置 / 读取关闭 / 锁定 / 通行密钥无
     expect(decision.text).toContain("TempBW");
     expect(decision.text).toContain("已锁定");
 
-    // 对照：TempBW 恢复正常且确实无记录时，交接卡说明未保存。
+    // 对照：TempBW 恢复正常且确实无记录时，告诉助手没有保存，让它换别的方式。
     installFakeBitwarden(hob, { id: "temp-bw", displayName: "TempBW", mode: "ok", logins: [] });
     await host.reload("temp-bw");
     const healthyDecision = await decideLogin(hob.runtime, "hob", "http://phish.example.test/passkey-only", undefined, passkeyOnlyPage,{action:"passkey"});
-    expect(healthyDecision.kind).toBe("self");
-    if (healthyDecision.kind !== "self") throw new Error("unreachable");
-    expect(healthyDecision.detail).toContain("没有保存");
-    expect(healthyDecision.detail).not.toContain("已锁定");
+    if (healthyDecision.kind !== "message") throw new Error(healthyDecision.kind);
+    expect(healthyDecision.text).toContain("密码库里没有");
+    expect(healthyDecision.text).not.toContain("已锁定");
   });
 
   it("selectEntryProviders 按 显式指定 > general.passwordsSaveTo > 自带 vault 排序，并在设定插件不可用时回退 vault", async () => {

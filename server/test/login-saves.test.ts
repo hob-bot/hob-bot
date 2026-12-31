@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOGIN_SAVE } from "../../shared/cards.ts";
 import type { CardRecord } from "../../shared/types.ts";
 import { answerCard, saveCardValues } from "../src/actions.ts";
+import { forgetSignIn, signInFor, signIns } from "../src/sign-ins.ts";
 import { makeHob, text, type TestHob } from "./helpers.ts";
 
 type Entry = { id: string; name: string; username: string; password: string; uris: string[]; notes?: string };
@@ -186,6 +187,34 @@ it("两个话题用着同一块屏幕，一个还挂着登录卡：保存卡出�
     await runtime.loginSaves.seen(login());
     expect(add.mock.calls[0]![2]).toEqual({ topicId: "tp-now" });
   } finally { vi.restoreAllMocks(); hob.close(); }
+});
+
+describe("用别家账号登录过的网站", () => {
+  let hob: TestHob;
+  beforeEach(() => { hob = makeHob({}, { memory: "off" }); });
+  afterEach(() => { vi.restoreAllMocks(); hob.close(); });
+  const via = (extra: object = {}) => ({ screen: "hob", url: "https://notes.example.com/login", hosts: ["notes.example.com", "app.notes.example.com"], via: "id.example.org", username: "lin@example.com", password: "", ...extra });
+  const seen = (extra?: object) => hob.runtime.loginSaves.seen(via(extra));
+
+  it("记下哪一家、哪个账号，不出卡；同一个网站只留最近一次，认不出账号的沿用上次的", async () => {
+    await seen();
+    expect(openCards(hob)).toEqual([]);
+    expect(signInFor(hob.home, "www.notes.example.com")).toMatchObject({ via: "id.example.org", username: "lin@example.com" });
+    await seen({ hosts: ["app.notes.example.com"], username: undefined });
+    expect(signIns(hob.home)).toMatchObject([{ hosts: ["app.notes.example.com"], username: "lin@example.com" }]);
+    await seen({ via: "git.example.org", username: undefined });
+    expect(signIns(hob.home)).toHaveLength(1);
+    expect(signIns(hob.home)[0]).toMatchObject({ via: "git.example.org" });
+    expect(signIns(hob.home)[0]).not.toHaveProperty("username");
+    forgetSignIn(hob.home, signIns(hob.home)[0]!.id);
+    expect(signInFor(hob.home, "notes.example.com")).toBeUndefined();
+  });
+
+  it("独立登录的屏幕不记", async () => {
+    vi.spyOn(hob.runtime.desktopScreens, "resolve").mockReturnValue({ id: "sc-x", assistantId: "hob", loginIsolation: "isolated" } as never);
+    await seen({ screen: "sc-x" });
+    expect(signIns(hob.home)).toEqual([]);
+  });
 });
 
 describe("以前两个密码库一起开着的", () => {

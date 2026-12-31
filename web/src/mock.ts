@@ -108,7 +108,7 @@ import agyCliIcon from "./mock-plugins/agy-cli.svg?url";
 import emailManifest from "./mock-plugins/email.json";
 import { defaultSearch } from "../../shared/search.ts";
 import { knowledgeGroup, type KnowledgeCollection, type KnowledgeEntry } from "../../shared/knowledge.ts";
-import type { PasswordInput, PasswordSecret, PasswordView, PluginLoginView, PluginUpdate, PluginView } from "../../shared/types.ts";
+import type { PasswordInput, PasswordSecret, PasswordView, SignIn, PluginLoginView, PluginUpdate, PluginView } from "../../shared/types.ts";
 import type { AssistantSkill } from "../../shared/skills.ts";
 import { ApiError, type DesktopScreenFileEntry, type FeedPost, type HobApi, type ItemsQuery } from "./api.ts";
 import type { WebhookAttempt, WebhookCredential, WebhookView } from "../../shared/webhooks.ts";
@@ -6266,6 +6266,10 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     { id: "vault-water", name: "水电缴费", username: "13800000000", uris: ["https://pay.example.cn"], folder: "生活", hasPassword: true, hasTotp: false, createdAt: daysAgo(150), updatedAt: daysAgo(25) },
     { id: "vault-router", name: "办公室路由器", username: "admin", uris: ["http://192.168.1.1"], folder: "网络", hasPassword: true, hasTotp: false, createdAt: daysAgo(200), updatedAt: daysAgo(60) },
   ];
+  const mockSignIns: SignIn[] = scene === "vault-empty" ? [] : [
+    { id: "si-1", hosts: ["notes.example.com"], via: "accounts.google.com", username: "amy@example.com", at: new Date(Date.now() - 86_400_000).toISOString() },
+    { id: "si-2", hosts: ["deploy.example.net"], via: "github.com", at: new Date(Date.now() - 3 * 86_400_000).toISOString() },
+  ];
   const mockVaultDeleted: PasswordView[] = scene === "vault-empty" ? [] : [
     { id: "vault-old-blog", name: "旧技术博客", username: "lin@example.com", uris: ["https://blog.example.org"], folder: "论坛账号", hasPassword: true, hasTotp: false, createdAt: daysAgo(180), updatedAt: daysAgo(30), deletedAt: daysAgo(4) },
     { id: "vault-old-cloud", name: "临时云盘", username: "archive@example.net", uris: ["https://storage.example.net"], folder: "网络", hasPassword: true, hasTotp: false, createdAt: daysAgo(110), updatedAt: daysAgo(45), deletedAt: daysAgo(24) },
@@ -9167,8 +9171,9 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     passwords: async () => {
       const sorted = [...mockVaultLogins].sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
       const folders = [...new Set(sorted.flatMap((item) => (item.folder ? [item.folder] : [])))].sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
-      return clone({ logins: sorted, deleted: mockVaultDeleted, folders });
+      return clone({ logins: sorted, deleted: mockVaultDeleted, folders, signIns: mockSignIns });
     },
+    deleteSignIn: async (id) => { const index = mockSignIns.findIndex((item) => item.id === id); if (index >= 0) mockSignIns.splice(index, 1); return { ok: true as const }; },
     savePassword: async (body: PasswordInput) => {
       const now = new Date().toISOString();
       const uris = body.uris.map((u) => u.trim()).filter(Boolean);

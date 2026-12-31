@@ -39,7 +39,8 @@ describe("自带技能 hob-cards", () => {
 
       expect(readFileSync(CARDS_SKILL_FILE, "utf8")).toContain("# 写卡片");
       const skillBody = readFileSync(CARDS_SKILL_FILE, "utf8").replace(/^---[\s\S]*?---\n\n/, "");
-      expect(skillBody).toBe(CARD_GUIDE_ZH);
+      // 只有这一句和库里的不同：Hob 有自己收密码和密钥的工具
+      expect(skillBody).toBe(CARD_GUIDE_ZH.replace("密码和密钥这类值交给插件的卡片收（比如密码管理插件），不经过你。", "网站的密码用 `login` 填，密钥和令牌用 `use_secret` 取，都不经过你。"));
       const cardsDir = dirname(CARDS_SKILL_FILE);
       expect(readFileSync(join(cardsDir, "references", "mermaid-zh.md"), "utf8")).toBe(getMermaidGuide("zh"));
       expect(readFileSync(join(cardsDir, "references", "mermaid.md"), "utf8")).toBe(getMermaidGuide("en"));

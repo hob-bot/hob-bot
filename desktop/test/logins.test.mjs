@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { judge, watchLogins } from "../desktopd/logins.mjs";
+import { backTo, judge, watchLogins } from "../desktopd/logins.mjs";
 
 const PW = "s3cret-Pass", chrome = [process.env.CHROME_PATH, "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"].find((file) => file && fs.existsSync(file));
 const form = (inner, attrs = 'method="post" action="/in"') => `<form ${attrs}>${inner}</form>`;
@@ -46,6 +46,11 @@ const PAGES = {
   "/fail-page": form(user + pass + go, 'method="post" action="/failed"'), "/failed": '<h1>登录失败</h1><p>稍后返回首页</p><script>setTimeout(()=>{location.href="/home"},1500)</script>',
   "/forced": form(user + pass + go, 'method="post" action="/forced-new"'), "/forced-new": `<h1>请修改密码</h1>${form('<input type="password" name="new1"><input type="password" name="new2"><button>提交</button>')}`,
   "/400": form(user + pass + go, 'method="post" action="/bad-request"'),
+  // 用别家账号登录：网站在 127.0.0.1，那一家在 localhost
+  "/with": `<button id="a">用甲登录</button><button id="p">弹窗登录</button><script>const n=new URLSearchParams(location.search).get("n"),to=(page,back)=>location.origin.replace("127.0.0.1","localhost")+page+"?client_id=1&redirect_uri="+encodeURIComponent(location.origin+back+"?n="+n);a.onclick=()=>{location.href=to("/choose","/back")};p.onclick=()=>{open(to("/consent","/closing"),"w","width=400,height=400")}</script>`,
+  "/choose": `<h1>选择账号</h1><div role="link" class="who"><div>Amy</div><div>amy@example.com</div></div><div role="link" class="who"><div>Bob</div><div>bob@example.com</div></div><a id="no" href="#">取消</a><script>const back=new URLSearchParams(location.search).get("redirect_uri");for(const el of document.querySelectorAll(".who"))el.onclick=()=>{location.href=back+"&code=1"};no.onclick=(e)=>{e.preventDefault();location.href=back+"&error=access_denied"}</script>`,
+  "/consent": `<h1>继续使用</h1><p>amy@example.com</p><button id="ok">同意</button><script>ok.onclick=()=>{location.href=new URLSearchParams(location.search).get("redirect_uri")+"&code=1"}</script>`,
+  "/back": "<h1>我的主页</h1>",
   "/home": "<h1>首页</h1><input type=email placeholder='订阅邮件'>", "/in": "<h1>登录成功</h1>", "/closing": "<script>close()</script>",
 };
 
@@ -61,6 +66,14 @@ test("判断登录结果", () => {
   assert.equal(judge([{ ...home, path: "a/login", id: true }], back, 3000), "no");
   const gone = { login: { at: 0, path: "a/login", stayed: true, left: "anchorClick" } };
   assert.equal(judge([home], gone, 9000), "no");
+});
+
+test("认出是别的网站请它来登录的", () => {
+  assert.equal(backTo("https://id.example/auth?client_id=1&redirect_uri=https%3A%2F%2Fa.example%2Fcb"), "https://a.example/cb");
+  assert.equal(backTo(`https://id.example/login?return_to=${encodeURIComponent("/auth?client_id=1&redirect_uri=https%3A%2F%2Fa.example%2Fcb")}`), "https://a.example/cb");
+  assert.equal(backTo("https://shop.example/pay?redirect_uri=https%3A%2F%2Fa.example"), undefined);
+  assert.equal(backTo("https://a.example/?q=redirect_uri"), undefined);
+  assert.equal(backTo("about:blank"), undefined);
 });
 
 test("真浏览器里各种登录页", { skip: chrome ? false : "这台机器没有浏览器", timeout: 170_000 }, async (t) => {
@@ -87,7 +100,7 @@ test("真浏览器里各种登录页", { skip: chrome ? false : "这台机器没
     await fill(page);
     await page.waitForTimeout(wait);
     await page.close();
-    return got.filter(({ password }) => password.endsWith(at));
+    return got.filter(({ password }) => password?.endsWith(at));
   };
   const type = async (scope, selector, text) => { await scope.locator(selector).first().click(); await scope.locator(selector).first().pressSequentially(text, { delay: 5 }); };
   const plain = (at, submit = "click") => async (page) => {
@@ -110,7 +123,7 @@ test("真浏览器里各种登录页", { skip: chrome ? false : "这台机器没
     "/eye": [async (page) => { await type(page, "#account", "amy"); await type(page, "#p", `${PW}/eye`); await page.click("#eye"); await page.waitForTimeout(600); await page.click("#go"); }, { username: "amy" }],
     "/register": [async (page) => { await type(page, "[name=username]", "amy"); await type(page, "[name=email]", "amy@example.com"); await type(page, "[name=password]", `${PW}/register`); await type(page, "[name=confirm]", `${PW}/register`); await page.click("button"); }, { username: "amy@example.com" }],
     "/change": [async (page) => { await type(page, "[name=old]", "old-one"); await type(page, "[name=new1]", `${PW}/change`); await type(page, "[name=new2]", `${PW}/change`); await page.click("button"); }, { username: "", old: "old-one" }],
-    "/otp": [async (page) => { await plain("/otp")(page); await page.waitForURL("**/otp-code"); await page.waitForTimeout(6000); assert.equal(got.filter(({ password }) => password.endsWith("/otp")).length, 0, "填验证码时先不问"); await page.fill("[name=code]", "123456"); await page.click("button"); }, { username: "amy" }],
+    "/otp": [async (page) => { await plain("/otp")(page); await page.waitForURL("**/otp-code"); await page.waitForTimeout(6000); assert.equal(got.filter(({ password }) => password?.endsWith("/otp")).length, 0, "填验证码时先不问"); await page.fill("[name=code]", "123456"); await page.click("button"); }, { username: "amy" }],
     "/captcha": [plain("/captcha"), { username: "amy" }, 13_000],
     "/forgot": [async (page) => { await plain("/forgot")(page); await page.waitForTimeout(800); await page.click("a"); }, null],
     "/bad#closed": [async (page) => { const tab = await page.context().newPage(); await tab.goto(page.url()); await tab.waitForTimeout(400); await plain("/bad#closed")(tab); await tab.waitForTimeout(900); await tab.close(); }, null],
@@ -124,6 +137,22 @@ test("真浏览器里各种登录页", { skip: chrome ? false : "这台机器没
     "/search": [async (page) => { await type(page, "[name=username]", "amy"); await type(page, "[type=password]", `${PW}/search`); await page.click("button"); }, { username: "amy" }],
     "/card": [async (page) => { await type(page, "[name=cardnumber]", "4111"); await type(page, "[name=cvv]", "123/card"); await page.click("button"); }, null],
   };
+  /** 用别家账号登录：[点什么, 该记下的账号] */
+  const ways = {
+    pick: [async (page) => { await page.click("#a"); await page.waitForURL("**/choose?*"); await page.waitForTimeout(500); await page.click(".who >> nth=1"); }, "bob@example.com"],
+    popup: [async (page) => { const [pop] = await Promise.all([page.waitForEvent("popup"), page.click("#p")]); await pop.waitForLoadState(); await pop.waitForTimeout(500); await pop.click("#ok"); }, "amy@example.com"],
+    denied: [async (page) => { await page.click("#a"); await page.waitForURL("**/choose?*"); await page.waitForTimeout(500); await page.click("#no"); }],
+    left: [async (page) => { await page.click("#a"); await page.waitForURL("**/choose?*"); await page.waitForTimeout(500); await page.goBack({ waitUntil: "commit" }); }],
+  };
+  const others = await Promise.all(Object.entries(ways).map(async ([n, [fill, want]]) => {
+    try { await go(`/with?n=${n}`, fill, 1500); } catch (error) { return [n, want, error]; }
+    return [n, want, got.filter(({ via, url }) => via && url.endsWith(`n=${n}`))];
+  }));
+  for (const [n, want, found] of others) await t.test(`用别家账号登录：${n}`, () => {
+    if (found instanceof Error) throw found;
+    const { port: at } = server.address();
+    assert.deepEqual(found, want ? [{ url: `${base}/with?n=${n}`, hosts: [`127.0.0.1:${at}`], via: `localhost:${at}`, username: want }] : []);
+  });
   const results = await Promise.all(Object.entries(cases).map(async ([at, [fill, want, wait]], i) => {
     await new Promise((resolve) => setTimeout(resolve, i * 250));
     try { return [at, want, await go(at, fill, wait)]; } catch (error) { return [at, want, error]; }

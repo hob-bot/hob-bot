@@ -217,12 +217,12 @@ describe("云桌面提示词与能力开关契约（正反对照）", () => {
       }
 
       expect(routerPrompt).toContain(loginLine(true, true));
-      expect(routerPrompt).toContain("网页授权用 ask_user 出卡");
+      expect(routerPrompt).toContain("代发内容这类权限的，先用 ask_user 问用户");
       expect(workerPrompt).toContain(loginLine(true, true, "Hob"));
-      expect(workerPrompt).toContain("网页授权用 ask_user 问「Hob」，它会去问用户");
-      expect(workerPrompt).not.toContain("网页授权用 ask_user 出卡");
+      expect(workerPrompt).toContain("代发内容这类权限的，先用 ask_user 问「Hob」");
+      expect(workerPrompt).not.toContain("先用 ask_user 问用户");
       expect(desktopPromptLines({ role: "worker", assistantName: "运维", credentialsEnabled: true }).at(-1)).toContain(
-        "网页授权用 ask_user 问「运维」，它会去问用户",
+        "先用 ask_user 问「运维」",
       );
 
       expect(routerPrompt).toContain("start_job 的 desktop");

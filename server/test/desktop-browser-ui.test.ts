@@ -880,6 +880,43 @@ describe("desktop-browser-ui CDP parsing, monitor, and approvals", () => {
     expect(policy.PrivacySandboxPromptEnabled).toBeUndefined();
   });
 
+  it("lets go of the browser before handing off and keeps going when the page moves on by itself", async () => {
+    let asked = 0, movesOn = true;
+    const server = createServer((_req, res) => { res.writeHead(200, { "content-type": "application/json" }).end("{}"); });
+    const wss = new WebSocketServer({ server, path: "/cdp/hob" });
+    wss.on("connection", (socket) => socket.on("message", (data) => {
+      const { id, method } = JSON.parse(String(data));
+      expect(method).toBe("Target.getTargets");
+      const passed = movesOn && ++asked > 2;
+      socket.send(JSON.stringify({ id, result: { targetInfos: [
+        { targetId: "a", type: "page", title: passed ? "我的收藏" : "请稍候", url: "https://site.example/" },
+        { targetId: "b", type: "page", title: "日历", url: "https://calendar.example/" },
+        { targetId: "w", type: "service_worker", title: String(asked), url: "https://site.example/sw.js" },
+      ] } }));
+    }));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const hob = makeHob();
+    setBrowserUiTestHooks({ handoffWaitMs: 400 });
+    try {
+      hob.runtime.settings.setDesktop(hob.runtime.settings.get().revision, { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, enabled: true });
+      writeSecret(hob.home, "desktop:token", "cloud-token");
+      const moved = await prepareDesktopBrowserUi(hob.runtime, "hob", "hob", { action: "handoff", task: "点一下继续" });
+      expect(moved).toMatchObject({ kind: "message", text: expect.stringContaining("「我的收藏」https://site.example/") });
+      expect((moved as { text: string }).text).not.toContain("日历");
+      // 刚说过一次，助手看过还是要交，就直接出卡
+      expect((await prepareDesktopBrowserUi(hob.runtime, "hob", "hob", { action: "handoff", task: "点一下继续" })).kind).toBe("approval");
+    } finally { hob.close(); }
+
+    movesOn = false;
+    const still = makeHob();
+    try {
+      still.runtime.settings.setDesktop(still.runtime.settings.get().revision, { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, enabled: true });
+      writeSecret(still.home, "desktop:token", "cloud-token");
+      expect((await prepareDesktopBrowserUi(still.runtime, "hob", "hob", { action: "handoff", task: "扫码" })).kind).toBe("approval");
+    } finally { setBrowserUiTestHooks(); still.close(); wss.close(); server.close(); }
+  });
+
   it("supports optional zero-CDP clean reload on handoff with graceful degradation", async () => {
     const calls: string[] = [];
     let reloadCapable = true;

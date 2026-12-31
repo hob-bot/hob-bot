@@ -288,20 +288,11 @@ describe("系统提示词", () => {
       expect(prompt).toContain("云桌面打不开别处只监听 127.0.0.1 的服务");
       // 404：会话释放后浏览器命令自动接回当前的页面，助手要知道不用每轮先 open
       expect(buildSystemPrompt(hob.runtime.store, "hob", { ...options, desktopEnabled: true, credentialsEnabled: true })).toContain("它直接接着当前打开的页面，换页面时再 goto 或 open");
-      expect(prompt).toContain("需要登录的网站，用 login 告诉「Hob」要登录哪个网站");
-      // 399：登录那一段讲两步验证码的道理（存了密钥、开了代填 Hob 自己填；没存或没开照样出卡、卡上写明原因和开关在哪，开不开由用户定），没开代填的会话不提 save_2fa_secret
+      expect(prompt).toContain("要填密码的，用 login 告诉「Hob」要登录哪个网站");
+      // 登录那一段讲怎么把登录办成：先看页面有哪几种方式，再看码从哪里来；不列「什么情况交给用户」。没开代填的会话不提 save_2fa_secret
       const credentialsPrompt = loginLine(false);
-      expect(credentialsPrompt).toContain("password_totp");
-      expect(credentialsPrompt).toContain("算不出短信或邮件里的码");
-      expect(credentialsPrompt).toContain("用户手边，用 action=self");
-      expect(credentialsPrompt).toContain("打开验证器应用，才用 totp");
-      expect(credentialsPrompt).toContain("触发锁定或重发");
-      expect(credentialsPrompt).toContain("先重读说明");
-      expect(credentialsPrompt).toContain("拒绝、取消或接管");
-      expect(credentialsPrompt).toContain("密码就不经过聊天");
-      expect(credentialsPrompt).toContain("能读的邮箱就自己去读");
-      expect(credentialsPrompt).toContain("网页授权用 ask_user");
-      expect(credentialsPrompt).toContain("手机扫码或确认");
+      for (const text of ["看页面给了哪几种方式", "页面能用别家账号登录的，点它的按钮", "password_totp", "去邮箱里读", "验证器应用里的，用 totp", "可能触发锁定", "先重读说明", "拒绝、取消或接管", "密码不经过你", "先用 ask_user 问用户"]) expect(credentialsPrompt).toContain(text);
+      expect(credentialsPrompt).not.toMatch(/真人验证|人机|扫码|交给?本人/);
       expect(credentialsPrompt).not.toContain("save_2fa_secret");
       expect(loginLine(true)).toContain("save_2fa_secret");
       expect(loginLine(true)).toContain("不用抄进回复或别的参数");
@@ -315,7 +306,6 @@ describe("系统提示词", () => {
       const passkeyPrompt = loginLine(false, true);
       expect(passkeyPrompt).toContain("action=passkey");
       expect(passkeyPrompt).toContain("add_passkey");
-      expect(passkeyPrompt).toContain("「以后都允许」");
       expect(passkeyPrompt).toContain("名字填「Hob」");
       expect(buildSystemPrompt(hob.runtime.store, "hob", { ...options, desktopEnabled: true, credentialsEnabled: true, passkeysEnabled: true })).toContain(passkeyPrompt);
       expect(buildWorkerPrompt(hob.runtime.store, job.id, { ...options, desktopEnabled: true, credentialsEnabled: true, passkeysEnabled: true })).toContain(loginLine(false, true, "Hob"));

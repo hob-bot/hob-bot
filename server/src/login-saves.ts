@@ -7,9 +7,10 @@ import { publicCardRecord } from "./cards.ts";
 import { userDb } from "./db.ts";
 import { desktopScreenUsers, rememberFilledSecret } from "./desktop-tools.ts";
 import { newId } from "./ids.ts";
-import { credentialCandidates, entryProviders, findMatchingCredential, hideSecrets, matchingCandidates, savedUriFor, siteNameOf } from "./login.ts";
+import { credentialCandidates, entryProviders, findMatchingCredential, hideSecrets, isIsolatedScreen, matchingCandidates, savedUriFor, siteNameOf } from "./login.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { button, finish, openCards, save } from "./setup-cards.ts";
+import { rememberSignIn } from "./sign-ins.ts";
 import { isPublicAddress } from "./sandbox/public-address.ts";
 import { credentialUriText, displayHostOf, urisMatchUrl } from "./uri-match.ts";
 
@@ -18,8 +19,8 @@ export const LOGINS_CAPABILITY = "logins";
 const SKIPS = "system/login-skips.json";
 const DAY = 24 * 60 * 60_000, EXPECT_MS = 10 * 60_000;
 
-/** 云桌面报来的一次登录。`assistant`：助手刚动过这个网页，多半是它填的 */
-interface SeenLogin { screen: string; url: string; username: string; password: string; old?: string; assistant?: boolean }
+/** 云桌面报来的一次登录。`assistant`：助手刚动过这个网页，多半是它填的。`via`：用这一家的账号登录了 `hosts`，没有密码 */
+interface SeenLogin { screen: string; url: string; username: string; password: string; old?: string; assistant?: boolean; hosts?: string[]; via?: string }
 /** 用户在登录卡上填的：登录成功才存 */
 export interface ExpectedLogin { candidate: Pick<FillLoginCandidate, "provider" | "id" | "providerName" | "uris">; autoSubmit: boolean; half?: boolean; approvalId: string; assistantId: string; screenId: string; host: string; pageUrl?: string; site: string; username: string; password: string; provider: string; notes?: string }
 /** 一张问要不要保存的卡。密码只在这里，不进卡片记录 */
@@ -108,9 +109,12 @@ export class LoginSaves {
     this.expected.delete(approvalId);
   }
 
-  async seen({ screen, url, username, password, old, assistant }: SeenLogin): Promise<void> {
+  async seen({ screen, url, username, password, old, assistant, hosts, via }: SeenLogin): Promise<void> {
     const { runtime } = this, meta = runtime.desktopScreens.resolve(screen), host = displayHostOf(url);
-    if (!meta || !host || !password) return;
+    if (!meta || !host) return;
+    // 独立登录的屏幕多半是换号用的，不记
+    if (via && hosts?.length) return void (isIsolatedScreen(runtime, screen) || rememberSignIn(runtime.home, { hosts, via, username }));
+    if (!password) return;
     // 助手的浏览器命令输出里抹掉它
     rememberFilledSecret(runtime, screen, password, ...(old ? [old] : []));
     const card = [...this.expected.values()].find((item) => item.screenId === screen && item.password === password);

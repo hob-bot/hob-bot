@@ -165,6 +165,7 @@ import {
   restorePassword,
   savePassword,
 } from "./passwords.ts";
+import { forgetSignIn } from "./sign-ins.ts";
 import { credentialUriText, normalizeCredentialUris } from "./uri-match.ts";
 import {
   formatConversationMarkdown,
@@ -1515,6 +1516,10 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     } catch (error) {
       return c.json({ error: pluginError(error) }, 400);
     }
+  });
+  app.delete("/api/passwords/sign-ins/:id", (c) => {
+    forgetSignIn(options.home, c.req.param("id"));
+    return c.json({ ok: true });
   });
   app.delete("/api/passwords/:id", async (c) => {
     try {

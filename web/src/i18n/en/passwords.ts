@@ -78,4 +78,6 @@ export const passwordsEn: Record<string, string> = {
   "已复制 {added} 条登录": "Copied {added} logins",
   "改用 Bitwarden 保存登录，自带密码库会停用。": "Keep logins in Bitwarden instead. The built-in vault turns off.",
   "从市场安装": "Install from marketplace",
+  "使用第三方账号登录的网站": "Sites you sign in to with another account",
+  "删除 {name}": "Delete {name}",
 };

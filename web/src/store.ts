@@ -1362,6 +1362,7 @@ export const loadPluginLoginSecret = (id: string, loginId: string, service?: str
 export const savePluginLogin = (id: string, body: Parameters<typeof api.savePluginLogin>[1]) => api.savePluginLogin(id, body);
 export const deletePluginLogin = (id: string, loginId: string, service?: string) => api.deletePluginLogin(id, loginId, service);
 export const loadPasswords = () => api.passwords();
+export const deleteSignIn = (id: string) => api.deleteSignIn(id);
 export const savePassword = (body: import("../../shared/types.ts").PasswordInput) => api.savePassword(body);
 export const loadPasswordSecret = (id: string) => api.passwordSecret(id);
 export const loadPasswordCode = (id: string) => api.passwordCode(id);

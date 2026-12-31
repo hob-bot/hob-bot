@@ -460,6 +460,7 @@ export interface HobApi {
   savePluginLogin(id: string, body: { id?: string; service?: string; name: string; uris: string[]; username: string; password: string; folder?: string; totp?: string; notes?: string }): Promise<{ id: string; folder?: string }>;
   deletePluginLogin(id: string, loginId: string, service?: string): Promise<{ ok: true }>;
   passwords(): Promise<PasswordsView>;
+  deleteSignIn(id: string): Promise<{ ok: true }>;
   savePassword(body: PasswordInput): Promise<{ id: string }>;
   passwordSecret(id: string): Promise<PasswordSecret>;
   passwordCode(id: string): Promise<PasswordCode>;
@@ -904,6 +905,7 @@ export const realApi: HobApi = {
   savePluginLogin: (id, body) => req<{ id: string; folder?: string }>(`api/plugins/${encodeURIComponent(id)}/logins`, json(body)),
   deletePluginLogin: (id, loginId, service) => req<{ ok: true }>(`api/plugins/${encodeURIComponent(id)}/logins/${encodeURIComponent(loginId)}${service ? `?service=${encodeURIComponent(service)}` : ""}`, { method: "DELETE" }),
   passwords: () => req<PasswordsView>("api/passwords"),
+  deleteSignIn: (id) => req<{ ok: true }>(`api/passwords/sign-ins/${encodeURIComponent(id)}`, { method: "DELETE" }),
   savePassword: (body) => req<{ id: string }>("api/passwords", json(body)),
   passwordSecret: (id) => req<PasswordSecret>(`api/passwords/${encodeURIComponent(id)}/secret`, { method: "POST" }),
   passwordCode: (id) => req<PasswordCode>(`api/passwords/${encodeURIComponent(id)}/code`, { method: "POST" }),

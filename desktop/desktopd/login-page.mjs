@@ -92,7 +92,11 @@
   on("input", (_, [el]) => { if (el?.localName === "input" && isSecret(el)) { const now = read(el); if (now) typed = { ...now, at: Date.now() }; } });
   on("submit", (event) => submitted(event.submitter ?? event.target?.elements?.[0]));
   on("keydown", (event, [el]) => { if (event.key === "Enter" && el?.localName === "input") submitted(el); });
+  const MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, mails = (text) => [...new Set(text?.match(MAIL) ?? [])];
   on("click", (_, path) => {
+    // 别的网站请这里来登录的，记下用的是哪个账号：点的那一项上写着的，没写就看整页是不是只有一个
+    const picked = globalThis.hobLogin.ask && path.slice(0, 8).filter((el) => el instanceof Element && !el.matches("html, body") && el.textContent.length < 2000).map((el) => mails([el.innerText, el.getAttribute("aria-label")].join(" "))).find((list) => list.length);
+    if (globalThis.hobLogin.ask) { const all = picked ?? mails(document.body.innerText.slice(0, 20_000)); send({ type: "pick", username: all.length === 1 ? all[0] : undefined }); }
     const at = path.slice(0, 6).find((el) => el instanceof Element && (el.matches("button, input[type=submit], input[type=button], input[type=image], a, [role=button], [role=link]"))) ?? path[0];
     if (!(at instanceof Element) || at.matches("input:not([type=submit]):not([type=button]):not([type=image]), html, body")) return;
     const text = [at.textContent, at.value, at.getAttribute("aria-label"), at.title].filter(Boolean).join(" ").trim().slice(0, 60);

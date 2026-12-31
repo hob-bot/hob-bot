@@ -9,6 +9,7 @@ import { Avatar } from "../sprites.tsx";
 import {
   closeSub,
   deletePassword,
+  deleteSignIn,
   exportPasswords,
   importPasswords,
   importPasswordsFromPlugin,
@@ -517,6 +518,18 @@ export function PasswordsSection() {
     }
   };
 
+  const removeSignIn = async (id: string) => {
+    setBusyAction(`sign-in:${id}`);
+    try {
+      await deleteSignIn(id);
+      await reload();
+    } catch (caught) {
+      notify(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const migrateFromPlugin = async (manager: PluginView) => {
     const name = pluginName(manager.manifest, manager.plugin.id);
     if (!window.confirm(t("将「{name}」中的登录复制到这里？原密码管理器中的数据不会被删除。", { name }))) return;
@@ -752,6 +765,26 @@ export function PasswordsSection() {
           )}
         </Group>
       )}
+
+      {data?.signIns?.length ? (
+        <Group>
+          <div className="lbl">{t("使用第三方账号登录的网站")}</div>
+          <div className="group-card pw-list">
+            {data.signIns.map((item) => (
+              <div className="pw-del-row" key={item.id}>
+                <span className="pw-avatar" aria-hidden="true">{item.hosts[0]!.slice(0, 1).toUpperCase()}</span>
+                <div className="pw-row-main">
+                  <div className="pw-row-name">{item.hosts[0]}</div>
+                  <div className="pw-row-sub">{[item.username, item.via].filter(Boolean).join(" · ")}</div>
+                </div>
+                <button type="button" className="pw-link-btn" aria-label={t("删除 {name}", { name: item.hosts[0]! })} disabled={busyAction !== null} onClick={() => void removeSignIn(item.id)}>
+                  {t("删除")}
+                </button>
+              </div>
+            ))}
+          </div>
+        </Group>
+      ) : null}
 
       {vaultPlugin ? (
         <Group>
