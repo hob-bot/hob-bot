@@ -176,26 +176,15 @@ describe("全新安装首次配模型端到端", () => {
       expect(await page.locator(".hs-tiles").count()).toBe(0);
       expect(await page.locator(".push-prompt").count()).toBe(0);
 
-      // 2. 点卡片主按钮直接打开添加服务商表单（无多余说明句，新建不显示标识）
+      // 2. 点卡片主按钮就是添加服务商：填地址和 Key，点一下连接，不用再选协议、挑模型
       await page.locator(".home-setup button").click();
-      await page.getByRole("button", { name: /兼容接口/ }).click();
-      expect(await page.locator(".provider-heading").innerText()).not.toContain("标识");
-      const inputs = page.locator(".setmain .formcard input");
-      await inputs.nth(0).fill("本地演示");
-      await inputs.nth(1).fill(fakeOpenAi.url);
-      await inputs.nth(2).fill("sk-demo");
+      await page.locator("#connect-url").fill(fakeOpenAi.url);
+      await page.locator("#connect-key").fill("sk-demo");
+      await page.getByRole("button", { name: "立即连接" }).click();
 
-      // 获取模型并拨动开关添加（只有一块模型列表）
-      await page.getByRole("button", { name: "获取模型列表" }).click();
-      expect(await page.getByText("接口上的模型").count()).toBe(0);
-      const modelSwitch = page.locator(".provider-model").first().getByRole("button", { name: "加入模型" });
-      await modelSwitch.click();
-      await expect.poll(() => modelSwitch.getAttribute("aria-pressed")).toBe("true");
-      await expect.poll(() => page.locator(".provider-model").count()).toBe(1);
-
-      // 保存后自动回到首页，卡片消失、输入框和三件能马上开始的事出现，此时仍未收到回复，不弹通知
-      await page.getByRole("button", { name: "保存", exact: true }).click();
+      // 连上后自动回到首页，告诉他默认用哪个，卡片消失、输入框和三件能马上开始的事出现，此时仍未收到回复，不弹通知
       await page.waitForSelector("main.home .home-ask");
+      await page.getByText(/^已连接 .+，默认使用 /).waitFor();
       await page.waitForSelector("main.home .hs-starters");
       expect(await page.locator(".home-setup").count()).toBe(0);
       expect(await page.locator(".hs-tiles").count()).toBe(0);
@@ -228,6 +217,14 @@ describe("全新安装首次配模型端到端", () => {
       await page.locator(".sidepane.home .pin").filter({ hasText: "Hob" }).first().click();
       await page.waitForSelector("main.chat");
       expect(await page.locator(".push-prompt").count()).toBe(0);
+
+      // 5. 新建助手：写一句就发出去，输入框里不留东西
+      await page.getByTitle("新建助手或建群").click();
+      await page.getByRole("menuitem", { name: "新建助手" }).click();
+      await page.getByLabel("填写助手的职责").fill("整理读书笔记");
+      await page.getByRole("button", { name: "创建", exact: true }).click();
+      await page.getByText("我想创建一个专属助手，负责：整理读书笔记").first().waitFor();
+      expect(await page.locator("main.chat textarea").first().inputValue()).toBe("");
     } finally {
       await context.close();
     }
@@ -296,14 +293,9 @@ describe("全新安装首次配模型端到端", () => {
 
       // 点报错直接进入添加服务商，添加模型保存后回到对话页且卡片消失
       await page.locator(".sys-setup").click();
-      await page.getByRole("button", { name: /兼容接口/ }).click();
-      const inputs = page.locator(".setmain .formcard input");
-      await inputs.nth(0).fill("手机代理");
-      await inputs.nth(1).fill(fakeOpenAi.url);
-      await inputs.nth(2).fill("sk-mobile");
-      await page.getByRole("button", { name: "获取模型列表" }).click();
-      await page.locator(".provider-model").first().getByRole("button", { name: "加入模型" }).click();
-      await page.getByRole("button", { name: "保存", exact: true }).click();
+      await page.locator("#connect-url").fill(fakeOpenAi.url);
+      await page.locator("#connect-key").fill("sk-mobile");
+      await page.getByRole("button", { name: "立即连接" }).click();
 
       await page.waitForSelector(".setpage.settings-page", { state: "detached" });
       await page.waitForSelector(".mpane.chat .mmsgs");

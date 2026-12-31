@@ -6570,6 +6570,19 @@ button:not(:disabled):active {
     margin-right: var(--sp-2);
   }
 }
+.connect-provider { display: grid; gap: var(--sp-8); }
+.vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--sp-4); }
+.vendor-grid button { display: flex; align-items: center; gap: var(--sp-4); min-height: 48px; padding: var(--sp-3) var(--sp-5); border-radius: var(--r-lg); background: var(--field); font-size: var(--fs-base); text-align: left; transition: background var(--t-fast), color var(--t-fast); }
+.vendor-grid button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vendor-grid .brand-icon { flex: none; width: 28px; height: 28px; background: none; }
+.vendor-grid button[aria-checked="true"] { background: var(--cta); color: var(--cta-text); }
+.vendor-grid button[aria-checked="true"] .brand-icon { color: inherit; }
+.connect-provider .lblrow { display: flex; align-items: center; justify-content: space-between; }
+.connect-provider .lblrow a { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text2); }
+.connect-provider .badline { margin-top: var(--sp-5); }
+.connect-provider .connect-go { align-self: flex-start; margin-top: var(--sp-8); min-width: 96px; }
+.connect-manual { justify-self: start; padding: var(--sp-2) 0; font-size: var(--fs-md); color: var(--text2); }
+@media (max-width: 767px) { .vendor-grid { grid-template-columns: 1fr 1fr; } .connect-provider .connect-go { align-self: stretch; min-height: 44px; } }
 .provider-heading { display: flex; align-items: center; gap: var(--sp-6); margin: var(--sp-9) auto; }
 .provider-heading > .note { margin: 0; white-space: nowrap; }
 .provider-heading .rname { font-size: 1.125rem; }
@@ -9348,6 +9361,9 @@ button.screen,
   font-size: var(--fs-base);
 }
 .gcreate-field input:focus { box-shadow: inset 0 0 0 1.5px var(--text); }
+.make-examples { display: grid; gap: var(--sp-2); }
+.make-examples button { padding: var(--sp-3) var(--sp-6); border-radius: var(--r-md); background: var(--field); color: var(--text2); font-size: var(--fs-sm); text-align: left; }
+.make-examples button:hover { color: var(--text); }
 .gcreate-field .pick {
   height: 36px;
   border-radius: var(--r-md);
@@ -10613,6 +10629,10 @@ main.home { align-items: flex-start; }
 .plus-menu button[aria-checked="true"] > svg { color: var(--text); }
 .plus-menu .pm-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); }
 .plus-menu .pm-back { flex: none; color: var(--text2); font-size: var(--fs-md); }
+.plus-menu .pm-group { padding: var(--sp-5) var(--sp-7) var(--sp-2); font-size: var(--fs-sm); color: var(--text3); }
+.plus-menu .pm-more { min-height: 38px; padding-left: var(--sp-7); color: var(--text2); font-size: var(--fs-md); }
+.plus-menu .pm-find { flex: none; display: flex; align-items: center; gap: var(--sp-4); margin: 0 var(--sp-3) var(--sp-3); padding: 0 var(--sp-6); min-height: 38px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text3); }
+.plus-menu .pm-find input { flex: 1; min-width: 0; background: none; color: var(--text); font-size: var(--fs-base); }
 .plus-menu .pm-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .plus-menu button:not(:disabled):active { transform: none; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); }
 @media (hover: hover) { .plus-menu button:hover { background: color-mix(in srgb, var(--text) var(--tint-2), transparent); } }
