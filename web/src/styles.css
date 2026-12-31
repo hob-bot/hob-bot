@@ -8195,7 +8195,6 @@ button.screen,
   .b.jobcard:active,
   .b.topiccard[role="button"]:active,
   .b.appcard[role="button"]:active,
-  .app-row:not(:disabled):active,
   .hadd-item:not(:disabled):active,
   .knowledge-card:has(.knowledge-card-open:active):active,
   .comp-thumb img[role="button"]:active,
@@ -8208,7 +8207,6 @@ button.screen,
   .b.jobcard:active:not(:has(button:active, .b.q:active)),
   .b.topiccard[role="button"]:active:not(:has(button:active)),
   .b.appcard[role="button"]:active,
-  .app-row:not(:disabled):active,
   .hadd-item:not(:disabled):active,
   .knowledge-card:has(.knowledge-card-open:active):active,
   .comp-thumb img[role="button"]:active,
@@ -12488,50 +12486,27 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 
 /* ==========================================================================
    应用（票 326）
-   应用：左栏是「全部」和有应用的助手，右边一个应用一张卡片（照插件市场的卡片）；打开一个时上面几条事实，下面网页和输出。
+   应用：电脑上左边一列应用（常用的在前），右边就是打开的那个；手机上铺成图标，点一下全屏打开。地址、权限、数据、输出在「详情」里。
    ========================================================================== */
 .apps-page .sethead { display: flex; }
 .apps-main { flex: 1; min-width: 0; overflow-y: auto; padding: 30px var(--sp-10) 48px; }
 .apps-main > * { max-width: var(--content-max); margin-inline: auto; }
 .apps-page.narrow .apps-main { padding: var(--sp-6) var(--sp-6) 40px; }
-.apps-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-5); }
 .apps-empty { color: var(--text3); margin-top: 30px; }
 
-.app-row { --app-icon-size: 40px; display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-8); border-radius: var(--r-lg); background: var(--field); transition: transform var(--t-mid) var(--ease-in), background-color var(--t-fast) var(--ease-in); }
-.app-row:not(:disabled):active { transform: scale(0.98); background: color-mix(in srgb, var(--text) var(--tint-1), var(--field)); transition-duration: var(--t-fast); transition-timing-function: var(--ease-in); }
-@media (hover: hover) { .app-row:hover { background: color-mix(in srgb, var(--text) var(--tint-1), var(--field)); } }
 /* 应用图标（票 359）：图片填满圆角方块；预设是白色线条画在带色的方块上（1.7 的线宽和圆角跟 icons.tsx 一样）。
    大小由 --app-icon-size 定（列表 36，卡片 34，右栏 24） */
 .app-icon { flex: none; display: grid; place-items: center; width: var(--app-icon-size, 36px); height: var(--app-icon-size, 36px); overflow: hidden; border-radius: var(--r-md); }
 .app-icon.has-img > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .app-icon.has-preset { color: #fff; }
 .app-icon.has-preset svg { width: 58%; height: 58%; }
-.app-row-top { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; margin-bottom: var(--sp-2); }
-.app-row-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .app-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-lg); font-weight: 500; color: var(--text); }
-.app-row-state { display: flex; align-items: center; gap: var(--sp-3); color: var(--text3); font-size: var(--fs-sm); white-space: nowrap; }
-.app-row-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.9em; color: var(--text2); font-size: var(--fs-md); line-height: 1.45; }
-.app-row-meta { display: flex; align-items: center; gap: var(--sp-3); color: var(--text3); font-size: var(--fs-sm); min-width: 0; }
-.app-row-meta > span { white-space: nowrap; }
-/* 卡片窄的时候这两行不撑出去：文字按长短一起收、末尾省略，分隔点、头像和小标签保持原样 */
-.app-row-meta, .app-row-state { overflow: hidden; }
-.app-row-meta > span, .app-row-state > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.app-row-meta > :is([aria-hidden="true"], .av, .app-visits), .app-row-state > [aria-hidden="true"] { flex: none; }
-/* 同一排的卡片一样高：助手和地址两行贴底，摘要短的卡片空在中间 */
-.app-row-sub + .app-row-meta { margin-top: auto; }
 @media (max-width: 767px) {
-  .apps-list { grid-template-columns: 1fr; gap: var(--sp-4); }
-  .app-row { padding: var(--sp-7); }
-  .app-row-sub { min-height: 0; }
   .stars-list { grid-template-columns: 1fr; }
   .star-row { padding: var(--sp-7); }
 }
-.app-row-meta .app-addr { overflow: hidden; text-overflow: ellipsis; }
 .app-addr { font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-sm); }
-.app-public, .app-manual, .app-need-config, .app-update-badge { flex: none; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); background: var(--bg); color: var(--text2); font-size: var(--fs-xs); }
-.app-manual { color: var(--text3); }
-.app-need-config { color: var(--accent-text); }
-.app-update-badge { color: var(--ok-text); }
+.app-public { flex: none; padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); background: var(--bg); color: var(--text2); font-size: var(--fs-xs); }
 .app-update-wrap { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-8); }
 .app-update-card { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-lg); background: var(--field); }
 .app-update-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
@@ -12618,7 +12593,6 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 /* 没有访问的那天只留一点底：类名不能叫 empty，全局的 .empty 是空状态（有内边距，柱子会被撑满整格） */
 .app-stats-bar.zero { opacity: 0.1; }
 .app-stats-empty { margin-top: var(--sp-6); color: var(--text3); font-size: var(--fs-sm); }
-.app-visits { color: var(--text3); }
 /* 自动运行（票 333）：开关照设置页的 .tog，标签占满左边，开关靠右 */
 .app-fact-tog .k { flex: 1; width: auto; }
 .app-seg { width: 246px; }
@@ -12656,6 +12630,15 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .app-tiles .app-tile.off { color: var(--text3); }
 .app-tiles .app-tile.off .app-icon { opacity: .4; }
 .app-tiles-t { margin: 0 auto var(--sp-6); padding-left: var(--sp-3); color: var(--text2); font-size: var(--fs-md); font-weight: 500; }
+/* 竖栏「应用」旁边展开的常用应用：底和加号菜单同一种。左边留的空隙算在里面，鼠标从按钮移过来不会中途离开 */
+.apps-fly { position: fixed; left: calc(var(--rail-w) - 6px); z-index: var(--z-menu); padding-left: var(--sp-5); }
+.apps-panel { width: 348px; max-height: 70vh; overflow-y: auto; padding: var(--sp-6); border-radius: 26px; background: color-mix(in srgb, var(--card) 96%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6); box-shadow: 0 0 0 0.5px var(--line), 0 16px 48px var(--composer-shadow), 0 2px 8px var(--composer-shadow); transform-origin: top left; animation: popup-in var(--t-mid) var(--ease-in); }
+.apps-panel .app-tiles { gap: var(--sp-3); padding: 0; }
+.apps-panel .app-tile { padding: var(--sp-4) var(--sp-2) var(--sp-3); border-radius: var(--r-lg); }
+.apps-panel .app-icon { border-radius: 14px; }
+.apps-panel-all { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: var(--sp-4); padding: 0 var(--sp-5); border-radius: var(--r-lg); background: color-mix(in srgb, var(--text) var(--tint-1), transparent); font-size: var(--fs-base); }
+.apps-panel-all > svg { color: var(--text3); }
+@media (hover: hover) { .apps-panel :is(.app-tile, .apps-panel-all):hover { background: color-mix(in srgb, var(--text) var(--tint-2), transparent); } }
 /* 应用页左边的列表：一行一个，和对话列表一样 */
 .apps-nav-row { display: flex; align-items: center; gap: var(--sp-5); width: 100%; min-height: 56px; padding: var(--sp-3) var(--sp-5); border-radius: var(--r-lg); text-align: left; }
 .apps-nav-row.sel { background: var(--sel); }

@@ -264,7 +264,6 @@ export interface State {
   appsLoaded: boolean;
   appsLoading: boolean;
   appsError: string | null;
-  appsFilter: string | null; // 按哪个助手或群筛（id）；null 是全部
   openAppId: string | null; // 打开着的应用；null 是列表
   appDetail: boolean; // 打开着的应用展开了「详情」（地址、权限、数据、输出）；点开应用先是直接用
   appReturn: PanelPage[] | null; // 从对话里点进应用时记下右栏，返回时回到对话；null 是从列表进的
@@ -604,7 +603,6 @@ function initial(): State {
     appsLoaded: false,
     appsLoading: false,
     appsError: null,
-    appsFilter: null,
     openAppId: null,
     appDetail: false,
     appReturn: null,
@@ -5768,7 +5766,7 @@ export async function probeApp(id: string, url: string) {
 
 export function openApps() {
   appsListScroll = 0;
-  set({ page: "apps", ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, appsFilter: null, panelStack: [], sheet: false, scrollTarget: null });
+  set({ page: "apps", ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, panelStack: [], sheet: false, scrollTarget: null });
   void loadApps();
 }
 
@@ -5801,11 +5799,6 @@ export function closeApp() {
 }
 
 export function setAppDetail(open: boolean) { set({ appDetail: open }); }
-
-export function setAppsFilter(assistantId: string | null) {
-  appsListScroll = 0;
-  set({ appsFilter: assistantId });
-}
 
 export async function loadAppLog(id: string) {
   try {

@@ -185,8 +185,10 @@ export function startHistory(narrow: () => boolean = isNarrow) {
         return;
       }
       if (next !== lastDesktopUrl) {
+        // 应用页一进来就接着开上次那个应用：不另记一条，不然后退到「#/apps」又自动打开，退不出去
+        const settle = lastDesktopUrl.endsWith("#/apps") && next.includes("#/apps/");
         lastDesktopUrl = next;
-        history.pushState({ hobDepth: 0 }, "", next);
+        history[settle ? "replaceState" : "pushState"]({ hobDepth: 0 }, "", next);
       }
       return;
     }

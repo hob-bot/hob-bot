@@ -8,6 +8,7 @@ import type { Me } from "../../../shared/accounts.ts";
 import { t } from "../../../shared/i18n.ts";
 import { hasAccount } from "../account.ts";
 import { conversations, gridPins } from "../home.ts";
+import { RailApps, pinnedApps } from "./AppPins.tsx";
 import { Icon, type IconName } from "../icons.tsx";
 import { useRows } from "../motion.ts";
 import { goHome, openFeed, openKnowledge, openApps, openPlugins, openSettings, openSettingsSection, openStars, setNotice, shallow, signOut, toggleSideCollapsed, useAppSelect, type State } from "../store.ts";
@@ -40,6 +41,7 @@ const pickRail = (s: State) => ({
   update: s.update,
   pluginUpdates: s.pluginUpdates,
   appUpdates: s.appUpdates,
+  apps: s.apps,
   desktop: s.desktop,
 });
 
@@ -165,7 +167,8 @@ export const Rail = memo(function Rail({ fixed }: { fixed?: boolean }) {
     <nav className={`rail${fixed ? " fixed" : ""}`} aria-label={t("导航")}>
       {item("side-home", home, "home", t("首页"), () => goHome(), waiting ? { count: waiting, needs: true } : undefined)}
       {item("side-feed", s.page === "feed", "spark", t("发现"), openFeed, fresh ? { count: fresh } : undefined)}
-      {item("rail-apps", s.page === "apps", "apps", t("应用"), openApps, appUpdateCount ? "dot" : undefined, appUpdateLabel)}
+      {/* 应用页里左边就是列表，不再展开 */}
+      <RailApps pins={s.page === "apps" ? [] : pinnedApps(s.apps)} onAll={openApps}>{item("rail-apps", s.page === "apps", "apps", t("应用"), openApps, appUpdateCount ? "dot" : undefined, appUpdateLabel)}</RailApps>
       {item("rail-stars", s.page === "stars", "star", t("收藏"), openStars)}
       {item("rail-knowledge", s.page === "knowledge", "archive", t("知识库"), openKnowledge)}
       {item("rail-plugins", s.page === "plugins", "plugin", t("插件"), () => openPlugins(), pluginUpdateCount ? "dot" : undefined, pluginUpdateLabel)}

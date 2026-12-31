@@ -516,6 +516,21 @@ describe("自动启动", () => {
     const stored = JSON.parse(readFileSync(join(hob.home, "assistants", "hob", "apps.json"), "utf8")) as AppRecord[];
     expect(stored.find((entry) => entry.id === "toggle")!.autostart).toBe(false);
   });
+
+  it("PUT /api/apps/:id/pin：设成常用并写盘，再设一次先后不变，取消就去掉；body 不是布尔就 400", async () => {
+    await run("start_app", stay("fav"));
+    const app = createApp(hob.runtime, { home: hob.home });
+    const cookie = await hobCookie();
+    const pin = (pinned: unknown) => app.request(`${HOB}/api/apps/fav/pin`, { method: "PUT", headers: { cookie, host: "127.0.0.1:31877", "content-type": "application/json" }, body: JSON.stringify({ pinned }) });
+    const pinnedAt = async (res: Response) => ((await res.json()) as { app: { pinnedAt?: string } }).app.pinnedAt;
+    expect((await pin("yes")).status).toBe(400);
+    const first = await pinnedAt(await pin(true));
+    expect(first).toBeTruthy();
+    expect(await pinnedAt(await pin(true))).toBe(first);
+    const stored = JSON.parse(readFileSync(join(hob.home, "assistants", "hob", "apps.json"), "utf8")) as AppRecord[];
+    expect(stored.find((entry) => entry.id === "fav")!.pinnedAt).toBe(first);
+    expect(await pinnedAt(await pin(false))).toBeUndefined();
+  });
 });
 
 describe("归属", () => {
