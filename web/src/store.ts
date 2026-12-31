@@ -5573,6 +5573,9 @@ const CLEAR_FEED_STATE = {
 
 let appsLoaded = false;
 let appsListScroll = 0;
+let lastAppId: string | null = null;
+/** 上次打开的应用：回到应用页时接着用它 */
+export const lastApp = () => lastAppId;
 export function getAppsListScroll(): number { return appsListScroll; }
 export function setAppsListScroll(top: number) { appsListScroll = top; }
 
@@ -5771,6 +5774,7 @@ export function openApps() {
 
 /** fromChat：从对话里的应用卡或右栏点进来的，返回时回到对话。detail：直接展开详情。 */
 export function openApp(id: string, fromChat = false, detail = false) {
+  lastAppId = id;
   const fromMainChat = fromChat && state.page === "main";
   const appReturn = fromMainChat ? state.panelStack : null;
   const appReturnSheet = fromMainChat ? state.sheet : false;
