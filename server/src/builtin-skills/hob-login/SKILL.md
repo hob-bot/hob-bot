@@ -3,7 +3,7 @@ name: hob-login
 description: 在云桌面的网页里登录、注册、改密码、开两步验证、加通行密钥，或者遇到浏览器自己弹出的窗口（授权、权限、认证）之前读：有哪几种方式、每一步怎么填、验证码从哪来。
 metadata:
   title: 登录网站
-  checked: 2026-12-31 09:45
+  checked: 2026-12-31 15:22
   sources: server/src/login.ts server/src/login-flow.ts server/src/totp-setup.ts server/src/desktop-browser-ui.ts server/src/desktop-tools.ts server/src/login-saves.ts server/src/sign-ins.ts desktop/desktopd/logins.mjs
 ---
 

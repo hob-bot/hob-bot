@@ -3,7 +3,7 @@ name: hob-coding-agents
 description: 用户点名要用 Claude Code、Codex、Antigravity CLI（agy）、pi 这类编程助手，把任务交给它之前读：选哪台电脑和目录、用哪个模型、交接写什么、怎么验收和返工、用不了时怎么办。
 metadata:
   title: 把任务交给编程助手
-  checked: 2026-12-31 01:15
+  checked: 2026-12-31 15:22
   sources: server/src/computers/coding-agents.ts server/src/agent-session.ts server/src/agent-options.ts server/src/pi-session.ts server/src/setup-cards.ts
 ---
 
