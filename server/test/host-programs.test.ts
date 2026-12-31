@@ -15,6 +15,7 @@ const ALLOWED: Record<string, string> = {
   "computers/cli-connect.ts": "命令行，只在用户自己的电脑上跑",
   "computers/program.ts": "连接程序换新、看着工作进程，只在用户自己的电脑上起；Hob 只用它算文件的版本",
   "computers/windows.ts": "只在用户自己的电脑上跑",
+  "builtin-skills/hob-computer-apps/cua.mjs": "技能里的脚本，由助手在用户自己的电脑上跑，Hob 服务不加载它",
   "backup-targets.ts": "ssh：备份到哪里只有机器的主人能设",
   "bun-runtime.ts": "只有单机走这里，服务器版在沙箱里装",
   "plugin-sources.ts": "git 只有单机走这里；服务器版只跑 tar，解开的是沙箱送来的包",

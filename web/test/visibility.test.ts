@@ -32,8 +32,9 @@ vi.mock("../src/api.ts", async (importOriginal) => {
       visibility: async (clientId: string, visible: boolean, target: string | null, opts?: { keepalive?: boolean }) => {
         visibilityCalls.push({ clientId, visible, target, opts });
       },
-      events: (h: { onReconnect: () => void }) => {
+      events: (h: { onOpen: () => void; onReconnect: () => void }) => {
         handlers.onReconnect = h.onReconnect;
+        h.onOpen();
         return () => undefined;
       },
     },

@@ -142,6 +142,7 @@ describe("设置页引导主助手代调真实浏览器交互", () => {
         if (url.pathname === "/api/me") return route.fulfill({ json: {} });
         if (url.pathname === "/api/bootstrap") return route.fulfill({ json: emptyBootstrap });
         if (url.pathname === "/api/groups" || url.pathname === "/api/projects") return route.fulfill({ json: [] });
+        if (url.pathname === "/api/apps") return route.fulfill({ json: { apps: [] } });
         if (url.pathname === "/api/events") return route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
         return route.fulfill({ json: {} });
       });
