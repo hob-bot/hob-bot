@@ -944,6 +944,12 @@ export class PluginHost {
     if (connection.retry) clearTimeout(connection.retry);
     connection.retry = undefined;
   }
+  /** 这次调用不再占用连接：停用插件时可能正等着它，不论调用成没成都要告诉那边。 */
+  private freeConn(connection: Connection): void {
+    connection.busy = false;
+    for (const resolve of connection.onIdle ?? []) resolve();
+    connection.onIdle?.clear();
+  }
   private async closeClient(connection: Connection): Promise<void> {
     if (connection.closing) { await connection.closing; return; }
     const client = connection.client;
@@ -1294,7 +1300,7 @@ export class PluginHost {
         await this.ensureConnected(connection);
         return { connection, release };
       } catch (error) {
-        connection.busy = false;
+        this.freeConn(connection);
         if (connection.spare) {
           this.dropConn(service, connection);
           void this.closeClient(connection);
@@ -1435,7 +1441,7 @@ export class PluginHost {
     const { connection, release } = await this.acquire(slot, signal);
     const client = connection.client;
     if (!client) {
-      connection.busy = false;
+      this.freeConn(connection);
       release();
       throw new Error(slot.state.error ?? `插件服务 ${id}/${service} 未连接`);
     }
@@ -1494,9 +1500,7 @@ export class PluginHost {
       timer.stop();
       signal?.removeEventListener("abort", abort);
       connection.active = undefined;
-      connection.busy = false;
-      for (const resolve of connection.onIdle ?? []) resolve();
-      connection.onIdle?.clear();
+      this.freeConn(connection);
       this.armIdle(connection);
       // 只开一条连接的服务：把位置让给排着的下一个调用
       release();
