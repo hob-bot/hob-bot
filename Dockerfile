@@ -1,21 +1,15 @@
 # Hob 镜像：数据在 /data（HOB_HOME），任务的项目目录按需挂进来。
 # 前端产物和架构无关，在构建机原生平台上打一次；生产依赖里有按平台分发的原生包，按目标架构单独装。
-# 依赖清单去掉自己的版本号：只改版本号时，下面两次安装依赖都用得上缓存。
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS manifest
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN node -e 'const fs=require("fs");for(const f of ["package.json","package-lock.json"]){const j=JSON.parse(fs.readFileSync(f));j.version="0.0.0";if(j.packages)j.packages[""].version="0.0.0";fs.writeFileSync(f,JSON.stringify(j))}'
-
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
 WORKDIR /app
-COPY --from=manifest /app ./
+COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
-COPY --from=manifest /app ./
+COPY package.json package-lock.json ./
 # 不跑安装脚本：运行时用不着，而且 better-auth 会连带装上 vite 和 vitest，其中 esbuild 的脚本在 --omit=dev 时核对版本会失败
 RUN npm ci --omit=dev --ignore-scripts
 
@@ -39,8 +33,8 @@ RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
 # 有的插件和「WebRouter」搜索用 uvx 起；用户自己装的工具也常用它
 COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /uvx /usr/local/bin/
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
+COPY --from=deps /app/node_modules ./node_modules
 COPY bin ./bin
 COPY server/src ./server/src
 COPY server/mcp ./server/mcp

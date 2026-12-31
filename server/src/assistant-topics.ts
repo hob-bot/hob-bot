@@ -4,7 +4,7 @@ import { plainText } from "../../shared/plain-text.ts";
 import { assistantTopicTodos } from "./config.ts";
 import { newId } from "./ids.ts";
 import { parseClientContext } from "./now.ts";
-import { isValidTopicId } from "./place.ts";
+import { hasTopics, isValidTopicId } from "./place.ts";
 import { allowedRefs, assistantTopicModelPick, backgroundModelPick, checkAssistantModels } from "./models.ts";
 import { backgroundSettings } from "../../shared/background.ts";
 import { completeWithUsage } from "./background-usage.ts";
@@ -158,7 +158,7 @@ export class AssistantTopicManager {
 
   async create(aid: string, input: CreateAssistantTopicInput): Promise<CreateAssistantTopicResult> {
     const assistant = this.requireAssistant(aid);
-    if (!assistant.topics) {
+    if (!hasTopics(assistant)) {
       throw new TopicError("这个助手是单会话模式，先在助手设置里改成多话题", 400);
     }
 

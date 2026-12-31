@@ -344,9 +344,9 @@ describe("show_group", () => {
 describe("助手说明", () => {
   it("没有说明的主助手提示词保持本版快照", () => {
     const assistant = { id: "hob", name: "Hob", duty: "主助手", primary: true };
-    const store = { assistant: () => assistant, rules: () => [], globalRules: () => [], routines: () => [], assistants: () => [assistant], groups: () => [] } as unknown as Store;
+    const store = { assistant: () => assistant, rules: () => [], globalRules: () => [], routines: () => [], assistants: () => [assistant], assistantTopics: () => [], groups: () => [] } as unknown as Store;
     const prompt = buildSystemPrompt(store, "hob", { timezone: "UTC", aboutYou: { name: "", language: "", notes: "" }, memory: "off" });
-    expect(createHash("sha256").update(prompt).digest("hex")).toBe("29a6f3be379df39557118f211ad1450357eb5d468c05a55304b1c60e9236e133");
+    expect(createHash("sha256").update(prompt).digest("hex")).toBe("115bc581b24a934a2dc9afbaae0ad3ce6c36413c6ebe01593bf0f80a6b267235");
   });
   it("创建、查看、替换和清空说明，长文本在重启迁移后保留", async () => {
     const { hob } = setup();

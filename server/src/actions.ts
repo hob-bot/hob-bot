@@ -10,7 +10,7 @@ import { EMBLEM_MAX, clampLookText } from "../../shared/look.ts";
 import type { AnswerApprovalBody, Approval, ApprovalAnswer, ApprovalQuestion, Assistant, CardActionRequest, CardElement, CardRecord, CardValuesRequest, Draft, FillLoginCandidate, LoginEntryApproval, LoginFlowState } from "../../shared/types.ts";
 import { applyCardAction, applyCardValues, cardAnswerText, cardElementChildren, cardPlainText, cardTitle, checkNumericFieldValue, CUSTOM_OPTION_VALUE, freezeCard, isCardField, validateCard } from "simple-intelligent-ui";
 import { newId } from "./ids.ts";
-import { placeOf, sessionKey } from "./place.ts";
+import { hasTopics, placeOf, sessionKey } from "./place.ts";
 import { checkAssistantModels } from "./models.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { clampDuty } from "./text.ts";
@@ -2078,16 +2078,13 @@ export async function updateAssistant(runtime: HobRuntime, id: string, body: Ass
 
 /**
  * 单会话转多话题（无损 + 幂等 + 单向）：
- * 已有 topics 直接返回现状；主助手拒绝；首次开启写 profile.json、在主对话末尾追加分隔 note、释放会话句柄并推送事件。
+ * 已有 topics 直接返回现状（主助手一直有）；首次开启写 profile.json、在主对话末尾追加分隔 note、释放会话句柄并推送事件。
  */
 export async function enableAssistantTopics(runtime: HobRuntime, id: string): Promise<ActionResult> {
   const { store, bus, router } = runtime;
   const assistant = store.assistant(id);
   if (!assistant) return { status: 404, body: { error: "助手不存在" } };
-  if (assistant.primary || assistant.id === "hob") {
-    return { status: 400, body: { error: "主助手暂不支持多话题" } };
-  }
-  if (assistant.topics) {
+  if (hasTopics(assistant)) {
     return { status: 200, body: router.summary(assistant) };
   }
   const next: Assistant = {

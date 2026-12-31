@@ -1,6 +1,7 @@
 // 主动联系：隔一段时间由主助手主动看一眼各处的状态；时刻不对齐整点，安静时段内不看。
 // 主动事实来自审批、任务、定时、检查记录和对话；上次看完以后没有新消息也没有新事实，就不调模型。
 // 下一次看的时刻和推迟的跟进记在数据库的 system/proactive.json，重启后照原样接上。
+import { hasTopics } from "./place.ts";
 import type { Approval, Assistant, CardRecord, Group, GroupItem, HobEvent, Item, Job, Place, Routine, ProactiveSettings } from "../../shared/types.ts";
 import type { TurnOutcome } from "./router.ts";
 import { agoText } from "./time.ts";
@@ -574,7 +575,7 @@ export class ProactiveService {
         readAt: store.state(assistant.id).readAt,
         todos: assistantTodos(this.runtime.home, assistant.id),
       });
-      if (!assistant.topics) continue;
+      if (!hasTopics(assistant)) continue;
       for (const topic of store.assistantTopics(assistant.id)) {
         if (topic.closedAt) continue;
         const place: Place = { topicId: topic.id };
@@ -623,7 +624,7 @@ export class ProactiveService {
       const name = `话题「${topic?.name ?? topicId}」`;
       return assistant.primary ? `你的${name}` : `${assistant.name} 的${name}`;
     }
-    const main = assistant.topics ? "主对话" : "单聊";
+    const main = hasTopics(assistant) ? "主对话" : "单聊";
     return assistant.primary ? `你的${main}` : `${assistant.name} 的${main}`;
   }
 

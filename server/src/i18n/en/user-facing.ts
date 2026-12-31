@@ -64,7 +64,6 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "由 Hob 创建": "created by Hob",
   "已创建「{name}」": "Created “{name}”",
   "已开启多话题，这里是主对话": "Topics are on. This is the main conversation.",
-  "主助手暂不支持多话题": "The main assistant doesn't support topics yet.",
   "这个助手是单会话模式，先在助手设置里改成多话题": "This assistant uses a single conversation. Switch it to topics in its settings first.",
   "话题不存在": "Topic not found.",
   "话题名必须是文字": "Topic name must be text.",

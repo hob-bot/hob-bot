@@ -869,7 +869,7 @@ export function desktopMockKeepDelayMs(): number {
 }
 
 const DESKTOP_HEALTH = {
-  version: "2.0.13",
+  version: "2.0.12",
   display: { width: 1280, height: 800 },
   screens: [{ id: "hob", running: true, browserRunning: true, viewers: 0, lastActiveAt: null }],
   maxScreens: 6,
@@ -1535,6 +1535,7 @@ function buildDb(scene: SceneId): Db {
       duty: L("主助手", "Main assistant"),
       sprite: "hob",
       primary: true,
+      topics: { enabledAt: at(30, 9, 0) },
       pinned: true,
       hidden: false,
       notify: true,
@@ -10085,7 +10086,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     enableAssistantTopics: async (assistantId) => {
       const a = assistant(assistantId);
       if (!a) throw new ApiError(404, "助手不存在");
-      if (a.primary) throw new ApiError(400, "主助手暂不支持多话题");
       if (!a.topics) {
         const now = new Date().toISOString();
         a.topics = { enabledAt: now };

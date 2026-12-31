@@ -304,7 +304,7 @@ describe("助手多话题：会话隔离、SSE 与 bootstrap", () => {
 });
 
 describe("助手多话题：生命周期、校验、已读与停止", () => {
-  it("校验单会话助手、主助手、标题超 40 字、跨助手/不存在 404 及语言翻译", async () => {
+  it("校验单会话助手、主助手不用先开、标题超 40 字、跨助手/不存在 404 及语言翻译", async () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       addAssistant(hob, "solo");
@@ -312,13 +312,13 @@ describe("助手多话题：生命周期、校验、已读与停止", () => {
       addAssistant(hob, "other", { topics: { enabledAt: "2026-11-26T00:00:00.000Z" } });
       const { get, post, patch } = await loggedIn(hob.runtime, hob.home);
 
-      // 单会话助手与主助手建话题均回 400
+      // 单会话助手建话题回 400；主助手不用先开
       const soloRes = await post("/api/assistants/solo/topics", { title: "测试" });
       expect(soloRes.status).toBe(400);
       expect(await soloRes.json()).toEqual({ error: "这个助手是单会话模式，先在助手设置里改成多话题" });
 
       const hobRes = await post("/api/assistants/hob/topics", { title: "测试" });
-      expect(hobRes.status).toBe(400);
+      expect(hobRes.status).toBe(201);
 
       // 英文模式错误翻译
       setLocale("en");

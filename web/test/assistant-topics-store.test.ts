@@ -529,4 +529,17 @@ describe("助手多话题 store 状态机", () => {
     expect(readTopic).toHaveBeenLastCalledWith("planner", "tp-move");
     expect(store.getState().assistantTopics.find((t) => t.id === "tp-move")!.readAt! >= endedLater).toBe(true);
   });
+
+  it("主助手还没有话题时电脑左栏留在首页，有了或正在新建才换成话题页；别的多话题助手一选中就换", async () => {
+    const { assistantSidebarFor } = await import("../src/topics.ts");
+    const topics = { enabledAt: "2026-01-01T00:00:00Z" };
+    const hob = { id: "hob", primary: true, topics } as AssistantSummary, planner = { id: "planner", topics } as AssistantSummary;
+    const at = (sel: string, more: object = {}) => assistantSidebarFor({ sel, sideHome: false, assistants: [hob, planner], assistantTopics: [], ...more })?.id;
+    expect(at("hob")).toBeUndefined();
+    expect(at("hob", { newTopic: true })).toBe("hob");
+    expect(at("hob", { assistantTopics: [{ id: "tp-1", assistantId: "hob" }] })).toBe("hob");
+    expect(at("hob", { assistantTopics: [{ id: "tp-1", assistantId: "hob", closedAt: "2026-01-02T00:00:00Z" }] })).toBeUndefined();
+    expect(at("planner")).toBe("planner");
+    expect(at("planner", { sideHome: true })).toBeUndefined();
+  });
 });

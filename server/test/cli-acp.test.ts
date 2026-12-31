@@ -968,12 +968,14 @@ describe("hob acp 端到端集成测试", () => {
       }) as PromptResponse;
       expect(imgRes.stopReason).toBe("end_turn");
       expect(collectAgentText(acp.updates, sessionId)).toContain("已收到图片");
-      expect(hob.runtime.store.state("hob").client).toEqual({
+      // 主助手有话题：编辑器里每个会话是它的一个新话题
+      const topicId = hob.runtime.store.assistantTopics("hob").at(-1)!.id;
+      expect(hob.runtime.store.assistantTopicState("hob", topicId).client).toEqual({
         name: "Zed",
         cwd: "/work/img-test",
         computer: "workstation-1",
       });
-      const lastUser = hob.runtime.router.allItems("hob").findLast((i) => i.kind === "user");
+      const lastUser = hob.runtime.router.allItems("hob", { topicId }).findLast((i) => i.kind === "user");
       expect(lastUser?.kind === "user" && lastUser.files?.length).toBe(1);
       // 确认令牌未泄露进 stderr 或 stdout
       expect(acp.stderrText()).not.toContain("secret_token_never_log");
@@ -1014,6 +1016,8 @@ describe("hob acp 端到端集成测试", () => {
   }, 30_000);
 
   it("正在回手机时编辑器发一句：两边都有回复，编辑器只收到自己的那段且 session/prompt 返回", async () => {
+    // 只有一段对话的助手，编辑器和手机说的才在同一段里
+    hob.runtime.store.saveAssistant({ ...hob.runtime.store.assistant("hob")!, id: "solo", name: "小助", primary: false });
     let phoneEntered!: () => void;
     const waitPhoneEntered = new Promise<void>((resolve) => { phoneEntered = resolve; });
     let releasePhone!: () => void;
@@ -1029,7 +1033,7 @@ describe("hob acp 端到端集成测试", () => {
     ]);
 
     const acp = spawnAcpClient({
-      args: ["--url", baseUrl],
+      args: ["--url", baseUrl, "--assistant", "solo"],
       homeDir: clientHome,
       hobHome: clientHobHome,
     });
@@ -1043,7 +1047,7 @@ describe("hob acp 端到端集成测试", () => {
 
       // 1. 手机端先发一条，助手进入回复中并卡在 phoneGate
       const cookie = `hob=${signLocalCookie(hob.runtime.config.cookieSecret)}`;
-      const phoneRes = await fetch(`${baseUrl}/api/assistants/hob/messages`, {
+      const phoneRes = await fetch(`${baseUrl}/api/assistants/solo/messages`, {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ text: "手机先发的一句" }),
@@ -1058,16 +1062,16 @@ describe("hob acp 端到端集成测试", () => {
       }) as Promise<PromptResponse>;
 
       // 等编辑器的用户消息写进会话后再放行手机那段
-      await waitFor(() => hob.runtime.router.allItems("hob").some((i) => i.kind === "user" && i.text === "编辑器中途发来的一句"), 5_000);
+      await waitFor(() => hob.runtime.router.allItems("solo").some((i) => i.kind === "user" && i.text === "编辑器中途发来的一句"), 5_000);
       await new Promise((r) => setTimeout(r, 30));
       releasePhone();
 
       const promptRes = await editorPrompt;
       expect(promptRes.stopReason).toBe("end_turn");
-      await hob.runtime.router.waitIdle("hob");
+      await hob.runtime.router.waitIdle("solo");
 
       // 两边都有回复
-      const allText = hob.runtime.router.allItems("hob")
+      const allText = hob.runtime.router.allItems("solo")
         .filter((i) => i.kind === "assistant")
         .map((i) => i.text);
       expect(allText.some((s) => s.includes("这是回给手机网页的内容。"))).toBe(true);

@@ -212,7 +212,7 @@ function AppShell() {
   const sheet = useLeave(s.sheet, 180);
   // 左栏的群/多话题助手二级页（桌面）和手机的话题列表：退场时还要画着刚才那个群或助手，id 先记下来
   const sideGroup = groupSidebarFor(s.gsel, s.sideHome, s.groups);
-  const sideAssistant = sideGroup ? undefined : assistantSidebarFor(s.sel, s.sideHome, s.assistants);
+  const sideAssistant = sideGroup ? undefined : assistantSidebarFor({ ...s, newTopic: s.hasNewTopic });
   const hasSecondarySide = Boolean(sideGroup || sideAssistant);
   const groupSide = useLeave(hasSecondarySide, 180);
   const sideTarget = useRef<{ kind: "group" | "assistant"; id: string } | undefined>(undefined);
@@ -227,7 +227,7 @@ function AppShell() {
   // 打开页面时就在群或助手二级页：直接在那，不播推入
   const sideStill = useRef(hasSecondarySide);
   if (!groupSide.mounted) sideStill.current = false;
-  const mobileAssistant = !s.gsel && listsTopics(s) ? s.assistants.find((a) => a.id === s.sel) : undefined;
+  const mobileAssistant = !s.gsel && listsTopics({ ...s, newTopic: s.hasNewTopic }) ? s.assistants.find((a) => a.id === s.sel) : undefined;
   const topicsPane = useLeave(s.mobile !== "list" && Boolean(s.gsel || mobileAssistant), 180);
   const topicsTarget = useRef<{ kind: "group" | "assistant"; id: string } | undefined>(undefined);
   const topicsSelected = useRef<string | null>(null);

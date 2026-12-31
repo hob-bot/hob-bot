@@ -53,7 +53,7 @@ function toolParams(tool: NonNullable<ReturnType<typeof findTool>>): Record<stri
 }
 
 describe("助手多话题：工具名单门控与 schema", () => {
-  it("单会话助手和主助手无话题工具；多话题主对话和话题内均有 open/close/rename", () => {
+  it("单会话助手无话题工具；主助手、多话题主对话和话题内均有 open/close/rename", () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       const workDir = tempDir("hob-bound-");
@@ -79,7 +79,7 @@ describe("助手多话题：工具名单门控与 schema", () => {
       const multiTopicNames = buildRouterTools(hob.runtime, "multi", { topicId: "tp-gate01" }).map((t) => t.name);
 
       for (const name of ["open_topic", "close_topic", "rename_topic"]) {
-        expect(hobNames).not.toContain(name);
+        expect(hobNames).toContain(name);
         expect(singleNames).not.toContain(name);
         expect(multiMainNames).toContain(name);
       }
@@ -538,10 +538,10 @@ describe("show_assistant：多话题资料与按话题分页查看", () => {
       const mainTopicEmptyAidPage2 = textOf(await mainShow.execute("s6", { assistantId: "", topic: openTopic.id, page: 2 }));
       expect(mainTopicEmptyAidPage2).toBe(page2);
 
-      // 4. 报错情况：主助手不填 assistantId 只填 topic 提示填 assistantId；非多话题普通助手不填 assistantId 报不是多话题；显式传非多话题目标；话题不存在/不属于该助手
+      // 4. 报错情况：不填 assistantId、topic 又不是自己的，提示填 assistantId；非多话题普通助手不填 assistantId 报不是多话题；显式传非多话题目标；话题不存在/不属于该助手
       const nonMultiSelf = await hobShow.execute("e1", { topic: openTopic.id });
       expect(nonMultiSelf.isError).toBe(true);
-      expect(textOf(nonMultiSelf)).toContain("查别的助手的话题，要填 assistantId");
+      expect(textOf(nonMultiSelf)).toContain("要看别的助手的话题，填 assistantId");
 
       const singleShow = findTool(hob, "single", "show_assistant")!;
       const singleOmittedAid = await singleShow.execute("e1b", { topic: openTopic.id });

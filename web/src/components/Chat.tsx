@@ -38,6 +38,7 @@ import {
   loadOlderGroupItems,
   openSettings,
   openSheet,
+  openNewAssistantTopic,
   openTurn,
   removeAttachment,
   renameAssistantTopic,
@@ -897,6 +898,8 @@ export const Chat = memo(function Chat({ covered = false }: { covered?: boolean 
   const view = useConversationView();
   const { g, a, topic, parent, isNewTopic, sessionKey, targetKey, items, loaded, loading, error, hasMoreAfter, empty, busy, thinking, gen, scrollTarget, sel, tsel } = view;
   const { sideCollapsed, collapsed } = useAppSelect((s) => ({ sideCollapsed: sideHiddenOf(s), collapsed: s.collapsed }), shallow);
+  const listed = useAppSelect(listsTopics);
+  const opensTopic = Boolean(!g && a?.primary && a.topics && !listed);
   const scrollRef = useRef<HTMLDivElement>(null);
   const jumping = Boolean(scrollTarget);
   const key = g ? `group:${g.id}|${gen}` : isNewTopic ? `${a?.id ?? ""}@new` : chatKey(sessionKey, gen);
@@ -913,11 +916,19 @@ export const Chat = memo(function Chat({ covered = false }: { covered?: boolean 
       <div className="chead">
         {sideCollapsed ? <button className="hob-icon-btn side-expand" title={t("展开左栏")} aria-label={t("展开左栏")} onClick={toggleSideCollapsed}><Icon name="panel" size={18} style={{ transform: "scaleX(-1)" }} /></button> : null}
         <ChatHead g={g} a={a} topic={topic} isNewTopic={isNewTopic} parent={parent} />
-        {collapsed ? (
+        {opensTopic || collapsed ? (
           <div className="chead-right">
-            <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={t("展开右栏")} onClick={expandPanel}>
-              <Icon name="panel" size={18} />
-            </button>
+            {/* 主助手还没有话题时左栏留在首页，从这里开第一个 */}
+            {opensTopic ? (
+              <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={t("创建新话题")} aria-label={t("创建新话题")} onClick={() => openNewAssistantTopic(a!.id)}>
+                <Icon name="hash" size={18} />
+              </button>
+            ) : null}
+            {collapsed ? (
+              <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={t("展开右栏")} onClick={expandPanel}>
+                <Icon name="panel" size={18} />
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

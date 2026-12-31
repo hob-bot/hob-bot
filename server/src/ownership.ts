@@ -281,6 +281,11 @@ export function lockedByParent(parent: OwnerNode, prop: LockableProp, store: Own
  * 锁住类属性检查：若 `node` 的某个上级已设定 `prop`，返回那个上级节点；否则返回 undefined。
  */
 export function lockedBy(node: OwnerNode, prop: LockableProp, store: OwnershipStore): OwnerNode | undefined {
+  if (prop === "channel" && node.kind === "assistantTopic") {
+    // 主助手的线路只管主对话：它的话题不跟着发到用户原来那个聊天里
+    const owner = store.assistant(node.assistantId);
+    if (owner?.primary && !owner.topics) return undefined;
+  }
   const parent = parentOf(node, store);
   return parent === "global" ? undefined : lockedByParent(parent, prop, store);
 }

@@ -16,8 +16,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  typecheck:
+  test:
     runs-on: ubuntu-latest
+    # 整套要二十多分钟，分三份同时跑
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,21 +31,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-
-  test:
-    runs-on: ubuntu-latest
-    # 分几份同时跑；每份里开几个并行见 vitest.config.ts
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
+        if: matrix.shard == 1
       - name: Install Chinese font for browser layout tests
         working-directory: ${{ runner.temp }}
         run: |
@@ -48,7 +39,7 @@ jobs:
           echo 'faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9  NotoSansSC-Regular.otf' | sha256sum --check
           install -Dm644 NotoSansSC-Regular.otf "$HOME/.local/share/fonts/NotoSansSC-Regular.otf"
           fc-cache -f "$HOME/.local/share/fonts"
-      - run: npm test -- --shard=${{ matrix.shard }}/4
+      - run: npm test -- --shard=${{ matrix.shard }}/3
         env:
           # 避免启动时后台克隆官方插件源与测试临时目录的清理竞争。
           HOB_PLUGIN_OFFICIAL_URL: http://127.0.0.1:1/index.json
@@ -73,14 +64,10 @@ jobs:
         shell: bash
       - run: npx vitest run server/test/local-browser.test.ts
 
-  # 镜像打得出来，服务器版的装、升级、退回、恢复都走得通；两段互不相干，同时跑
+  # 镜像打得出来，服务器版的装、升级、退回、恢复都走得通
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [upkeep, move-in]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -89,8 +76,8 @@ jobs:
           context: .
           load: true
           tags: hob:ci
-          # 缓存由发版时存进镜像仓库；Actions 自己的缓存按分支和标签隔开，发版用不上别处存的
-          cache-from: type=registry,ref=ghcr.io/hob-bot/hob:buildcache
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       # 演练用当前代码打的云桌面：发版提交上，这个版本的镜像还没发布，拉不到
       - id: desktop
         run: echo "version=$(node -p 'require("./desktop/desktopd/package.json").version')" >> "$GITHUB_OUTPUT"
@@ -99,5 +86,6 @@ jobs:
           context: desktop
           load: true
           tags: ghcr.io/hob-bot/hob-desktop:${{ steps.desktop.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/hob-bot/hob-desktop:buildcache
-      - run: scripts/rehearse-server.sh hob:ci ${{ matrix.part }}
+          cache-from: type=gha,scope=desktop
+          cache-to: type=gha,mode=max,scope=desktop
+      - run: scripts/rehearse-server.sh hob:ci

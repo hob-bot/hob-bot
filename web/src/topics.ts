@@ -18,10 +18,11 @@ export function assistantTopicsOf(topics: AssistantTopicSummary[], assistantId: 
   return assistantId ? topics.filter((t) => t.assistantId === assistantId) : [];
 }
 
-export function assistantSidebarFor(sel: string | null, sideHome: boolean, assistants: AssistantSummary[]): AssistantSummary | undefined {
-  if (sideHome || !sel) return undefined;
-  const a = assistants.find((x) => x.id === sel);
-  return a?.topics ? a : undefined;
+/** 桌面左栏该画哪个助手的话题页。主助手一直能开话题，还没开过时左栏留在首页，免得一选中它别的助手就看不见了。 */
+export function assistantSidebarFor(s: Parameters<typeof listsTopics>[0] & { sideHome: boolean }): AssistantSummary | undefined {
+  if (s.sideHome || !s.sel) return undefined;
+  const a = s.assistants.find((x) => x.id === s.sel);
+  return a?.topics && (!a.primary || listsTopics(s)) ? a : undefined;
 }
 
 /** 选中的会话所属的群：选的是群就是它自己，选的是话题就是话题的群。 */

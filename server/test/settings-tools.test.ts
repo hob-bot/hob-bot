@@ -37,7 +37,7 @@ async function signIn(app: ReturnType<typeof createApp>): Promise<string> {
 }
 
 describe("主助手设置工具（show_settings / update_settings / request_secret）", () => {
-  it("只给主助手一对一主对话，不给其他助手、群和任务", () => {
+  it("只给主助手的一对一对话（含它的话题），不给其他助手、群和任务", () => {
     const hob = makeHob();
     try {
       hob.runtime.store.saveAssistant({
@@ -64,7 +64,7 @@ describe("主助手设置工具（show_settings / update_settings / request_secr
       expect(groupNames).not.toContain("request_secret");
 
       const topicNames = buildRouterTools(hob.runtime, "hob", { topicId: "tp-1" }).map((t) => t.name);
-      expect(topicNames).not.toContain("show_settings");
+      expect(topicNames).toEqual(expect.arrayContaining(["show_settings", "update_settings", "request_secret"]));
 
       const workerNames = [registerReportTool(hob.runtime, "j-1"), registerAskTool(hob.runtime, "j-1")].map((t) => t.name);
       expect(workerNames).not.toContain("show_settings");

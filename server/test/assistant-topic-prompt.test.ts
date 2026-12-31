@@ -180,7 +180,7 @@ describe("助手多话题系统提示词（票 F）", () => {
     }
   });
 
-  it("对照保护：单会话助手、主助手及多话题助手在群和群话题里的系统提示词不含助手多话题段", async () => {
+  it("对照保护：单会话助手、多话题助手在群和群话题里的系统提示词不含助手多话题段；主助手一直有", async () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       const store = hob.runtime.store;
@@ -203,7 +203,9 @@ describe("助手多话题系统提示词（票 F）", () => {
       const plainGroupPromptBefore = buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(group.id)! });
       const plainGroupTopicPromptBefore = buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(groupTopic.id)! });
 
-      for (const prompt of [singlePrompt, hobPrompt, plainGroupPromptBefore, plainGroupTopicPromptBefore]) {
+      // 主助手一直有话题
+      expect(hobPrompt).toContain("你开着多话题：这条是主对话");
+      for (const prompt of [singlePrompt, plainGroupPromptBefore, plainGroupTopicPromptBefore]) {
         expect(prompt).not.toContain("你开着多话题");
         expect(prompt).not.toContain("## 你的话题");
         expect(prompt).not.toContain("这里是你的话题");

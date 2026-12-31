@@ -4790,6 +4790,7 @@ export class RouterManager {
     const channel = this.runtime.channels.badgeFor({ kind: "assistant", assistantId: assistant.id });
     return {
       ...assistant,
+      ...(assistant.primary && !assistant.topics ? { topics: { enabledAt: assistant.createdAt } } : {}),
       ...(last ? { last } : {}),
       unread: this.unread(assistant.id),
       ...(this.store.state(assistant.id).readAt ? { readAt: this.store.state(assistant.id).readAt } : {}),

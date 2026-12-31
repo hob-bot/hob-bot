@@ -1,4 +1,5 @@
 // 各助手最近几句对话：主动看一眼用的材料。
+import { hasTopics } from "./place.ts";
 import type { Assistant, AssistantTopic, Item, Place } from "../../shared/types.ts";
 import { assistantHistory, type FollowUpTurn } from "./follow-up.ts";
 import type { HobRuntime } from "./runtime.ts";
@@ -18,7 +19,7 @@ export interface ConversationMaterial {
 
 function conversationLabel(assistant: Assistant, topic?: AssistantTopic): string {
   if (topic) return assistant.primary ? `你的话题「${topic.name}」` : `${assistant.name} 的话题「${topic.name}」`;
-  const main = assistant.topics ? "主对话" : "单聊";
+  const main = hasTopics(assistant) ? "主对话" : "单聊";
   return assistant.primary ? `你的${main}` : `${assistant.name} 的${main}`;
 }
 

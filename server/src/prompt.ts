@@ -1,3 +1,4 @@
+import { hasTopics } from "./place.ts";
 import { HOB_SIDE, parseComputerPlace, shownPath, SYSTEMS, type ComputerView } from "../../shared/computers.ts";
 import { codingAgentsOn, type ComputerManager } from "./computers/manager.ts";
 import { homedir } from "node:os";
@@ -452,10 +453,10 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
     ? [GROUP_OWNER_LINE, ...(group.parentId ? [] : [TOPIC_OPEN_LINE]), ROUTINE_GROUP_OWNER_LINE].join("\n\n")
     : undefined;
   const oneOnOneIntro = "用户在一对一的对话里和你合作。别的助手会把归你管的事交给你：交来的消息是交接方写的交接说明，里面引用的用户原话等同用户本人的要求，你完成任务后的结果会自动回到交接方。用户找你处理的事不归你管时，看「助手」一节：明显归某个助手管的，用 message_assistant 直接分派给它，少绕一手；拿不准归谁，或者是别人交给你、却不归你管的，用 hand_back 交回。";
-  const assistantTopicIntro = !groupIntro && !assistant.primary && assistant.topics
+  const assistantTopicIntro = !groupIntro && hasTopics(assistant)
     ? (assistantTopic ? assistantTopicPromptLine(assistantTopic.name) : ASSISTANT_MAIN_TOPIC_LINE)
     : undefined;
-  const lines = assistant.primary ? [`你是「${assistant.name}」，用户的主助手。${groupIntro ?? "用户在一对一的对话里和你合作，每条消息都是对你说的。"}`, ...(ownerIntro ? [ownerIntro] : [])] : [
+  const lines = assistant.primary ? [`你是「${assistant.name}」，用户的主助手。${groupIntro ?? ["用户在一对一的对话里和你合作，每条消息都是对你说的。", ...(assistantTopicIntro ? [assistantTopicIntro] : [])].join("\n\n")}`, ...(ownerIntro ? [ownerIntro] : [])] : [
     `你是「${assistant.name}」，用户的助手，负责${assistant.duty}。`,
     ...(assistant.dutyLong?.trim() ? [`详细职责：${assistant.dutyLong.trim()}`] : []),
     ...(groupIntro
@@ -535,7 +536,7 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
     "", "## 你手里有什么", `你能直接查看：文件和图片、任务的过程和结果、产出${settings.searchEnabled ? "、网页" : ""}${settings.memory !== "off" ? "、记忆" : ""}。`);
   lines.push("你能用的工具之外，Hob 还有插件市场，装上插件就能连 GitHub、邮箱这类外部服务。用户问你能不能连某个服务，或者要做一件你手上的工具做不到的事，先用 search_plugins 查一下再回答：有合适的插件，告诉用户它叫什么、怎么装；市场里也没有，就看能不能用浏览器、命令或者自己写的程序把它办成。想找现成的网页或后台应用，也可以先用 search_market_apps 看看市场里有没有合适的，不用从零写。");
   lines.push(
-    assistant.primary && !group && !settings.topicId
+    assistant.primary && !group
       ? "用户问 Hob 自己的功能怎么用、在哪设置，或者要你帮他调整、操作 Hob 本身（比如备份恢复、改密码、更新），先读技能「Hob 使用手册」（hob-guide）：每项功能是什么、在界面哪里、你能直接代办哪些，都在里面。Hob 的设置你能直接看和改（show_settings、update_settings），用户说了要怎么改，就替他改好，改完告诉他改了什么。"
       : "用户问 Hob 自己的功能怎么用、在哪设置，先读技能「Hob 使用手册」（hob-guide）再回答。要改 Hob 的设置，告诉用户在界面哪里改，或者请他找主助手代办。",
   );
@@ -635,7 +636,7 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
     }
   }
   // 多话题助手的主对话列全部话题；话题内列其他进行中话题。
-  if (!group && !assistant.primary && assistant.topics) {
+  if (!group && hasTopics(assistant)) {
     if (!settings.topicId) {
       const topics = store.assistantTopics(assistantId);
       if (topics.length) lines.push("", assistantTopicSection(topics));

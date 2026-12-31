@@ -22,7 +22,7 @@ describe("群补充说明", () => {
     const store = {
       home: "/tmp/hob",
       assistant: (id: string) => id === "hob" ? { id: "hob", name: "Hob", primary: true, duty: "主助手" } : { id, name: "运维", primary: false, duty: "机器" },
-      assistants: () => [], groups: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
+      assistants: () => [], groups: () => [], assistantTopics: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
     } as never;
     const settings = { timezone: "Asia/Shanghai", aboutYou: { name: "", language: "", notes: "" }, memory: "off" as const, searchEnabled: false, imageEnabled: false, desktopEnabled: false };
     const sentence = "成员的任务分派给成员：start_job 填它的 assistantId，任务就以它的身份、用它的技能执行。需要核对的，分派给没参与这项任务的成员，核对的人没写过，才看得出执行者自己看不到的地方。";
@@ -37,7 +37,7 @@ describe("群补充说明", () => {
     const group = { id: "g-1", name: "团队", purpose: "协作", ownerId: "hob", members: ["hob"], createdAt: "2026-01-01" };
     const store = {
       home: "/tmp/hob", assistant: () => ({ id: "hob", name: "Hob", primary: true, duty: "主助手" }),
-      assistants: () => [], groups: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
+      assistants: () => [], groups: () => [], assistantTopics: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
     } as never;
     const settings = { timezone: "Asia/Shanghai", aboutYou: { name: "", language: "", notes: "" }, memory: "off" as const, searchEnabled: false, imageEnabled: false, desktopEnabled: false };
     expect(buildSystemPrompt(store, "hob", { ...settings, group })).not.toContain("补充说明");
@@ -49,7 +49,7 @@ describe("群补充说明", () => {
     const store = {
       home: "/tmp/hob",
       assistant: () => ({ id: "hob", name: "Hob", primary: true, duty: "主助手" }),
-      assistants: () => [], groups: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
+      assistants: () => [], groups: () => [], assistantTopics: () => [], group: () => group, globalRules: () => [], rules: () => [], groupRules: () => [], routines: () => [], job: () => undefined, workDir: () => "/own",
     } as never;
     const settings = { timezone: "Asia/Shanghai", aboutYou: { name: "", language: "", notes: "" }, memory: "off" as const, searchEnabled: false, imageEnabled: false, desktopEnabled: false };
     const owner = buildSystemPrompt(store, "hob", { ...settings, group });
@@ -142,6 +142,7 @@ describe("主助手日常聊天的语气", () => {
       assistants: () => [primary, other],
       groups: () => [group],
       group: () => group,
+      assistantTopics: () => [],
       globalRules: () => [],
       rules: () => [],
       groupRules: () => [],
@@ -171,6 +172,7 @@ describe("提示词角色和内容", () => {
       assistant: (id: string) => id === "hob" ? primary : other,
       assistants: () => [primary, other],
       groups: () => [],
+      assistantTopics: () => [],
       globalRules: () => [{ text: "执行前确认：删除" }, { text: "验证" }],
       rules: (id: string) => id === "hob" ? [{ text: "执行前确认：重启" }, { text: "直接执行：查看" }] : [{ text: "执行前确认：发布" }],
       routines: () => [{ id: "rt-daily", assistantId: "hob", name: "日报", schedules: ["0 9 * * *"], active: true, instruction: "写日报" }],

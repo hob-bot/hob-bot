@@ -1,10 +1,15 @@
-import type { Place } from "../../shared/types.ts";
+import type { Assistant, Place } from "../../shared/types.ts";
 
 /** 从 Job / Approval / CardRecord 等记录取出所在会话（只保留有值的字段）。 */
 export function placeOf(record?: { groupId?: string; topicId?: string } | null): Place {
   if (record?.groupId) return { groupId: record.groupId };
   if (record?.topicId) return { topicId: record.topicId };
   return {};
+}
+
+/** 能不能开话题：主助手一直能；别的助手要用户先把对话方式改成多话题。渠道看的是用户有没有打开过，不走这里。 */
+export function hasTopics(assistant?: Pick<Assistant, "primary" | "topics"> | null): boolean {
+  return Boolean(assistant?.primary || assistant?.topics);
 }
 
 /** 两个地址是不是同一个会话（未填、groupId 相同、topicId 相同分别匹配）。 */

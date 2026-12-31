@@ -134,7 +134,7 @@ describe("助手多话题：存储路径与 Store helper", () => {
 });
 
 describe("助手多话题：POST /api/assistants/:id/topic-mode 与单向约束", () => {
-  it("校验 404 与主助手 400（含英文翻译），正常开启、幂等与 PATCH 忽略 topics", async () => {
+  it("校验 404，主助手一直有话题，正常开启、幂等与 PATCH 忽略 topics", async () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       addAssistant(hob, "writer");
@@ -149,13 +149,11 @@ describe("助手多话题：POST /api/assistants/:id/topic-mode 与单向约束"
       });
       expect(notFound.status).toBe(404);
 
-      // 主助手 400
-      const primaryDenied = await app.request("/api/assistants/hob/topic-mode", {
-        method: "POST",
-        headers: { cookie },
-      });
-      expect(primaryDenied.status).toBe(400);
-      expect(await primaryDenied.json()).toEqual({ error: "主助手暂不支持多话题" });
+      // 主助手一直有话题，不用开：原样返回，对话里也不多一条分隔行
+      const primary = await app.request("/api/assistants/hob/topic-mode", { method: "POST", headers: { cookie } });
+      expect(primary.status).toBe(200);
+      expect((await primary.json() as AssistantSummary).topics?.enabledAt).toBe(hob.runtime.store.assistant("hob")!.createdAt);
+      expect(hob.runtime.router.items("hob").items).toEqual([]);
 
       // PATCH 传 topics 到单会话助手时被忽略
       const ignoredSingle = await app.request("/api/assistants/writer", {
@@ -208,18 +206,11 @@ describe("助手多话题：POST /api/assistants/:id/topic-mode 与单向约束"
     }
   });
 
-  it("英文界面语言下主助手报错与分隔 note 均翻译", async () => {
+  it("英文界面语言下分隔 note 翻译", async () => {
     const hob = makeHob({}, { settings: { general: { locale: "en" } }, memory: "off" });
     try {
       addAssistant(hob, "writer");
       const { app, cookie } = await appWithCookie(hob.runtime, hob.home);
-
-      const primaryDenied = await app.request("/api/assistants/hob/topic-mode", {
-        method: "POST",
-        headers: { cookie },
-      });
-      expect(primaryDenied.status).toBe(400);
-      expect(await primaryDenied.json()).toEqual({ error: "The main assistant doesn't support topics yet." });
 
       const okRes = await app.request("/api/assistants/writer/topic-mode", {
         method: "POST",
@@ -425,7 +416,7 @@ describe("助手多话题：create_assistant、Draft.topics 与 createFromDraft"
     const hob = makeHob({}, { memory: "off" });
     try {
       const tool = buildRouterTools(hob.runtime, "hob").find((item) => item.name === "create_assistant")!;
-      expect((tool.parameters as { properties: Record<string, { description?: string }> }).properties.topics?.description).toContain("主助手不支持多话题");
+      expect((tool.parameters as { properties: Record<string, { description?: string }> }).properties.topics?.description).toContain("默认单会话");
 
       // topics: true
       const resMulti = await tool.execute("call-1", {

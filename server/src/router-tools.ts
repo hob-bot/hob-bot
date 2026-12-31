@@ -34,7 +34,7 @@ import { passkeysAvailable } from "./passkey.ts";
 import { SAVE_2FA_DESCRIPTION, saveTotpFromPage, totpSetupAvailable } from "./totp-setup.ts";
 import { cronText, cronToChinese, timePointText } from "../../shared/cron-text.ts";
 import { newId } from "./ids.ts";
-import { isValidTopicId, placeFields, placeOf, samePlace, sessionKey } from "./place.ts";
+import { hasTopics, isValidTopicId, placeFields, placeOf, samePlace, sessionKey } from "./place.ts";
 import { findKnowledgeTool, searchKnowledgeTool } from "./knowledge-tools.ts";
 import { generateImage, imageConfigured, imageSize } from "./image.ts";
 import { updateAssistant } from "./actions.ts";
@@ -573,7 +573,7 @@ export function buildRouterTools(
       return dest?.parentId ? `话题「${dest.name}」` : dest ? "综合" : undefined;
     }
     const owner = store.assistant(routine.assistantId);
-    if (!owner?.topics) return undefined;
+    if (!hasTopics(owner)) return undefined;
     if (!routine.topicId) return "主对话";
     const topic = store.assistantTopic(routine.assistantId, routine.topicId);
     return `话题「${topic?.name ?? routine.topicId}」`;
@@ -1944,7 +1944,7 @@ export function buildRouterTools(
     });
   }
 
-  const hasAssistantTopics = !groupId && !assistant().primary && Boolean(assistant().topics);
+  const hasAssistantTopics = !groupId && hasTopics(assistant());
   if (hasAssistantTopics) {
     const assistantHasBoundCwd = Boolean(lockedByParent({ kind: "assistant", assistantId }, "cwd", store));
     const activeAssistantTopicList = (): string => {
@@ -2028,7 +2028,7 @@ export function buildRouterTools(
       }),
       execute: async (_id, params: any) => {
         const liveAssistant = assistant();
-        if (liveAssistant.primary || !liveAssistant.topics) return fail("这个助手没有开启多话题。");
+        if (!hasTopics(liveAssistant)) return fail("这个助手没有开启多话题。");
         const sourceTopic = isAssistantTopic ? store.assistantTopic(assistantId, place!.topicId!) : undefined;
         const sourceTopicId = place?.topicId;
         const title = typeof params.title === "string" ? params.title.trim() : "";
@@ -2218,9 +2218,7 @@ export function buildRouterTools(
     ? (currentGroup.parentId && currentGroup.ownerId === assistantId
       ? (currentGroup.handover ? "group-handover" : "group-topic")
       : undefined)
-    : (!assistant().primary
-      ? (isAssistantTopic ? "assistant-topic" : "one-on-one")
-      : undefined);
+    : isAssistantTopic ? "assistant-topic" : assistant().primary ? undefined : "one-on-one";
 
   if (reportBackKind) {
     const reportBackDescription =

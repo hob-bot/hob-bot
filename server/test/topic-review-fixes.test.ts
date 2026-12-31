@@ -188,7 +188,7 @@ describe("issue 269 step 2 server review fixes", () => {
 
       const res = await showTool.execute("sa1", { topic: "tp-demo" });
       expect(res.isError).toBe(true);
-      expect(toolText(res)).toContain("查别的助手的话题，要填 assistantId");
+      expect(toolText(res)).toContain("要看别的助手的话题，填 assistantId");
     } finally {
       hob.close();
     }

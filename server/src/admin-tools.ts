@@ -18,7 +18,7 @@ import { avatarAssignLine, type AvatarAssignResult } from "./avatar-auto.ts";
 import { listAssistantSkills } from "./assistant-skills.ts";
 import { cronToChinese } from "../../shared/cron-text.ts";
 import { newId } from "./ids.ts";
-import { isValidTopicId } from "./place.ts";
+import { hasTopics, isValidTopicId } from "./place.ts";
 import { groupNodeOf, resolveCwd, resolveReplyMode } from "./ownership.ts";
 import type { HobRuntime } from "./runtime.ts";
 import type { Store } from "./store.ts";
@@ -127,7 +127,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
   };
 
   const visibleTopicsText = (target: Assistant): string => {
-    if (!target.topics) return "";
+    if (!hasTopics(target)) return "";
     const all = store.assistantTopics(target.id);
     const open = all.filter((topic) => !topic.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const closed = all.filter((topic) => topic.closedAt).sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)).slice(0, 5);
@@ -139,7 +139,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
 
   /** 查看某个助手的指定话题详情与分页消息。 */
   const assistantTopicView = (target: Assistant, topicId: string, requestedPage = 1): { text: string } | { error: string } => {
-    if (!target.topics) {
+    if (!hasTopics(target)) {
       return { error: `「${target.name}」（${target.id}）不是多话题助手，没有话题；不填 topic 可查看它的单聊消息。` };
     }
     const topic = isValidTopicId(topicId) ? store.assistantTopic(target.id, topicId) : undefined;
@@ -204,7 +204,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
     } catch (error) {
       lines.push(`技能：读取失败（${error instanceof Error ? error.message : String(error)}）`);
     }
-    if (target.topics) {
+    if (hasTopics(target)) {
       const allTopics = store.assistantTopics(target.id);
       const openTopics = allTopics.filter((topic) => !topic.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const closedTopics = allTopics.filter((topic) => topic.closedAt).sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)).slice(0, 5);
@@ -222,7 +222,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
     const page = Math.min(requestedPage, pages);
     const start = Math.max(0, messages.length - page * PAGE_SIZE);
     const end = messages.length - (page - 1) * PAGE_SIZE;
-    lines.push(target.topics ? "主对话：" : "单聊：");
+    lines.push(hasTopics(target) ? "主对话：" : "单聊：");
     lines.push(
       ...(messages.length
         ? messages.slice(start, end).map((item) => {
@@ -250,16 +250,13 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
       execute: async (_id, params: any) => {
         const id = String(params.assistantId ?? "").trim();
         const topicId = String(params.topic ?? "").trim();
-        if (!id && topicId && primary) {
-          return fail("主助手没有话题；查别的助手的话题，要填 assistantId。");
-        }
         const targetId = id || (topicId ? assistantId : "");
         if (targetId) {
           const target = store.assistant(targetId);
           if (!target) return fail(`没有这个助手：${targetId}`);
           if (topicId) {
             const view = assistantTopicView(target, topicId, pageOf(params.page));
-            return "error" in view ? fail(view.error) : ok(view.text);
+            return "error" in view ? fail(`${view.error}${id ? "" : "要看别的助手的话题，填 assistantId。"}`) : ok(view.text);
           }
           return ok(await assistantProfile(target, pageOf(params.page)));
         }
@@ -385,7 +382,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
         dutyLong: Type.String({ description: "助手卡里的职责说明，两三句话，写完整一些" }),
         instructions: Type.Optional(Type.String({ description: "用户给这个助手写的补充提示词：性格、说话方式、工作方法、格式要求，什么都可以。用户给了原文就原样照抄，不缩写、不改写；用户没给就不填。" })),
         cwd: Type.Optional(Type.String({ description: "可选，助手的工作目录（绝对路径，如 /workspace/app），在和它单聊时生效；在群里用群和话题的目录。创建后不可修改；不填则使用系统默认目录。" })),
-        topics: Type.Optional(Type.Boolean({ default: false, description: "可选，是否开启多话题模式，默认单会话；主助手不支持多话题，仅普通助手可用；开启后不能改回单会话。" })),
+        topics: Type.Optional(Type.Boolean({ default: false, description: "可选，是否开启多话题模式，默认单会话；开启后不能改回单会话。" })),
         sprite: Type.String({
           description: `头像：预设的有 ${presetFaceList()}；自定义的有 ${customFaceList()}；几个助手可以用同一个。填 custom 并同时给 prop_art 是自画一个。`,
         }),

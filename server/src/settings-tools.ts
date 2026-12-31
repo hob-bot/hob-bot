@@ -1,4 +1,4 @@
-// 主助手查看、修改 Hob 设置的工具：只给主助手在一对一主对话里使用。
+// 主助手查看、修改 Hob 设置的工具：只给主助手在一对一的对话里使用，主对话和它的话题都算。
 import { Type } from "typebox";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { t } from "../../shared/i18n.ts";
@@ -60,7 +60,7 @@ export function buildSettingsTools(
   place?: Place,
   options: { primary?: boolean } = {},
 ): Tool[] {
-  if (!options.primary || place?.groupId || place?.topicId) return [];
+  if (!options.primary || place?.groupId) return [];
 
   const ctx: SettingsAreaContext = {
     runtime,

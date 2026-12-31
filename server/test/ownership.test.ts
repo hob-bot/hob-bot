@@ -17,6 +17,7 @@ import {
   type OwnerNode,
   type OwnershipStore,
 } from "../src/ownership.ts";
+import { supportsTopics } from "../src/channels/binding.ts";
 
 function makeStore(data: {
   assistants?: Assistant[];
@@ -196,6 +197,17 @@ describe("ownership: 归属树节点、键、互转与链", () => {
 });
 
 describe("ownership: 锁住类属性（cwd）与回应方式（replyMode）", () => {
+  it("主助手接的线路只管主对话：它的话题不跟随；开了多话题的助手照样跟随", () => {
+    const store = makeStore({
+      assistants: [makeAssistant("hob", { primary: true }), makeAssistant("multi", { topics: { enabledAt: "2026-01-01T00:00:00.000Z" } })],
+      topics: [makeAssistantTopic("hob", "tp-hob"), makeAssistantTopic("multi", "tp-multi")],
+    });
+    const bound: OwnershipStore = { ...store, channelLineId: (node) => (node.kind === "assistant" ? "line-1" : undefined) };
+    expect(lockedBy({ kind: "assistantTopic", assistantId: "hob", topicId: "tp-hob" }, "channel", bound)).toBeUndefined();
+    expect(lockedBy({ kind: "assistantTopic", assistantId: "multi", topicId: "tp-multi" }, "channel", bound)).toEqual({ kind: "assistant", assistantId: "multi" });
+    expect(supportsTopics({ kind: "assistant", assistantId: "hob" }, bound)).toBe(false);
+  });
+
   it("lockedBy / lockedByParent 与 resolveCwd：上级绑定时锁定下级，未绑定时下级可自定，主助手忽略 cwd", () => {
     const store = makeStore({
       assistants: [
