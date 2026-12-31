@@ -433,7 +433,7 @@ it("服务器频道里只理点名、回复和命令，回复落回原频道或�
 it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephemeral 提示", async () => {
   const lineId = await setup();
   hob!.faux.setResponses([
-    text('<card title="预约"><input name="who" label="姓名" required /><choice name="slot" label="时段" options="上午|下午" /><toggle name="vip" label="加急" /><button submit variant="primary">确认预约</button></card>'),
+    text('<card title="预约"><input name="who" label="人数" type="number" required /><choice name="slot" label="时段" options="上午|下午" /><toggle name="vip" label="加急" /><button submit variant="primary">确认预约</button></card>'),
     text("预约已登记"),
   ]);
   fake.say("我要预约");
@@ -444,12 +444,12 @@ it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephe
   expect(modalCb.body.data.title).toBe("预约");
   expect(modalCb.body.data.components).toHaveLength(3);
 
-  // 漏填必填项 → ephemeral 提示
-  fake.submitModal(modalCb.body.data.custom_id, { who: { type: 4, value: "" }, slot: { type: 3, values: ["上午"] }, vip: { type: 23, value: true } });
+  // 填得不对 → ephemeral 提示
+  fake.submitModal(modalCb.body.data.custom_id, { who: { type: 4, value: "几个人" }, slot: { type: 3, values: ["上午"] }, vip: { type: 23, value: true } });
   await until(() => fake.followups().length >= 1);
   expect(fake.callbacks().at(-1)!.body).toEqual({ type: 6 });
   expect(fake.followups().at(-1)!.body).toMatchObject({ flags: 64 });
-  expect(fake.followups().at(-1)!.body.content).toContain("姓名");
+  expect(fake.followups().at(-1)!.body.content).toContain("人数");
 
   // Hob 重启以后，之前发出去的按钮照样弹窗
   await hob!.runtime.channels.startLine(lineId);
@@ -459,11 +459,11 @@ it("卡片弹窗、选单、按钮与斜杠命令：3 秒内应答并支持 ephe
   fake.press("确认预约");
   await until(() => fake.callbacks().filter((c) => c.body?.type === 9).length === 2);
   const modal2 = fake.callbacks().filter((c) => c.body?.type === 9)[1]!;
-  fake.submitModal(modal2.body.data.custom_id, { who: { type: 4, value: "小林" }, slot: { type: 3, values: ["下午"] }, vip: { type: 23, value: true } });
+  fake.submitModal(modal2.body.data.custom_id, { who: { type: 4, value: "17" }, slot: { type: 3, values: ["下午"] }, vip: { type: 23, value: true } });
   await until(() => fake.sent().some((c) => c.body?.content?.includes("预约已登记")));
   const edited = fake.sent().findLast((c) => c.method === "PATCH")!;
   expect(edited.body.components).toEqual([]);
-  expect(edited.body.content).toContain("小林");
+  expect(edited.body.content).toContain("17");
 
   // 斜杠命令：/status
   fake.slash("status");

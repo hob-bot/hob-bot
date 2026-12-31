@@ -95,7 +95,7 @@ const QUESTION_INPUTS: readonly ApprovalQuestionInput[] = ["text", "multiline", 
 
 /** ask_user 的 questions 参数说明。 */
 const QUESTIONS_DESCRIPTION =
-  "可选，一次问几个问题时用。每个问题写 `title`（问题）、`why`（为什么要问它）；选择题写 `options`（2 到 3 个选项）和 `recommended`（推荐哪个选项），填空题不写 `options`，写 `input`（`text` 一行字、`multiline` 一段话、`number` 数字、`date` 日期、`time` 时间）和可选的 `placeholder`。用户答完，答案一起回来。";
+  "可选，一次问几个问题时用。每个问题写 `title`（问题）、`why`（为什么要问它）；选择题写 `options`（2 到 3 个选项）和 `recommended`（推荐哪个选项），填空题不写 `options`，写 `input`（`text` 一行字、`multiline` 一段话、`number` 数字、`date` 日期、`time` 时间）和可选的 `placeholder`。用户提交后，答案一起回来；用户可以只答一部分，没答的写「（没填）」。";
 
 
 /** 单问题卡的选项列表。 */

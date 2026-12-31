@@ -447,7 +447,7 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 | `update_todos(items)` | 列一份待办，整份替换：每项只有 `text` 和 `status`（todo / doing / done）。单聊/主对话存 `assistants/<id>/todos.json`，助手话题存 `assistants/<id>/topics/<tid>/todos.json`，群的综合和话题存 `groups/<gid>/todos.json`；同一份清单谁后写以谁为准。每轮开头把当前这份带给模型；全做完、清掉、话题关了、过时了的就收起（见下文「待办」） |
 | `review_job(jobId, note?)` | 让已结束的原任务在自己的会话里回顾，任务用 `save_skill` 保存需要的技能；进度和结果显示在原任务上 |
 | `reply_job(jobId, text)` / `stop_job(jobId)` | 给在跑的任务补话 / 停掉 |
-| `ask_user(title, detail?, options[]?, questions[])` | 出选择题卡片（不阻塞）；`options` 最多 3 个，可标 `always`；一张卡问几个问题用 `questions`（每个问题 2 到 3 个选项，可标推荐哪个），用户答完答案一起回来 |
+| `ask_user(title, detail?, options[]?, questions[])` | 出选择题卡片（不阻塞）；`options` 最多 3 个，可标 `always`；一张卡问几个问题用 `questions`（每个问题 2 到 3 个选项，可标推荐哪个），用户提交后答案一起回来，可以只答一部分，没答的写「（没填）」 |
 | `set_rule(text, scope?)` / `remove_rule(ruleId, scope?)` | 记下或删除一条一行文字规则；在群话题和助手话题里 `scope` 为必填二选一（`"topic"` 写或停用本话题规则覆盖层，`"group"` 或 `"assistant"` 写回或删自上级，仅当用户明确要求整个群或助手以后都这样时选）；综合、主对话和单聊没有 `scope`。主助手单聊多一个可选 `assistantId`，改那个助手的 |
 | `create_routine` / `update_routine` / `delete_routine` | 改定时；`around: true` 表示大概时候就行，由代码挑时刻；在群话题或助手话题里创建的归该话题（记 `groupId` 或 `topicId`），修改/删除和列表返回写明所在会话。主助手单聊多一个可选 `assistantId` |
 | `create_assistant(...)` | 所有助手都能用：存草稿、落助手卡，然后立刻按草稿建好（卡片直接是「已创建」）；建失败把原因返回，草稿留着让用户在卡上点。可选 `cwd`、`topics`（是否建成多话题助手）；助手管什么、不管什么写在 `dutyLong`（sprite 可填 custom + prop_art 自画一件道具） |

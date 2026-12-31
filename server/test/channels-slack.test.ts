@@ -343,7 +343,7 @@ it("私聊、频道点名、重试去重、Block Kit 表格与 markdown 块、�
 it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () => {
   const lineId = await setup();
   hob!.faux.setResponses([
-    text('<card title="行程"><input name="who" label="姓名" required /><choice name="way" label="方式" options="高铁|自驾" /><date name="day" label="日期" /><time name="at" label="时间" /><toggle name="ins" label="买保险" /><button submit variant="primary">确认提交</button></card>'),
+    text('<card title="行程"><input name="who" label="人数" type="number" required /><choice name="way" label="方式" options="高铁|自驾" /><date name="day" label="日期" /><time name="at" label="时间" /><toggle name="ins" label="买保险" /><button submit variant="primary">确认提交</button></card>'),
     text("行程已确认"),
   ]);
   fake.say("安排行程");
@@ -361,20 +361,20 @@ it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () 
   await until(() => fake.calls.filter((c) => c.method === "views.open").length === 2);
   expect(fake.calls.findLast((c) => c.method === "views.open")!.body.view).toEqual(opened);
 
-  // 漏填必填项 → chat.postEphemeral 提示
+  // 填得不对 → chat.postEphemeral 提示
   fake.submitModal(opened, {
-    f_who: { who: { type: "plain_text_input", value: "" } },
+    f_who: { who: { type: "plain_text_input", value: "几个人" } },
     f_way: { way: { type: "static_select", selected_option: { value: "高铁" } } },
     f_day: { day: { type: "datepicker", selected_date: "2026-05-01" } },
     f_at: { at: { type: "timepicker", selected_time: "09:30" } },
     f_ins: { ins: { type: "checkboxes", selected_options: [{ value: "true" }] } },
   });
   await until(() => fake.calls.some((c) => c.method === "chat.postEphemeral"));
-  expect(fake.calls.find((c) => c.method === "chat.postEphemeral")!.body.text).toContain("姓名");
+  expect(fake.calls.find((c) => c.method === "chat.postEphemeral")!.body.text).toContain("人数");
 
   // 填完整提交 → chat.update 更新原消息
   fake.submitModal(opened, {
-    f_who: { who: { type: "plain_text_input", value: "小林" } },
+    f_who: { who: { type: "plain_text_input", value: "17" } },
     f_way: { way: { type: "static_select", selected_option: { value: "高铁" } } },
     f_day: { day: { type: "datepicker", selected_date: "2026-05-01" } },
     f_at: { at: { type: "timepicker", selected_time: "09:30" } },
@@ -382,7 +382,7 @@ it("卡片按钮、确认框、弹窗（views.open）与斜杠命令", async () 
   });
   await until(() => fake.posted().some((c) => c.method === "chat.postMessage" && c.body.text.includes("行程已确认")));
   const updated = fake.posted().findLast((c) => c.method === "chat.update")!;
-  expect(updated.body.text).toContain("小林");
+  expect(updated.body.text).toContain("17");
 
   // 斜杠命令 /hob-status 映射到 /status
   fake.slash("/hob-help");

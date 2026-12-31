@@ -1,5 +1,5 @@
 import { restrictLoginScope } from "./login-auto.ts";
-import { SECRET_USE } from "../../shared/cards.ts";
+import { optionalFields, SECRET_USE } from "../../shared/cards.ts";
 import { t } from "../../shared/i18n.ts";
 import { allowAlwaysRuleText, askFirstRuleText, matchesRememberRule } from "../../shared/rules.ts";
 import { parseSprite } from "../../shared/sprites.ts";
@@ -79,7 +79,7 @@ function isValidDateTime(value: string): boolean {
   return true;
 }
 
-/** 一张卡问了几个问题时的答案：每个问题都要有，缺一个就不收。 */
+/** 一张卡问了几个问题时的答案：没答的留空，如实告诉助手，不拦提交；答了的要合规。 */
 function readAnswers(questions: ApprovalQuestion[], input: AnswerApprovalBody): { answers: ApprovalAnswer[] } | { error: string } {
   const given = Array.isArray(input.answers) ? input.answers : [];
   const answers: ApprovalAnswer[] = [];
@@ -90,7 +90,7 @@ function readAnswers(questions: ApprovalQuestion[], input: AnswerApprovalBody): 
     const text = typeof item?.text === "string" ? item.text.trim() : "";
     if (question.input) {
       if (key) return { error: `第 ${n} 个问题是填空题，不能按选项回答` };
-      if (!text) return { error: `第 ${n} 个问题还没答：请填写「${question.title}」。` };
+      if (!text) { answers.push({}); continue; }
       if (text.length > MAX_ANSWER_TEXT) return { error: `第 ${n} 个问题的回答最多 ${MAX_ANSWER_TEXT} 字` };
       if (question.input === "number" && !Number.isFinite(Number(text))) {
         return { error: `第 ${n} 个问题需要填写有效数字：「${text}」不是数字。` };
@@ -106,9 +106,8 @@ function readAnswers(questions: ApprovalQuestion[], input: AnswerApprovalBody): 
     }
     const option = key ? question.options.find((choice) => choice.key === key) : undefined;
     if (key && !option) return { error: `第 ${n} 个问题没有这个选项：${key}` };
-    if (!option && !text) return { error: `第 ${n} 个问题还没答：「${question.title}」要选一个选项，或者自己写一句。` };
     if (text.length > MAX_ANSWER_TEXT) return { error: `第 ${n} 个问题的回答最多 ${MAX_ANSWER_TEXT} 字` };
-    answers.push(option ? { key: option.key } : { text });
+    answers.push(option ? { key: option.key } : text ? { text } : {});
   }
   return { answers };
 }
@@ -118,8 +117,10 @@ function answersText(approval: Approval, questions: ApprovalQuestion[], answers:
   const lines = [`用户回答了「${approval.title}」：`];
   questions.forEach((question, index) => {
     const answer = answers[index]!;
-    if (question.input) {
-      lines.push(`${index + 1}. ${question.title}：${answer.text ?? ""}`);
+    if (!answer.key && !answer.text) {
+      lines.push(`${index + 1}. ${question.title}：（没填）`);
+    } else if (question.input) {
+      lines.push(`${index + 1}. ${question.title}：${answer.text}`);
     } else if (answer.key) {
       const label = question.options.find((option) => option.key === answer.key)?.label ?? "";
       const tip = question.recommended && question.recommended !== answer.key ? `（推荐的是 ${question.recommended}）` : "";
@@ -653,10 +654,12 @@ export async function answerCard(runtime: HobRuntime, cardId: string, input: Car
     for (const [fieldName, fieldVal] of Object.entries(input.form_value)) {
       const sizeErr = checkFieldByteLimit(fieldName, fieldVal);
       if (sizeErr) return { status: 413, body: { error: sizeErr } };
+      // 选了「自己写」只敲了空格，当没填
+      if (fieldName.endsWith("__custom") && typeof fieldVal === "string" && !fieldVal.trim()) input.form_value[fieldName] = "";
     }
   }
   const now = new Date().toISOString();
-  const outcome = applyCardAction(record, record.card, input, {
+  const outcome = applyCardAction(record, optionalFields(record.card), input, {
     now,
     isSameClientVersion: (clientVersion, currentVersion, clientId) =>
       versionsOnlyFromSameClient(runtime, cardId, clientVersion, currentVersion, clientId),

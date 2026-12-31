@@ -380,7 +380,6 @@ export function buildApprovalElicitation(approval: Approval): { message: string;
       const key = `q${index + 1}`;
       if (q.input) {
         properties[key] = inputPropertySchema(q);
-        required.push(key);
       } else if (q.options.length > 0) {
         properties[key] = {
           type: "string",
@@ -399,7 +398,6 @@ export function buildApprovalElicitation(approval: Approval): { message: string;
           title: q.title,
           ...(q.why ? { description: q.why } : {}),
         };
-        required.push(key);
       }
     }
   } else if (approval.options.length > 0) {
@@ -464,8 +462,7 @@ export function parseApprovalElicitationContent(
       if (q.input || q.options.length === 0) {
         const val = content[field];
         const text = typeof val === "number" ? String(val) : typeof val === "string" ? val.trim() : "";
-        if (!text) return undefined;
-        answers.push({ text });
+        answers.push(text ? { text } : {});
       } else {
         const customRaw = content[`${field}_custom`];
         const customText = typeof customRaw === "string" ? customRaw.trim() : "";
@@ -473,8 +470,7 @@ export function parseApprovalElicitationContent(
           answers.push({ text: customText });
         } else {
           const matched = matchChoiceValue(content[field], q.options, q.recommended);
-          if (!matched) return undefined;
-          answers.push(matched);
+          answers.push(matched ?? {});
         }
       }
     }

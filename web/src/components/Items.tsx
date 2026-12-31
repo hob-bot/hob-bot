@@ -572,7 +572,6 @@ const ApprovalCard = memo(function ApprovalCard({ approval, fresh }: { approval:
       record={record}
       fresh={fresh}
       bare
-      disableIncompleteSubmit
       onSubmit={async (request) => {
         const body = approvalAnswerFromAction(approval, request);
         if (body) await answer(approval.id, body);

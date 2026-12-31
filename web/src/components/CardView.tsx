@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
-import { LOGIN_SAVE } from "../../../shared/cards.ts";
+import { answeredByAssistant, LOGIN_SAVE, optionalFields } from "../../../shared/cards.ts";
 import type { CardActionRequest, CardElement, CardRecord } from "../../../shared/types.ts";
 import {
   CardView as BaseCardView,
@@ -11,7 +11,7 @@ import {
   type CardMarkdownProps,
   type CardValuesOutcome,
 } from "simple-intelligent-ui/react";
-import { cardElementChildren } from "simple-intelligent-ui";
+import { cardElementChildren, cardIsQuickChoice } from "simple-intelligent-ui";
 import { answerCard, cardPassword, openEmbeddedImage, saveCardValues } from "../store.ts";
 import { ApiError } from "../api.ts";
 import { appUrl } from "../base-url.ts";
@@ -74,7 +74,6 @@ export function CardView({
   fresh,
   itemId,
   onSubmit,
-  disableIncompleteSubmit = false,
   bare = false,
   readOnly = false,
   skeleton = false,
@@ -84,7 +83,6 @@ export function CardView({
   fresh: boolean;
   itemId?: string;
   onSubmit?: (request: CardActionRequest) => Promise<void> | void;
-  disableIncompleteSubmit?: boolean;
   bare?: boolean;
   /** 只展示、不能操作（回复正文里没建记录的卡片） */
   readOnly?: boolean;
@@ -206,7 +204,11 @@ export function CardView({
 
   const unavailable = record.status === "open" ? record.feedback?.unavailable : undefined;
   const narrow = typeof window !== "undefined" && isNarrow();
-  const card = useMemo(() => (narrow ? plainLongLabels(record.card) : record.card), [record.card, narrow]);
+  const open = record.status === "open";
+  const card = useMemo(() => {
+    const base = answeredByAssistant(record) ? optionalFields(record.card, open && !cardIsQuickChoice(record.card)) : record.card;
+    return narrow ? plainLongLabels(base) : base;
+  }, [record.card, narrow, open]);
   const shown = { ...record, card, ...(wantsPassword && password ? { values: { ...record.values, password } } : {}) };
   const body = (
     <BaseCardView
@@ -223,7 +225,6 @@ export function CardView({
       mode={assistantMode ? "assistant" : "form"}
       keepSubmitOnDone={isSecretCard || assistantMode}
       includeVersion={assistantMode}
-      disableIncompleteSubmit={disableIncompleteSubmit}
       readOnly={readOnly}
       skeleton={skeleton}
       className={mergedClassName}

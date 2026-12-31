@@ -3,7 +3,7 @@ name: hob-cards
 description: 在回复正文里写卡片时读：标签写法、组件属性、图标名和表单细节。只用速查里那几个组件的简单卡片不用读。
 metadata:
   title: 写卡片
-  checked: 2026-12-31 01:15
+  checked: 2026-12-31 11:00
   sources: server/src/cards.ts server/src/actions.ts
 ---
 
@@ -432,7 +432,7 @@ metadata:
 |---|---|
 | checklist | 2–30 个直接 toggle，需 name 和 label。恢复初始勾选只恢复本组的 checked，reset="false" 隐藏恢复按钮。普通开关不联动，单项退为开关。也可放进普通表单。 |
 | slider | 默认 min=0、max=100、step=1。max 和 default 要落在以 min 为起点的 1–10000 格刻度上。缺省取 min。unit 仅供显示。十进制绝对值最多 10⁹，最多 6 位小数，错位不会取整。 |
-| rating | 1–5 整星。default 可省略，未评或清除后为空串，required 时提交前要评分。两种数值输入都交回数字，可直接放在卡片、普通表单或折叠项内。 |
+| rating | 1–5 整星。default 可省略，未评或清除后为空串。各种字段的 required 都只标出这一项最好填，用户没填也能提交，交回来写「（没填）」。两种数值输入都交回数字，可直接放在卡片、普通表单或折叠项内。 |
 | card paged | 2–20 道直接题，末尾一个显式 submit 回话按钮。支持上面的字段和 input、date、time、datetime、toggle。每题有题干。翻页保值，末页一次提交。普通长表单保持原布局。 |
 
 分页也可用末尾唯一的 `<form name="survey" paged>`，前面可写只读说明。两种分页写法选一种。新字段 name 为 1–64 字，全卡唯一，避开表单名、首尾空白、控制字符、__proto__、prototype、constructor 和 __custom 后缀。toggle、button、slider、rating 可加简短 hint。用户按回话按钮会交回整卡并定格，链接只导航。

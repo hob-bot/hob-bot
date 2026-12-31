@@ -305,7 +305,7 @@ export function approvalCard(approval: Approval, draft?: Record<string, unknown>
       tag: "form", name: "ask",
       elements: [
         ...questions.map((question, index): CardElement => {
-          const base = { name: `q${index}`, label: question.title, required: true, ...(question.why ? { hint: question.why } : {}), ...(question.placeholder ? { placeholder: question.placeholder } : {}) };
+          const base = { name: `q${index}`, label: question.title, ...(question.why ? { hint: question.why } : {}), ...(question.placeholder ? { placeholder: question.placeholder } : {}) };
           if (question.input === "date") return { ...base, tag: "date_picker" };
           if (question.input === "time") return { ...base, tag: "picker_time" };
           if (question.input) return { ...base, tag: "input", input_type: question.input === "multiline" ? "multiline_text" : question.input };
