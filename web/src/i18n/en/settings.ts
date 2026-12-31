@@ -347,7 +347,7 @@ export const settingsEn: Record<string, TranslationEntry> = {
   "最近查到新内容：{time}": "Last found something new: {time}",
   "尚未查到新内容": "No new items found yet",
   "尚未查询": "Not checked yet",
-  "每轮结束后生成几条可能的后续提问，显示在输入框上方。每轮调用一次推荐提问模型。": "After each round, Hob thinks of a few things you might say next and shows them above the composer. One call per round on the follow-up suggestion model.",
+  "每轮结束后生成几条可能的后续提问，显示在最后一条回复下方。每轮调用一次推荐提问模型。": "After each round, Hob thinks of a few things you might say next and shows them below the last reply. One call per round on the follow-up suggestion model.",
   "首页推荐": "Home suggestions",
   "灵感": "Ideas",
   "每天最多整理一次，提出几件可以一起做的事，显示在首页和发现页。": "Prepared at most once a day: a few things you could do together, shown on Home and the Discover page.",

@@ -2463,7 +2463,7 @@ export interface FeedSettings {
  * 每个开关在调用模型之前判断，关掉就一次都不调；旧设置缺的字段按「开」补（见 shared/background.ts）。
  */
 export interface BackgroundSettings {
-  /** 推荐提问：每轮结束后输入框上方那几句 */
+  /** 推荐提问：每轮结束后最后一条回复下方那几句 */
   followUp: boolean;
   /** 灵感：每天最多整理一次，摆在首页和「灵感」页 */
   ideas: boolean;

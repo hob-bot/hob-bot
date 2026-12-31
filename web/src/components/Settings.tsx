@@ -4209,7 +4209,7 @@ function BackgroundSection() {
           {featureRow(
             "follow-up",
             t("推荐提问"),
-            t("每轮结束后生成几条可能的后续提问，显示在输入框上方。每轮调用一次推荐提问模型。"),
+            t("每轮结束后生成几条可能的后续提问，显示在最后一条回复下方。每轮调用一次推荐提问模型。"),
             background.followUp,
             () => saveBackground({ followUp: !background.followUp }),
             "follow-up",
