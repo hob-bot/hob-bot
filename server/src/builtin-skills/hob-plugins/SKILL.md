@@ -4,7 +4,7 @@ description: 自己写一个 Hob 插件之前读：把外部服务接成工具�
 metadata:
   title: 写插件
   requires: exec
-  checked: 2026-12-30 20:55
+  checked: 2026-12-31 16:08
   sources: server/src/plugin-config.ts server/src/plugin-api.ts server/src/plugin-oauth.ts server/src/plugin-host.ts shared/plugin-hooks.ts server/src/plugin-hooks.ts server/src/channels/plugin.ts server/src/channels/types.ts
 ---
 
