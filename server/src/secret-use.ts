@@ -209,13 +209,13 @@ export class SecretUse {
   private async answerMade(record: CardRecord, input: CardActionRequest): Promise<{ status: number; body: unknown }> {
     const ask = askOf(record), { name, file, computer } = ask, { assistantId } = record.owner as { assistantId: string };
     const kind = (input.action as { kind?: unknown }).kind;
-    const end = async (reply: string, buttonText: string) => {
+    const end = async (reply: string, buttonText: string, subtitle?: string) => {
       this.values.delete(record.id);
-      return { status: 200, body: { card: await finish(this.runtime, record, reply, { result: { action: input.action, buttonText }, card: { ...record.card, body: { elements: [] } } }) } };
+      return { status: 200, body: { card: await finish(this.runtime, record, reply, { result: { action: input.action, buttonText }, card: { ...record.card, header: { title: name, ...(subtitle ? { subtitle } : {}) }, body: { elements: [] } } }) } };
     };
     if (kind !== "confirm" && kind !== "cancel") return { status: 400, body: { error: t("卡片操作无效") } };
     if (this.busy.has(record.id)) return { status: 409, body: { error: t("正在处理中，请稍候") } };
-    if (kind === "cancel") return end(`用户没有把「${name}」存进密码库。要用它，从 ${file} 读。`, input.button_text || t("不用"));
+    if (kind === "cancel") return end(`用户没有把「${name}」存进密码库。要用它，从 ${file} 读。`, t("没有保存"));
     const typed = String(input.form_value?.password ?? "").trim(), username = String({ ...record.values, ...input.form_value }.username ?? ask.item?.username ?? "").trim();
     const again = (error: string) => ({ status: 200, body: { card: publicCardRecord(save(this.runtime, record, { card: drawMade(ask, this.nameOf(assistantId), { username, error }) })) } });
     this.busy.add(record.id);
@@ -226,7 +226,7 @@ export class SecretUse {
       try { this.allowAlways(assistantId, name, await this.store(assistantId, name, username, typed || value, ask.item)); }
       catch (error) { return again(hideSecrets(error, [typed, value])); }
       const changed = typed && typed !== value ? "用户在卡片上改过内容，和文件里的不一样，以密码库里的为准。" : "";
-      return end(`用户把「${name}」存进了密码库${username ? `，账号是 ${username}` : ""}。${changed}你以后用 use_secret 按这个名字取，不会再问用户。别的助手要用，把名字告诉它，它用 use_secret 取，用户点一次允许。填进 Hob 的设置，用 request_secret 的 from；给云桌面长期屏的代理，用 desktop_screen 的 proxy_secret。`, t("已保存"));
+      return end(`用户把「${name}」存进了密码库${username ? `，账号是 ${username}` : ""}。${changed}你以后用 use_secret 按这个名字取，不会再问用户。别的助手要用，把名字告诉它，它用 use_secret 取，用户点一次允许。填进 Hob 的设置，用 request_secret 的 from；给云桌面长期屏的代理，用 desktop_screen 的 proxy_secret。`, t("已保存"), username);
     } finally { this.busy.delete(record.id); }
   }
 
@@ -296,7 +296,7 @@ export class SecretUse {
     const action = input.action as { kind?: unknown; always?: unknown };
     const end = async (reply: string, buttonText: string) => ({ status: 200, body: { card: await finishCardAndDeliver(this.runtime, {
       ...record, values: undefined, feedback: undefined, version: nextCardVersion(record), status: "done", result: { action: input.action, buttonText },
-      card: { ...record.card, body: { elements: [] } },
+      card: { ...record.card, header: { title: name }, body: { elements: [] } },
     }, jobId, reply) } });
     if (action.kind !== "confirm" && action.kind !== "cancel") return { status: 400, body: { error: t("卡片操作无效") } };
     if (this.busy.has(record.id)) return { status: 409, body: { error: t("正在处理中，请稍候") } };

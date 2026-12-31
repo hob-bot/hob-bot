@@ -958,6 +958,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "保存「{name}」？": "Save “{name}”?",
   "更新「{name}」？": "Update “{name}”?",
   "由「{assistant}」生成": "Created by {assistant}",
+  "没有保存": "Not saved",
   "留空则使用生成的内容": "Leave blank to keep the generated value",
   "读不到生成的内容，请填写后保存，或者请助手重新生成。": "The generated value can’t be read. Enter it yourself, or ask the assistant to create a new one.",
   "不用": "No thanks",

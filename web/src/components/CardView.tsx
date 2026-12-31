@@ -210,6 +210,14 @@ export function CardView({
     return narrow ? plainLongLabels(base) : base;
   }, [record.card, narrow, open]);
   const shown = { ...record, card, ...(wantsPassword && password ? { values: { ...record.values, password } } : {}) };
+  // 答完以后没有内容可看的（保存登录、密钥）收成一行灰字，和「在浏览器打开」做完以后一样
+  if (record.status === "done" && record.result && record.card.header?.title && !record.card.body.elements.length) return (
+    <div className={`b q qhandoff qhandoff-done${fresh ? " enter" : ""}`} data-item-id={bare ? undefined : itemId}>
+      <Icon name={record.result.action.kind === "cancel" ? "close" : "check"} size={14} />
+      <span className="qhandoff-done-state">{record.result.buttonText}</span>
+      <span className="qhandoff-done-text">{[record.card.header.title, record.card.header.subtitle].filter(Boolean).join(" · ")}</span>
+    </div>
+  );
   const body = (
     <BaseCardView
       key={password}

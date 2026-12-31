@@ -2583,7 +2583,7 @@ svg.i {
 .qhandoff-bar { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); width: calc(100% + 2 * var(--sp-7)); margin: var(--sp-5) calc(-1 * var(--sp-7)) 0; padding: var(--sp-4) var(--sp-7); border: 0; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 500; cursor: pointer; }
 .qhandoff-bar > svg { flex: none; }
 @media (hover: hover) { .qhandoff-bar:hover { background: color-mix(in srgb, var(--text) var(--tint-3), transparent); } }
-.b.q.qhandoff.qhandoff-done { display: inline-flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5); color: var(--text2); font-size: var(--fs-sm); }
+.b.q.qhandoff.qhandoff-done { display: inline-flex; width: fit-content; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5); color: var(--text2); font-size: var(--fs-sm); }
 .qhandoff-done svg { flex: none; color: var(--text3); }
 .qhandoff-done-state { flex: none; }
 .qhandoff-done-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4409,6 +4409,7 @@ button.pickrow:not(:disabled):active {
   width: 88%;
   max-width: 88%;
 }
+.mmsgs :is(.col, .vrow) > .b.q.qhandoff-done { width: fit-content; }
 /* 带草稿卡的气泡占满对话宽度，卡片在里面少留一圈边 */
 .mmsgs .b.wide {
   max-width: 100%;

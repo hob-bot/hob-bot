@@ -144,7 +144,8 @@ describe("取用密钥", () => {
     runtime.loginSaves.start();
     runtime.secretUse["values"].clear();
     expect(await runtime.secretUse.made(made().id)).toBe(VALUE);
-    expect(await answer("confirm", { username: "admin" })).toMatchObject({ status: "done", result: { buttonText: "已保存" } });
+    // 答完收成一行：保存了什么、哪个账号
+    expect(await answer("confirm", { username: "admin" })).toMatchObject({ status: "done", result: { buttonText: "已保存" }, card: { header: { title: "图床管理员", subtitle: "admin" }, body: { elements: [] } } });
     expect(items).toMatchObject([{ name: "图床管理员", username: "admin", password: VALUE, uris: [] }]);
     expect((await call({ name: "图床管理员" })).text).toContain("账号是 admin");
     const filled = await fill();

@@ -140,7 +140,7 @@ export class LoginSaves {
       userDb(this.runtime.home).write(SKIPS, { ...skips, [key]: (skips[key] ?? 0) + 1 });
       this.drop(entry);
       // 什么都没变，不用叫助手
-      return { status: 200, body: { card: publicCardRecord(save(this.runtime, record, { status: "done", result })) } };
+      return { status: 200, body: { card: publicCardRecord(save(this.runtime, record, { status: "done", result: { ...result, buttonText: t("没有保存") }, card: { ...record.card, header: { title: entry.host }, body: { elements: [] } } })) } };
     }
     if (kind !== "confirm") return { status: 400, body: { error: t("卡片操作无效") } };
     if (this.saving.has(record.id)) return { status: 409, body: { error: t("正在处理中，请稍候") } };
@@ -156,7 +156,7 @@ export class LoginSaves {
       const existing = saves(entry.existing?.provider) ? entry.existing : undefined;
       const text = await this.store(entry.assistantId, { host: entry.host, pageUrl: entry.url, site: "", username, password: entry.password, provider: existing?.provider ?? entryProviders(this.runtime, entry.assistantId)[0]?.provider, existing: username === entry.username ? existing?.id : undefined });
       this.drop(entry);
-      return { status: 200, body: { card: await finish(this.runtime, record, `用户保存了 ${entry.host} 的登录（账号 ${username}${entry.username && username !== entry.username ? "，用户在卡上改过" : ""}）：${text}。以后登录这个网站，调 login 就能用。`, { result: { ...result, buttonText: text }, card: { ...record.card, header: { ...record.card.header!, subtitle: username }, body: { elements: [] } } }) } };
+      return { status: 200, body: { card: await finish(this.runtime, record, `用户保存了 ${entry.host} 的登录（账号 ${username}${entry.username && username !== entry.username ? "，用户在卡上改过" : ""}）：${text}。以后登录这个网站，调 login 就能用。`, { result: { ...result, buttonText: text }, card: { ...record.card, header: { title: entry.host, subtitle: username }, body: { elements: [] } } }) } };
     } catch (error) {
       // 卡留着，写上原因，用户可以再试
       return again(hideSecrets(error, [entry.password]));
