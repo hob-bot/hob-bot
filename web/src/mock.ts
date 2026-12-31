@@ -7269,6 +7269,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     settings.search = defaultSearch();
     settings.models = { ...settings.models, roster: givenModels().map(({ ref }) => ({ ref: given(ref), note: "" })), conversation: { ref: NO_MODELS ? "" : given("faux/fast"), thinking: "off" }, work: { ref: NO_MODELS ? "" : given("faux/smart"), thinking: "high" } };
   }
+  if (NO_MODELS && !GIVEN) {
+    // 自己部署、刚装好：服务商和模型都还没有
+    db.settings.settings.providers = [];
+    db.settings.settings.models = { roster: [], conversation: { ref: "", thinking: "high" }, work: { ref: "", thinking: "medium" } };
+  }
   if (scene === "topic-panel") {
     const longClaude = "anthropic/claude-sonnet-4-6-20260901-enterprise-preview";
     const longCodex = "openai/gpt-5.3-codex-high-throughput-20261015";
@@ -8420,6 +8425,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
           : scene.startsWith("readme-")
             ? clone(MOCK_MODELS.models.slice(0, 2)).map((model, i) => ({ ...model, ref: i ? "anthropic/claude-sonnet" : "openai/gpt-5", name: i ? "Claude Sonnet" : "GPT-5" }))
             : clone(GIVEN ? givenModels() : MOCK_MODELS.models).map((model) => (GIVEN ? { ...model, ref: given(model.ref), provider: "hob-shared", id: `shared/${model.id}`, note: model.reasoning ? "Long documents and careful work" : "Everyday chats and quick jobs" } : model))),
+        ...(NO_MODELS && !GIVEN ? db.settings.settings.providers.flatMap((provider) => mockThinking(provider, undefined).map((model) => ({ ...MOCK_MODELS.models[0]!, ref: model.ref, id: model.id, name: model.name, provider: provider.id, reasoning: true }))) : []),
         ...clone(extraMockModels),
       ],
       roster: clone(db.settings.settings.models.roster),

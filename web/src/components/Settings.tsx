@@ -1870,7 +1870,7 @@ function ProvidersSection() {
     return (
       <ProviderDetail id={sub.id} view={view} onView={setView} onSaved={done} onThinking={thinkingSaved} onConnection={connectionSaved} connectionStatus={connectionStatus[sub.id]} />
     );
-  if (sub?.kind === "addProvider") return <AddProvider view={view} onSaved={done} onConnection={connectionSaved} />;
+  if (sub?.kind === "addProvider") return <AddProvider view={view} byHand={sub.manual} onSaved={done} onConnection={connectionSaved} />;
   if (sub?.kind === "importProviders") return <ImportProviders targetId={sub.targetId} onSaved={done} />;
   return <ProvidersHome view={view} notice={notice} connectionStatus={connectionStatus} />;
 }
@@ -2179,14 +2179,16 @@ export function ProviderDetail({
 /** 添加服务商：贴上 Key 就能用；要自己定协议、请求头和模型的，走手动的表。 */
 function AddProvider({
   view,
+  byHand = false,
   onSaved,
   onConnection,
 }: {
   view: ProvidersView;
+  byHand?: boolean;
   onSaved: (view: ProvidersView, message: string, becameReady?: boolean) => void;
   onConnection: (id: string, status: "connected" | "failed") => void;
 }) {
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(byHand);
   if (manual) return <ProviderForm view={view} initial={{ kind: "custom", isNew: true, id: "", name: "", api: "openai-completions", baseUrl: "", key: "", models: [] }} onSaved={onSaved} onConnection={onConnection} onThinking={() => undefined} />;
   return (
     <>

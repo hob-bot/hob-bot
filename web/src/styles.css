@@ -2238,6 +2238,33 @@ svg.i {
   align-items: center;
   gap: var(--sp-6);
 }
+/* 第一次打开主对话：一句话的气泡和一张能关掉的卡，卡用的就是提问卡那一套 */
+.welcome { display: flex; flex-direction: column; padding: var(--sp-8) 0; }
+.welcome-head { display: flex; align-items: center; justify-content: space-between; }
+.welcome-head button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -8px -4px 0; border-radius: 50%; color: var(--text3); }
+.welcome [role="listitem"] + [role="listitem"] { border-top: 1px solid var(--line); }
+.welcome .opts { margin-bottom: 0; }
+.welcome-step { color: var(--text2); }
+.welcome .welcome-step:hover { background: none; }
+.now > .welcome-step { font-weight: 500; color: var(--text); }
+.welcome-step small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.welcome-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--field); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.now > .welcome-step .welcome-n { background: var(--cta); color: var(--cta-text); }
+.welcome-body { padding: var(--sp-2) var(--sp-6) var(--sp-6); }
+.welcome-body:has(> .welcome-start) { padding: 0; }
+.welcome-body > .welcome-start:first-child { border-top: 1px solid var(--line); }
+.welcome .formcard { padding: 0; background: none; }
+.welcome .connect-provider { gap: var(--sp-5); }
+.welcome .vendor-grid button { min-height: 40px; }
+.welcome .q :is(.field, .select-trigger) { background: var(--field); }
+.welcome-model { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); min-height: 44px; font-size: var(--fs-base); }
+.welcome-model > span { flex: none; }
+.welcome-model + .hob-btn { margin-top: var(--sp-4); }
+.welcome-start { text-align: left; }
+@media (hover: hover) { .welcome-head button:hover { background: var(--sel); } }
+.mmsgs .welcome-body > .hob-btn { width: 100%; min-height: 44px; }
+/* 三步那张里有表单，手机上占满宽 */
+.mmsgs .welcome .b.q:has([role="list"]) { width: 100%; }
 .hello.setup-stay {
   margin: var(--sp-7) 0 var(--sp-4);
   padding: 0;
@@ -6570,7 +6597,7 @@ button:not(:disabled):active {
     margin-right: var(--sp-2);
   }
 }
-.connect-provider { display: grid; gap: var(--sp-8); }
+.connect-provider { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); }
 .vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--sp-4); }
 .vendor-grid button { display: flex; align-items: center; gap: var(--sp-4); min-height: 48px; padding: var(--sp-3) var(--sp-5); border-radius: var(--r-lg); background: var(--field); font-size: var(--fs-base); text-align: left; transition: background var(--t-fast), color var(--t-fast); }
 .vendor-grid button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6582,7 +6609,7 @@ button:not(:disabled):active {
 .connect-provider .badline { margin-top: var(--sp-5); }
 .connect-provider .connect-go { align-self: flex-start; margin-top: var(--sp-8); min-width: 96px; }
 .connect-manual { justify-self: start; padding: var(--sp-2) 0; font-size: var(--fs-md); color: var(--text2); }
-@media (max-width: 767px) { .vendor-grid { grid-template-columns: 1fr 1fr; } .connect-provider .connect-go { align-self: stretch; min-height: 44px; } }
+@media (max-width: 767px) { .vendor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .connect-provider .connect-go { align-self: stretch; min-height: 44px; } }
 .provider-heading { display: flex; align-items: center; gap: var(--sp-6); margin: var(--sp-9) auto; }
 .provider-heading > .note { margin: 0; white-space: nowrap; }
 .provider-heading .rname { font-size: 1.125rem; }

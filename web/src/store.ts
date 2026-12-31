@@ -7,7 +7,7 @@ import { parseRoute, type SettingsSection } from "./route.ts";
 import { openDesktopFullscreen } from "./ui-state.ts";
 import { settingsAskPrompt } from "./settings-nav.ts";
 import { mergeCardList, mergeCardRecord } from "./card-merge.ts";
-import { homeLayout, sessionEndedMark, type HomeLayout } from "./home.ts";
+import { hasHomeHistory, homeLayout, sessionEndedMark, type HomeLayout } from "./home.ts";
 import { clampSideWidth, SIDE_WIDTH_MAX, SIDE_WIDTH_MIN } from "./sidebar-resize.ts";
 import { useRef, useSyncExternalStore } from "react";
 import { setGeneratedAvatarCharacters } from "../../shared/avatar-series.ts";
@@ -167,7 +167,7 @@ export type SettingsSub =
   | { kind: "model"; ref: string; title: string }
   | { kind: "addModels"; title: string }
   | { kind: "provider"; id: string; title: string }
-  | { kind: "addProvider"; title: string }
+  | { kind: "addProvider"; title: string; manual?: boolean }
   | { kind: "importProviders"; title: string; targetId?: string }
   | { kind: "skill"; key: string; title: string }
   | { kind: "importSkills"; title: string }
@@ -1978,6 +1978,9 @@ async function loadBootstrap(reconnect = false) {
       ...(typeof boot.feedUnreadCount === "number" ? { feedUnreadCount: boot.feedUnreadCount } : {}),
     });
     applyLocale(state.locale);
+    // 刚来的，地址里也没说去哪：直接进主对话，引导在那里
+    const primary = boot.assistants.find((a) => a.primary);
+    if (!reconnect && state.page === "main" && !state.sel && !state.gsel && /^#?\/?$/.test(location.hash) && primary && !boot.feedUnreadCount && !hasHomeHistory(state)) void select(primary.id);
     // 直接打开了某张登录卡的云桌面（手机应用内嵌的整页）
     const login = !reconnect && bootRoute.login ? state.approvals[bootRoute.login] : undefined;
     if (login?.status === "pending") openLoginDesktop(login.id, login.assistantId, login.browserHandoff?.screenId ?? login.login?.screenId, login.browserHandoff?.url, login.browserHandoff?.reload);
@@ -6057,13 +6060,13 @@ export function openSettings() {
   set({ page: "settings", section: null, sub: null, settingsAnchor: null, sheet: false, panelStack: [], scrollTarget: null, ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, settingsOrigin });
 }
 
-/** 从首页或对话报错直接打开「添加服务商」表单。 */
-export function openAddProvider() {
+/** 从首页或对话报错直接打开「添加服务商」表单；manual 是自己定协议和模型的那张。 */
+export function openAddProvider(manual = false) {
   const settingsOrigin = captureSettingsOrigin();
   set({
     page: "settings",
     section: "providers",
-    sub: { kind: "addProvider", title: t("添加服务商") },
+    sub: { kind: "addProvider", title: t("添加服务商"), ...(manual ? { manual } : {}) },
     settingsAnchor: null,
     sheet: false,
     panelStack: [],
