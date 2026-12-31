@@ -5,7 +5,8 @@ import { createServer, type AddressInfo } from "node:net";
 import { join, posix } from "node:path";
 import { parseComputerPlace, type ComputerPlace } from "../../shared/computers.ts";
 import { t } from "../../shared/i18n.ts";
-import { DEFAULT_APP_ICON, appIconTint, isAppIconPreset, isAppIconTint } from "../../shared/app-icons.ts";
+import { getMimeType } from "hono/utils/mime";
+import { APP_ICON_PRESETS, APP_ICON_TINTS, DEFAULT_APP_ICON, appIconTint, isAppIconPreset, isAppIconTint } from "../../shared/app-icons.ts";
 import type { AppAccess, AppConfigUpdateRequest, AppConfigUpdateResponse, AppConfigView, AppIcon, AppIconChoice, AppLogLine, AppPublishedRef, AppSourceRef, AppStats, AppStatus, AppSummary, AppsMode, AppsSettings, Approval, ApprovalOption, Iso, Place } from "../../shared/types.ts";
 import {
   AppMissingConfigError,
@@ -98,6 +99,7 @@ export interface AppRecord {
 
 interface Proc {
   child?: SandboxChild;
+  startedAt?: number;
   /** 本机的端口，网页从这里转过去 */
   port?: number;
   /** 程序自己监听的端口；在用户的电脑上时和 port 不是同一个 */
@@ -582,6 +584,18 @@ export class AppHost {
     return { kind: "preset", name: DEFAULT_APP_ICON, color: appIconTint(rec.id) };
   }
 
+  /** 图标做成 data 地址，给别的应用看（见 apps-tools 的 list_apps）：应用的页面和 Hob 不在同一个地址上，不能指望它带着登录来取。 */
+  iconData(rec: AppRecord): string {
+    const file = this.iconFile(rec);
+    if (file) {
+      try { return `data:${getMimeType(file) ?? "application/octet-stream"};base64,${readInside(this.runtime.home, file).toString("base64")}`; }
+      catch { /* 刚好被删了：退回预设 */ }
+    }
+    const { name, color } = rec.icon?.kind === "preset" ? rec.icon : { name: DEFAULT_APP_ICON, color: appIconTint(rec.id) };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${APP_ICON_TINTS[color].hex}"/><g transform="translate(12 12)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${APP_ICON_PRESETS[isAppIconPreset(name) ? name : DEFAULT_APP_ICON].paths}</g></svg>`;
+    return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  }
+
   /** 换图标：choice 为空是用默认（应用自带的图标，再没有就通用的「应用」预设）。换走的或没在用的上传图删掉。 */
   setIcon(rec: AppRecord, choice: AppIconChoice | undefined): void {
     const previous = rec.icon;
@@ -767,6 +781,12 @@ export class AppHost {
     writeFileSync(join(to, "app.json"), text);
   }
 
+  /** 刚起来、可能还没开始监听：这时连不上不算没有响应。 */
+  starting(id: string): boolean {
+    const { child, startedAt = 0 } = this.proc(id);
+    return Boolean(child) && child!.exitCode === null && child!.signalCode === null && Date.now() - startedAt < this.timing.readyMs;
+  }
+
   /** 等网页起来：任何 HTTP 响应都算；进程先退出就直接返回 false。 */
   async waitReady(id: string, child: SandboxChild): Promise<boolean> {
     const port = this.port(id);
@@ -824,7 +844,7 @@ export class AppHost {
     const ready = await (place ? this.launchThere(rec, place, credential.token) : this.launchHere(rec, credential.token)).catch((error: unknown) => { credential.revoke(); throw error; });
     if (proc.turn !== turn) { credential.revoke(); ready.close(); return undefined; }
     proc.unforward?.();
-    Object.assign(proc, { revoke: credential.revoke, unforward: ready.close, port: ready.port, listens: ready.listens });
+    Object.assign(proc, { revoke: credential.revoke, unforward: ready.close, port: ready.port, listens: ready.listens, startedAt: Date.now() });
     const redactLine = (text: string) => redactSecrets(text, ready.secrets);
     const child = proc.child = ready.start();
     pipeLines(child.stdout, (text) => this.push(proc, redactLine(text), false));

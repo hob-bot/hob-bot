@@ -376,16 +376,25 @@ async function proxy(runtime: HobRuntime, rec: AppRecord, rest: string, request:
   headers.set("x-forwarded-host", own.host);
   headers.set("x-forwarded-proto", own.protocol.slice(0, -1));
   const bodyless = request.method === "GET" || request.method === "HEAD";
+  const send = () => relayFetch(`http://127.0.0.1:${runtime.apps.port(rec.id)}${rest}${url.search}`, {
+    method: request.method,
+    headers,
+    body: bodyless ? undefined : request.body,
+    redirect: "manual",
+    signal: request.signal,
+    // Node 的 fetch 发流式请求体必须声明 duplex（类型里没有这个字段）
+    ...({ duplex: "half" } as object),
+  });
   try {
-    const upstream = await relayFetch(`http://127.0.0.1:${runtime.apps.port(rec.id)}${rest}${url.search}`, {
-      method: request.method,
-      headers,
-      body: bodyless ? undefined : request.body,
-      redirect: "manual",
-      signal: request.signal,
-      // Node 的 fetch 发流式请求体必须声明 duplex（类型里没有这个字段）
-      ...({ duplex: "half" } as object),
-    });
+    let upstream: Response | undefined;
+    while (!upstream) {
+      upstream = await send().catch((error: unknown) => {
+        if (bodyless && !request.signal.aborted && runtime.apps.starting(rec.id)) return undefined;
+        throw error;
+      });
+      // 刚点了启动、重启，网页往往比程序先到：等它开始监听，不把「没有响应」留在页面上
+      if (!upstream) await new Promise((resolve) => setTimeout(resolve, 200));
+    }
     const out = new Headers(upstream.headers);
     out.delete("set-cookie");
     for (const cookie of upstream.headers.getSetCookie()) if (!isHobCookie(cookie)) out.append("set-cookie", cookie);

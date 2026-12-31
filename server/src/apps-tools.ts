@@ -413,7 +413,7 @@ async function askAccess(runtime: HobRuntime, rec: AppRecord, assistantId: strin
 }
 
 /**
- * 应用里 tools.xxx() 能调的工具：和定时检查脚本一样的一批（scriptToolList 白名单），加上 $notify 和 $handoff。
+ * 应用里 tools.xxx() 能调的工具：和定时检查脚本一样的一批（scriptToolList 白名单），加上看和打开用户其他应用的 list_apps、open_app，以及 $notify 和 $handoff。
  * 应用停掉或删掉，令牌作废（AppHost 负责）。
  */
 export async function appScriptTools(runtime: HobRuntime, app: AppRecord): Promise<ScriptTool[]> {
@@ -433,5 +433,37 @@ export async function appScriptTools(runtime: HobRuntime, app: AppRecord): Promi
       return ok("已收到");
     },
   }) as unknown as ScriptTool;
-  return [...runtime.plugins.hooks.guardTools({ assistantId: app.assistantId, place: app.place }, scriptToolList(builtin, knowledge, plugins, commands, { allowChannel: false })), relay("$notify", false), relay("$handoff", true)];
+  const others = () => runtime.apps.list().filter((rec) => rec.id !== app.id);
+  const view = (rec: AppRecord) => {
+    const { id, name, summary, status, pinnedAt, url, unavailable } = runtime.apps.summary(rec);
+    return { id, name, summary, status, icon: runtime.apps.iconData(rec), ...(pinnedAt ? { pinned: true } : {}), ...(url ? { url } : {}), ...(unavailable ? { unavailable } : {}) };
+  };
+  const apps = [
+    {
+      name: "list_apps",
+      label: "列出应用",
+      description: "列出用户的其他应用，返回数组：id、name、summary、status（running / stopped / failed）、icon（能直接放进 <img src> 的地址）、pinned、url（网页地址；没有网页的应用没有这一项）、unavailable（现在打不开的原因）。",
+      parameters: Type.Object({}),
+      execute: async () => {
+        const list = others().map(view);
+        return { ...ok(JSON.stringify(list)), structuredContent: list };
+      },
+    },
+    {
+      name: "open_app",
+      label: "打开应用",
+      description: "打开用户的一个应用：没在运行就先启动，返回这一个应用（字段同 list_apps），把 url 放进 iframe 或新窗口就能看到它的网页。",
+      parameters: Type.Object({ id: Type.String({ description: "应用 id，见 list_apps" }) }),
+      execute: async (_id: string, params: any) => {
+        const rec = others().find((item) => item.id === params.id);
+        if (!rec) return fail(`没有这个应用：${params.id}`);
+        try {
+          runtime.apps.assertReadyToStart(rec);
+          if (!rec.running) await runtime.apps.run(rec);
+        } catch (error) { return fail(errorText(error)); }
+        return { ...ok(`已打开「${rec.name}」`), structuredContent: view(rec) };
+      },
+    },
+  ] as unknown as ScriptTool[];
+  return [...runtime.plugins.hooks.guardTools({ assistantId: app.assistantId, place: app.place }, [...scriptToolList(builtin, knowledge, plugins, commands, { allowChannel: false }), ...apps]), relay("$notify", false), relay("$handoff", true)];
 }

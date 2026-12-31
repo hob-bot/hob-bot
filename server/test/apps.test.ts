@@ -342,6 +342,22 @@ describe("登录握手和 cookie", () => {
     expect(setCookies.some((cookie) => /^hob(-app-)?/i.test(cookie))).toBe(false);
     expect(setCookies).toContain("sess=1; Path=/");
   });
+
+  it("刚重启、程序还没开始监听就打开网页：等它起来再给页面，不回「没有响应」；一直不监听的过了时限照实说", async () => {
+    const dir = join(work, "slow");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "server.js"), "const up = () => require('http').createServer((q, r) => r.end('up')).listen(Number(process.env.PORT), '127.0.0.1'); if (!require('fs').existsSync('never')) setTimeout(up, 600); else setInterval(() => {}, 1000);");
+    expect((await run("start_app", { name: "slow", summary: "起得慢", dir, command: `${process.execPath} server.js`, web: true })).isError).toBeFalsy();
+    const { apps } = hob.runtime;
+    apps.setAccess(apps.get("slow")!, "public");
+    apps.stop(apps.get("slow")!); await apps.run(apps.get("slow")!);
+    const response = await serve(get(`${APPS}/slow/`));
+    expect([response!.status, await response!.text()]).toEqual([200, "up"]);
+    writeFileSync(join(dir, "never"), "");
+    apps.timing.readyMs = 700;
+    apps.stop(apps.get("slow")!); await apps.run(apps.get("slow")!);
+    expect((await serve(get(`${APPS}/slow/`)))!.status).toBe(502);
+  });
 });
 
 describe("Origin 检查", () => {
@@ -1006,6 +1022,25 @@ describe("应用发来的消息", () => {
     const handoff = list.find((tool) => tool.name === "$handoff")!;
     await handoff.execute("x", { text: "请处理" } as never, undefined, undefined, undefined as never);
     expect(relay).toHaveBeenLastCalledWith("tools", "请处理", true);
+  });
+
+  it("list_apps 列出用户的其他应用，open_app 打开时没运行就先启动", async () => {
+    const me = await staticSite("desk");
+    const other = await staticSite("board");
+    hob.runtime.apps.setPinned(other, true);
+    hob.runtime.apps.stop(other);
+    const tools = await appScriptTools(hob.runtime, me);
+    const call = (name: string, args: object) => tools.find((tool) => tool.name === name)!.execute("x", args as never, undefined, undefined, undefined as never);
+
+    const list = (await call("list_apps", {})).structuredContent as Record<string, unknown>[];
+    expect(list).toEqual([{ id: "board", name: "board", summary: "静态网页", status: "stopped", pinned: true, icon: expect.stringMatching(/^data:image\/svg\+xml;base64,/), url: expect.stringMatching(/\/board\/$/) }]);
+    expect(Buffer.from(String(list[0]!.icon).split(",")[1]!, "base64").toString()).toContain('stroke="#fff"');
+
+    expect((await call("open_app", { id: "board" })).structuredContent).toMatchObject({ id: "board", status: "running" });
+    expect(other.running).toBe(true);
+    // 自己不在里面，也打不开自己；不存在的说清楚
+    expect(await call("open_app", { id: "desk" })).toMatchObject({ isError: true });
+    expect(await call("open_app", { id: "nope" })).toMatchObject({ isError: true, content: [{ text: "没有这个应用：nope" }] });
   });
 
   it("别的语言的程序不经过 node 的 preload，直接发 HTTP 也能调 $handoff，助手那边收到", async () => {

@@ -4,7 +4,7 @@ description: 写一个应用、改已有应用的程序，或者给应用换图�
 metadata:
   title: 做应用
   requires: exec
-  checked: 2026-12-31 11:00
+  checked: 2026-12-31 12:52
   sources: server/src/apps-tools.ts server/src/apps.ts server/src/app-env.ts server/src/app-cards.ts server/src/search-market-apps.ts server/src/app-market.ts server/src/app-zip.ts server/src/app-publish.ts server/src/app-manifest.ts server/src/secret-scan.ts server/src/zip.ts server/src/app-icon.ts shared/app-icons.ts server/src/script-tools.ts
 ---
 
@@ -34,6 +34,8 @@ metadata:
 
 - 用 node 运行的 JS 里，全局对象 tools 就是你能用的工具，包括插件的：await tools.工具名({ 参数 })。应用里只提供可脚本化的本机/插件工具加上 `$notify`、`$handoff`，不含云桌面工具，也不含任何应用管理/市场安装/环境变量/设置/敏感填卡工具（如 `search_market_apps`、`install_market_app`、`show_app_env`、`update_app_env`、`request_app_secrets`、`start_app`、`stop_app`、`show_app`、`set_app_icon`、`delete_app` 等）；不确定有哪些用 `tools.$list()` 看。
 - `tools.$notify({ text: 文字 })` 把一句话发到对话提醒用户；`tools.$handoff({ text: 文字 })` 把这件事交给你处理，程序自己定不了的事用它。
+- 应用还能看到和打开用户的其他应用，用来做导航页、桌面、看板这类东西：`await tools.list_apps()` 返回数组，每项有 id、name、summary、status、icon（直接放进 `<img src>`）、pinned，带网页的有 url；`await tools.open_app({ id })` 打开一个，没在运行就先启动，返回它的 url，放进 iframe 或新窗口都行。
+- 环境变量 HOB_WORK_DIR 是你的工作目录，程序可以从那里读你做好的文件（放在用户电脑上跑的应用没有这一项）。
 - 别的语言写的程序，向环境变量 HOB_TOOLS_URL 发 POST 调用同一批工具，包括 $notify 和 $handoff：请求头 `Authorization: Bearer $HOB_TOOLS_TOKEN`，JSON 请求体 `{ name, args }`，返回 `{ value }`；出错时状态码不是 2xx，返回 `{ error }`。
 
 ## 放在用户的电脑上跑

@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   sel: null as string | null,
   gsel: null as string | null,
   feed: [],
+  apps: [],
   update: null,
   pluginUpdates: [],
   stars: [],
