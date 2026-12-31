@@ -526,7 +526,7 @@ button.hob-row:not(:disabled):active, a.hob-row:active { transform: none; backgr
 .now-asleep-row small { flex: none; color: var(--text3); font-size: var(--fs-xs); white-space: nowrap; }
 .now-asleep-row b { flex: none; color: var(--text3); font-weight: 400; font-size: 1rem; line-height: 1; }
 @media (hover: hover) { .now-asleep-row:hover { background: var(--sel); } }
-/* isolation：里面的叠加层（光效 z-index 5）只在这块屏里排序，右栏翻到别的页时不会透出来盖在上面。 */
+/* isolation：里面的叠加层（助手的箭头，z-index 5）只在这块屏里排序，右栏翻到别的页时不会透出来盖在上面。 */
 .now-screen { position: relative; isolation: isolate; aspect-ratio: 16 / 10; border-radius: var(--r-lg); overflow: hidden; background: #0d0d10; box-shadow: 0 0 0 1px var(--line); }
 .now-screen > .desktop-canvas,
 .now-screen > .desktop-shot { overflow: hidden; border-radius: inherit; }
@@ -537,9 +537,6 @@ button.hob-row:not(:disabled):active, a.hob-row:active { transform: none; backgr
 /* 助手操作叠加层：只在网页合成，不进入云桌面的 X 显示，也不拦截接管输入。 */
 .desktop-agent-glow { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease-out); overflow: hidden; }
 .desktop-agent-glow.is-active { opacity: 1; }
-.desktop-agent-glow.is-active .desktop-agent-glow-edge { animation: desktop-agent-breathe 3s ease-in-out infinite; }
-/* 常亮在网页白底上也要看得出：细边 + 向内约 30px 的淡晕，呼吸只在 .55～1 之间。 */
-.desktop-agent-glow-edge { position: absolute; inset: 0; border: 1.5px solid color-mix(in srgb, var(--live) 60%, transparent); box-shadow: inset 0 0 32px 4px color-mix(in srgb, var(--live) 32%, transparent); }
 .desktop-agent-cursor { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transform: translate(0, 0); transition: transform 180ms cubic-bezier(.4, 0, .2, 1), opacity 220ms ease-out; }
 .desktop-agent-glow.is-working .desktop-agent-cursor { opacity: 1; }
 .desktop-agent-cursor.is-typing .desktop-agent-cursor-arrow { animation: desktop-agent-type 110ms ease-in-out 5; }
@@ -551,18 +548,14 @@ button.hob-row:not(:disabled):active, a.hob-row:active { transform: none; backgr
 .desktop-agent-typing i:nth-child(4) { animation-delay: 150ms; }
 @keyframes desktop-agent-type { 50% { translate: 0 2px; } }
 @keyframes desktop-agent-scroll { 25% { translate: 0 -4px; } 75% { translate: 0 4px; } }
-/* 箭头尖下面一圈柔和光晕：箭头随画面缩得很小时也一眼找得到；缩略图里不小于 36px。 */
-.desktop-agent-cursor::before { content: ""; position: absolute; left: 0; top: 0; width: max(36px, calc(var(--agent-size) * 3)); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, color-mix(in srgb, var(--live) 55%, transparent) 0, color-mix(in srgb, var(--live) 32%, transparent) 40%, transparent 70%); }
 .desktop-agent-cursor-arrow { position: relative; display: block; width: calc(var(--agent-size) * .75); height: var(--agent-size); overflow: visible; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .18)); }
 .desktop-agent-cursor-arrow path { fill: #050505; stroke: #fff; stroke-width: 1.5px; stroke-linejoin: round; }
 .desktop-agent-click-point { position: absolute; left: 0; top: 0; }
 .desktop-agent-click-wave { position: absolute; left: 0; top: 0; width: calc(var(--agent-size) * 1.35); height: calc(var(--agent-size) * 1.35); border: 1.25px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 50%; transform: translate(0, 0) translate(-50%, -50%); animation: desktop-agent-wave 500ms var(--ease-out) forwards; mix-blend-mode: difference; }
-@keyframes desktop-agent-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes desktop-agent-wave { from { opacity: .7; transform: translate(-50%, -50%) scale(.65); } to { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
   .desktop-agent-glow, .desktop-agent-cursor, .desktop-demo-page { transition: none; }
-  .desktop-agent-glow.is-active .desktop-agent-glow-edge,
   .desktop-agent-cursor .desktop-agent-cursor-arrow, .desktop-agent-typing i { animation: none; }
   .desktop-agent-click-wave { animation: none; opacity: .55; transform: translate(0, 0) translate(-50%, -50%); }
 }
