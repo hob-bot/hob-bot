@@ -36,6 +36,10 @@ export const appsEn: Record<string, string | { one: string; other: string }> = {
   "输出": "Output",
   "暂无输出。": "No output yet.",
   "在对话中查看": "View in chat",
+  "设为常用": "Pin",
+  "取消常用": "Unpin",
+  "常用": "Pinned",
+  "设置常用失败：{error}": "Couldn't update pinned apps: {error}",
   "获取输出失败：{error}": "Couldn't load the output: {error}",
   "获取访问数据失败：{error}": "Couldn't load the visit data: {error}",
   // 访问和运行数据（票 332）

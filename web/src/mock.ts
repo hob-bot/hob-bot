@@ -8153,6 +8153,14 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       emit({ type: "app", app: clone(app) });
       return { app: clone(app) };
     },
+    setAppPinned: async (id, on) => {
+      const app = appList.find((entry) => entry.id === id);
+      if (!app) throw new ApiError(404, "没有这个应用");
+      if (on) app.pinnedAt ??= new Date().toISOString();
+      else delete app.pinnedAt;
+      emit({ type: "app", app: clone(app) });
+      return { app: clone(app) };
+    },
     setAppIcon: async (id, form) => {
       const app = appList.find((entry) => entry.id === id);
       if (!app) throw new ApiError(404, "没有这个应用");

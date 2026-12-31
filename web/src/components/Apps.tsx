@@ -12,12 +12,13 @@ import { Icon } from "../icons.tsx";
 import { MOCK_HOST, mockAppHtml } from "../mock-apps.ts";
 import { Avatar } from "../sprites.tsx";
 import {
-  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppIcon, setAppsFilter, setAppsListScroll, setNotice, setText, showAppInChat, updateMarketApp, useApp, useAppSelect,
+  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppDetail, setAppIcon, setAppPinned, setAppsFilter, setAppsListScroll, setNotice, setText, showAppInChat, updateMarketApp, useApp, useAppSelect,
   type AppsProbe,
 } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
 import { AppConfigFieldInput, AppEnvPanel, normalizeFieldValue, sortConfigEntries, validateConfigFieldDraft } from "./AppEnvFields.tsx";
 import { AppIcon, PresetAppIcon } from "./AppIcon.tsx";
+import { useAppMenu } from "./AppPins.tsx";
 import { DetailRow } from "./DetailRow.tsx";
 import { DialogShell } from "./DialogShell.tsx";
 import { EmptyState, FilterEmpty } from "./EmptyState.tsx";
@@ -159,7 +160,8 @@ export function Apps({ narrow, tab }: { narrow: boolean; tab?: boolean }) {
   useEffect(() => {
     if (!open && listRef.current) listRef.current.scrollTop = getAppsListScroll();
   }, [open, s.appsFilter]);
-  if (open) return <OpenedApp app={open} narrow={narrow} />;
+  // 手机上打开的应用盖在标签页上面，标签里那一份还是列表，不把同一个网页再载入一遍
+  if (open && !tab) return <OpenedApp app={open} narrow={narrow} />;
 
   const apps = sortApps(s.apps.filter((app) => !s.appsFilter || inFilter(app, s.appsFilter, s.groups)));
   const assistants = s.assistants.filter((a) => s.apps.some((app) => app.assistantId === a.id));
@@ -251,31 +253,35 @@ function AppRow({ app }: { app: AppSummary }) {
   const address = appAddress(app);
   const off = broken(app);
   const update = (s.appUpdates ?? []).find((u) => u.id === app.id);
+  const menu = useAppMenu(app);
   return (
-    <button className="app-row" onClick={() => openApp(app.id)}>
-      <span className="app-row-top">
-        <AppIcon app={app} />
-        <span className="app-row-title">
-          <span className="app-row-name">{app.name}</span>
-          <span className="app-row-state">
-            <Status app={app} />
-            {app.status === "running" && !away(app) ? <><span aria-hidden="true">·</span><span>{upFor(app.since)}</span></> : null}
-            {app.missingConfig?.length ? <span className="app-need-config">{t("待配置")}</span> : null}
-            {app.autostart ? null : <span className="app-manual">{t("手动启动")}</span>}
-            {update ? <span className="app-update-badge">{t("有新版本 {current} → {latest}", { current: update.current, latest: update.latest })}</span> : null}
+    <>
+      <button className="app-row" {...menu.handlers} onClick={() => { if (!menu.takeHeld()) openApp(app.id); }}>
+        <span className="app-row-top">
+          <AppIcon app={app} />
+          <span className="app-row-title">
+            <span className="app-row-name">{app.name}</span>
+            <span className="app-row-state">
+              <Status app={app} />
+              {app.status === "running" && !away(app) ? <><span aria-hidden="true">·</span><span>{upFor(app.since)}</span></> : null}
+              {app.missingConfig?.length ? <span className="app-need-config">{t("待配置")}</span> : null}
+              {app.autostart ? null : <span className="app-manual">{t("手动启动")}</span>}
+              {update ? <span className="app-update-badge">{t("有新版本 {current} → {latest}", { current: update.current, latest: update.latest })}</span> : null}
+            </span>
           </span>
         </span>
-      </span>
-      <span className="app-row-sub">{app.summary}</span>
-      <span className="app-row-meta"><AppWhere app={app} /></span>
-      {app.web && !away(app) ? (
-        <span className="app-row-meta">
-          {off ? <span className="app-broken">{t("地址无法打开")}</span> : <span className="app-addr">{address}</span>}
-          {app.visitsToday ? <><span aria-hidden="true">·</span><span className="app-visits">{t("今日 {n} 次访问", { n: app.visitsToday })}</span></> : null}
-          <AccessBadge access={app.web.access} />
-        </span>
-      ) : null}
-    </button>
+        <span className="app-row-sub">{app.summary}</span>
+        <span className="app-row-meta"><AppWhere app={app} /></span>
+        {app.web && !away(app) ? (
+          <span className="app-row-meta">
+            {off ? <span className="app-broken">{t("地址无法打开")}</span> : <span className="app-addr">{address}</span>}
+            {app.visitsToday ? <><span aria-hidden="true">·</span><span className="app-visits">{t("今日 {n} 次访问", { n: app.visitsToday })}</span></> : null}
+            <AccessBadge access={app.web.access} />
+          </span>
+        ) : null}
+      </button>
+      {menu.menu}
+    </>
   );
 }
 
@@ -347,7 +353,7 @@ function AppData({ app, stats }: { app: AppSummary; stats: AppStats | null }) {
   );
 }
 
-/** 打开的应用：顶上一行是名字、状态和操作；下面是几条事实、数据、网页本身（带网页的）和最近的输出。 */
+/** 打开的应用：能在这里用的，网页占满整页，地址、权限、数据、输出收在「详情」里；没有网页、没在运行或打不开的直接是详情。 */
 function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
   const s = useApp();
   const menu = useMenu();
@@ -372,7 +378,8 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
   const html = MOCK ? mockAppHtml(app.id) : undefined;
   const running = app.status === "running";
   const copy = () => void copyText(app.url ?? "").then((ok) => setNotice(ok ? t("已复制") : t("复制失败：浏览器不允许写入剪贴板")));
-  const split = Boolean(app.web) && !narrow;
+  const usable = Boolean(app.web) && running && !off && (Boolean(html) || canEmbed(app, hobOrigin()));
+  const detail = s.appDetail || !usable;
   useEffect(() => {
     setFocusMissingNonce(0);
     setHighlightMissing(undefined);
@@ -611,44 +618,45 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
       ) : <p className="apps-empty">{t("暂无输出。")}</p>}
     </>
   );
+  const control = () => void controlApp(app.id, running ? "restart" : "start").then((res) => {
+    if (res.ok) {
+      setHighlightMissing(undefined);
+      setFrameTick((n) => n + 1);
+    } else if (res.missing?.length) {
+      setHighlightMissing(res.missing);
+      setFocusMissingNonce((n) => n + 1);
+    }
+  });
   return (
     <main className={`setpage app-open${narrow ? " narrow" : ""}`}>
       <div className="sethead app-open-head">
-        <button className="hob-icon-btn" title={t("返回")} aria-label={t("返回")} onClick={closeApp}><Icon name="left" size={17} /></button>
+        <button className="hob-icon-btn" title={t("返回")} aria-label={t("返回")} onClick={() => (narrow && usable && s.appDetail ? setAppDetail(false) : closeApp())}><Icon name="left" size={17} /></button>
+        <AppIcon app={app} size={24} />
         <span className="t">{app.name}</span>
-        {narrow ? null : <Status app={app} />}
+        {narrow || usable ? null : <Status app={app} />}
         <span className="app-open-actions">
           {app.web && off && !away(app) ? (
             <button className="hob-btn app-open-go" title={brokenWhy(app, probe)} onClick={() => openSettingsSection("apps")}>
               <Icon name="info" size={15} />{narrow ? null : <span>{t("地址无法打开")}</span>}
             </button>
-          ) : app.web && running && !off ? (
-            <a className="hob-btn app-open-go" href={app.url} target="_blank" rel="noreferrer">
-              <Icon name="out" size={15} />{narrow ? null : <span>{tIn("应用", "打开")}</span>}
-            </a>
           ) : null}
-          <button
-            className="hob-btn app-open-ctl"
-            onClick={() => void controlApp(app.id, running ? "restart" : "start").then((res) => {
-              if (res.ok) {
-                setHighlightMissing(undefined);
-                setFrameTick((n) => n + 1);
-              } else if (res.missing?.length) {
-                setHighlightMissing(res.missing);
-                setFocusMissingNonce((n) => n + 1);
-              }
-            })}
-          >
-            {running ? t("重启") : t("启动")}
-          </button>
+          {usable ? (
+            <button className="hob-btn app-open-detail" aria-pressed={s.appDetail} onClick={() => setAppDetail(!s.appDetail)}>
+              {t("详情")}{update || app.missingConfig?.length ? <span className="app-open-dot" role="img" aria-label={update ? t("有新版本 {version}", { version: update.latest }) : t("待配置")} /> : null}
+            </button>
+          ) : <button className="hob-btn app-open-ctl" onClick={control}>{running ? t("重启") : t("启动")}</button>}
+          {app.web && running && !off ? (
+            <a className="hob-icon-btn app-open-go" href={app.url} target="_blank" rel="noreferrer" title={t("在新窗口打开")} aria-label={t("在新窗口打开")}><Icon name="out" size={17} /></a>
+          ) : null}
           <button className="hob-icon-btn" title={t("更多")} aria-label={t("更多")} onClick={(event) => menu.toggle("app", event.currentTarget)}>
             <Icon name="more" size={18} />
           </button>
         </span>
       </div>
-      {split ? (
-        <div className="app-body split">
-          {frame}
+      {/* 网页一直是第一个，展开、收起详情时它不重新加载 */}
+      <div className={`app-body${usable ? " use" : app.web && !narrow ? " split" : ""}`}>
+        {frame}
+        {detail ? (
           <div className="app-side">
             {marketCard}
             {facts}
@@ -664,27 +672,12 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
             <AppData app={app} stats={s.appStats} />
             {output}
           </div>
-        </div>
-      ) : (
-        <div className="app-body">
-          {marketCard}
-          {facts}
-          <AppEnvPanel
-            app={app}
-            config={s.appConfig?.appId === app.id ? s.appConfig : null}
-            configError={s.appConfigError}
-            focusMissingNonce={focusMissingNonce}
-            highlightMissing={highlightMissing}
-            onReload={() => void loadAppConfig(app.id)}
-            onSavedRestarted={() => setFrameTick((n) => n + 1)}
-          />
-          <AppData app={app} stats={s.appStats} />
-          {frame}
-          {output}
-        </div>
-      )}
+        ) : null}
+      </div>
       {menu.menu ? createPortal(
         <div className="amenu" ref={menu.box}>
+          <button onClick={() => { menu.close(); void setAppPinned(app.id, !app.pinnedAt); }}>{app.pinnedAt ? t("取消常用") : t("设为常用")}</button>
+          {usable ? <button onClick={() => { menu.close(); control(); }}>{t("重启")}</button> : null}
           {running ? <button onClick={() => { menu.close(); void controlApp(app.id, "stop"); }}>{t("停止")}</button> : null}
           <button onClick={() => { menu.close(); void showAppInChat(app); }}>{t("在对话中查看")}</button>
           {app.computer ? null : (

@@ -12635,9 +12635,22 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .app-body.split > * { max-width: none; margin: 0; }
 .app-body.split .app-frame { position: sticky; top: 0; height: calc(100vh - 130px); }
 .app-body.split .app-log-line { white-space: pre-wrap; }
-.app-body:not(.split) .app-frame { margin-top: var(--sp-7); }
+/* 正在用的应用：网页占满标题行以下；详情在电脑上是右边一栏，在手机上盖住整页 */
+.app-body.use { position: relative; display: flex; gap: var(--sp-6); overflow: hidden; padding: 0 var(--sp-6) var(--sp-6); }
+.app-body.use > * { max-width: none; margin: 0; }
+.app-body.use .app-frame { flex: 1; min-width: 0; height: 100%; }
+.app-body.use .app-side { flex: none; width: 340px; overflow-y: auto; padding-bottom: var(--sp-8); }
+.app-body.use .app-log-line { white-space: pre-wrap; }
+.app-open.narrow .app-body.use { padding: 0; }
+.app-open.narrow .app-body.use .app-frame { height: 100%; border-radius: 0; }
+.app-open.narrow .app-body.use .app-side { position: absolute; inset: 0; width: auto; padding: var(--sp-4) var(--sp-6) 40px; background: var(--bg); }
+.app-open-detail { position: relative; }
+.app-open-detail[aria-pressed="true"] { background: var(--sel); }
+.app-open-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+.app-tile { display: flex; flex-direction: column; align-items: center; min-width: 0; color: var(--text); -webkit-tap-highlight-color: transparent; }
+.app-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-body:not(.split, .use) .app-frame { height: auto; min-height: 220px; margin-bottom: var(--sp-7); }
 .app-frame { height: 560px; border-radius: var(--r-lg); overflow: hidden; background: var(--field); }
-.app-open.narrow .app-frame { height: 480px; }
 .app-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .app-frame-off { display: grid; place-items: center; height: 100%; margin: 0; color: var(--text3); font-size: var(--fs-md); }
 .app-log-t { margin-top: var(--sp-10); margin-bottom: var(--sp-4); color: var(--text3); font-size: var(--fs-sm); }

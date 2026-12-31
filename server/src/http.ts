@@ -3986,6 +3986,14 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     runtime.apps.setAutostart(rec, body.autostart);
     return c.json({ app: runtime.apps.summary(rec) });
   });
+  app.put("/api/apps/:id/pin", async (c) => {
+    const rec = appOrNotFound(c);
+    if (!rec) return c.json({ error: "应用不存在" }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { pinned?: unknown };
+    if (typeof body.pinned !== "boolean") return c.json({ error: "pinned 要填 true 或 false" }, 400);
+    runtime.apps.setPinned(rec, body.pinned);
+    return c.json({ app: runtime.apps.summary(rec) });
+  });
   // 图标的图片由 Hob 自己发（设过的优先，其次是应用自带的）：地址里带版本，文件变了地址跟着变，可以长缓存
   app.get("/api/apps/:id/icon", (c) => {
     const rec = appOrNotFound(c);

@@ -351,6 +351,7 @@ export interface HobApi {
   resetAppKey(id: string): Promise<{ key: string; url?: string }>;
   /** Hob 重启后要不要自动把它拉起来 */
   setAppAutostart(id: string, on: boolean): Promise<{ app: AppSummary }>;
+  setAppPinned(id: string, on: boolean): Promise<{ app: AppSummary }>;
   /** 换图标：表单里 kind 是 emoji（text）、image（file）或 default（用默认） */
   setAppIcon(id: string, form: FormData): Promise<{ app: AppSummary }>;
   installMarketApp(body: { appId: string; source?: string; assistantId: string; values?: Record<string, unknown>; start?: boolean; expectedVersion?: string; expectedSnapshot?: string }): Promise<{ app: AppSummary; error?: string }>;
@@ -760,6 +761,7 @@ export const realApi: HobApi = {
   appKey: (id) => req<{ key: string; url?: string }>(`api/apps/${encodeURIComponent(id)}/key`),
   resetAppKey: (id) => req<{ key: string; url?: string }>(`api/apps/${encodeURIComponent(id)}/key/reset`, { method: "POST" }),
   setAppAutostart: (id, on) => req<{ app: AppSummary }>(`api/apps/${encodeURIComponent(id)}/autostart`, json({ autostart: on }, "PUT")),
+  setAppPinned: (id, on) => req<{ app: AppSummary }>(`api/apps/${encodeURIComponent(id)}/pin`, json({ pinned: on }, "PUT")),
   setAppIcon: (id, form) => req<{ app: AppSummary }>(`api/apps/${encodeURIComponent(id)}/icon`, { method: "POST", body: form }),
   installMarketApp: (body) => req<{ app: AppSummary; error?: string }>("api/apps/install", json(body)),
   updateMarketApp: (id, body) => req<{ app: AppSummary }>(`api/apps/${encodeURIComponent(id)}/update`, json(body ?? {})),

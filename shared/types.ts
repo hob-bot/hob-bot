@@ -2151,6 +2151,8 @@ export interface AppSummary {
   web?: { access: AppAccess };
   place?: Place;
   autostart: boolean;
+  /** 设成常用的时间：界面把常用的放在一点就能打开的地方，按这个时间先后排。没设过时没有 */
+  pinnedAt?: Iso;
   itemId?: string;
   last?: AppLogLine;
   /** 对外地址（带网页的）；算不出来时没有，原因写在 unavailable 里 */

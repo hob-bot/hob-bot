@@ -266,6 +266,7 @@ export interface State {
   appsError: string | null;
   appsFilter: string | null; // 按哪个助手或群筛（id）；null 是全部
   openAppId: string | null; // 打开着的应用；null 是列表
+  appDetail: boolean; // 打开着的应用展开了「详情」（地址、权限、数据、输出）；点开应用先是直接用
   appReturn: PanelPage[] | null; // 从对话里点进应用时记下右栏，返回时回到对话；null 是从列表进的
   appReturnSheet: boolean; // 手机从右栏「应用」页签进应用时记下右栏是否展开
   appFromTab: boolean; // 手机从底部「应用」标签进应用时记下，返回回到标签页
@@ -605,6 +606,7 @@ function initial(): State {
     appsError: null,
     appsFilter: null,
     openAppId: null,
+    appDetail: false,
     appReturn: null,
     appReturnSheet: false,
     appFromTab: false,
@@ -5552,6 +5554,7 @@ export async function chatFeed(post: FeedPost) {
 
 const CLEAR_APP_STATE = {
   openAppId: null,
+  appDetail: false,
   appReturn: null,
   appReturnSheet: false,
   appFromTab: false,
@@ -5766,13 +5769,13 @@ export function openApps() {
   void loadApps();
 }
 
-/** fromChat：从对话里的应用卡或右栏点进来的，返回时回到对话。 */
-export function openApp(id: string, fromChat = false) {
+/** fromChat：从对话里的应用卡或右栏点进来的，返回时回到对话。detail：直接展开详情。 */
+export function openApp(id: string, fromChat = false, detail = false) {
   const fromMainChat = fromChat && state.page === "main";
   const appReturn = fromMainChat ? state.panelStack : null;
   const appReturnSheet = fromMainChat ? state.sheet : false;
   const appFromTab = !fromChat && state.page === "main" && state.mobile === "list" && isNarrow() && state.mtab === "apps";
-  set({ page: "apps", openAppId: id, appReturn, appReturnSheet, appFromTab, ...CLEAR_FEED_STATE, settingsReturn: null, appLog: null, appStats: null, appConfig: null, appConfigError: null, appKey: null, panelStack: [], sheet: false, scrollTarget: null });
+  set({ page: "apps", openAppId: id, appDetail: detail, appReturn, appReturnSheet, appFromTab, ...CLEAR_FEED_STATE, settingsReturn: null, appLog: null, appStats: null, appConfig: null, appConfigError: null, appKey: null, panelStack: [], sheet: false, scrollTarget: null });
   if (!state.apps.length) void loadApps();
   void loadAppLog(id);
   void loadAppStats(id);
@@ -5790,8 +5793,10 @@ export function closeApp() {
     set({ page: "main", ...CLEAR_APP_STATE, settingsReturn: null });
     return;
   }
-  set({ openAppId: null, appLog: null, appStats: null, appConfig: null, appConfigError: null, appKey: null });
+  set({ openAppId: null, appDetail: false, appLog: null, appStats: null, appConfig: null, appConfigError: null, appKey: null });
 }
+
+export function setAppDetail(open: boolean) { set({ appDetail: open }); }
 
 export function setAppsFilter(assistantId: string | null) {
   appsListScroll = 0;
@@ -5875,6 +5880,11 @@ export async function setAppAutostart(id: string, on: boolean) {
   catch (error) { set({ notice: t("修改自动运行失败：{error}", { error: errText(error) }) }); }
 }
 
+export async function setAppPinned(id: string, on: boolean) {
+  try { putApp((await api.setAppPinned(id, on)).app); }
+  catch (error) { set({ notice: t("设置常用失败：{error}", { error: errText(error) }) }); }
+}
+
 /** 换图标（应用详情里的「换图标」）：form 里 kind 是 emoji / image / default。失败时返回原因，对话框里写出来。 */
 export async function setAppIcon(id: string, form: FormData): Promise<string | null> {
   try {
@@ -5925,6 +5935,7 @@ export async function publishApp(id: string, body: { sourceId: string; note?: st
     jobs: { ...s.jobs, [job.id]: job },
     page: "main",
     openAppId: null,
+    appDetail: false,
     appLog: null,
     appStats: null,
     appConfig: null,

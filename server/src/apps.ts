@@ -81,6 +81,8 @@ export interface AppRecord {
   itemId?: string;
   /** Hob 重启后要不要自动拉起来。旧记录没写时读成 true；为假的在 Hob 重启后是「已停止」 */
   autostart: boolean;
+  /** 设成常用的时间；没设过时没有 */
+  pinnedAt?: Iso;
   /** 用户或助手设过的图标；没设过时用应用自带的（见 app-icon.ts），再没有就是通用的「应用」预设 */
   icon?: AppIconChoice;
   /** 从市场安装时的来源与版本信息 */
@@ -314,6 +316,7 @@ export class AppHost {
       since: rec.since,
       ...(rec.place?.groupId || rec.place?.topicId ? { place: rec.place } : {}),
       autostart: rec.autostart,
+      ...(rec.pinnedAt ? { pinnedAt: rec.pinnedAt } : {}),
       icon: this.iconOf(rec),
       ...(rec.web ? { web: { access: rec.access } } : {}),
       ...(rec.itemId ? { itemId: rec.itemId } : {}),
@@ -537,6 +540,13 @@ export class AppHost {
   /** 改要不要随 Hob 启动。只影响下次 Hob 启动时拉不拉它，现在在跑的照常跑。 */
   setAutostart(rec: AppRecord, on: boolean): void {
     rec.autostart = on;
+    this.save(rec);
+  }
+
+  /** 设成常用、取消常用。已经是常用的再设一次不改先后。 */
+  setPinned(rec: AppRecord, on: boolean): void {
+    if (on) rec.pinnedAt ??= new Date().toISOString();
+    else delete rec.pinnedAt;
     this.save(rec);
   }
 
