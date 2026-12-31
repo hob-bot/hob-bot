@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../../shared/i18n.ts";
 import type { AppSummary } from "../../../shared/types.ts";
-import { openApp, setAppPinned } from "../store.ts";
+import { openApp, setAppPinned, useAppSelect } from "../store.ts";
 import { Icon } from "../icons.tsx";
 import { AppIcon } from "./AppIcon.tsx";
 import { useContextBox, useHoldMenu } from "./hold-menu.ts";
@@ -30,11 +30,13 @@ export function useAppMenu(app: AppSummary) {
 /** 图标在上、名字在下的一块。 */
 export function AppTile({ app, size, className = "" }: { app: AppSummary; size: number; className?: string; }) {
   const menu = useAppMenu(app);
+  const update = useAppSelect((st) => (st.appUpdates ?? []).some((u) => u.id === app.id));
+  const news = app.missingConfig?.length ? t("待配置") : update ? t("有新版本") : "";
   return (
     <>
       <button type="button" className={`app-tile ${className}`} title={app.name} {...menu.handlers}
         onClick={() => { if (!menu.takeHeld()) openApp(app.id); }}>
-        <AppIcon app={app} size={size} />
+        <span className="app-tile-icon"><AppIcon app={app} size={size} />{news ? <span className="app-open-dot" role="img" aria-label={news} /> : null}</span>
         <span className="app-tile-name">{app.name}</span>
       </button>
       {menu.menu}

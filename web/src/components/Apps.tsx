@@ -209,9 +209,9 @@ function AppRow({ app, sel }: { app: AppSummary; sel: boolean }) {
         <span className="apps-nav-text">
           <span className="app-row-name">{app.name}</span>
           <small>
-            {away(app) || app.status !== "running" ? <Status app={app} />
+            {app.missingConfig?.length ? <span className="app-need">{t("待配置")}</span>
+              : away(app) || app.status !== "running" ? <Status app={app} />
               : broken(app) ? <span className="app-broken">{t("地址无法打开")}</span>
-              : app.missingConfig?.length ? <span className="app-need">{t("待配置")}</span>
               : s.update ? t("有新版本") : s.owner ?? app.assistantId}
           </small>
         </span>

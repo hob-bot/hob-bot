@@ -168,7 +168,7 @@ describe("群信息在手机上进得去", () => {
 
 describe("应用页的图标和收藏页的来源筛选", () => {
   it("应用页铺成图标，点一下全屏打开应用，管理项在「详情」里", async () => {
-    await open("?mock=1&scene=readme-apps&tab=apps");
+    await open("?mock=1&scene=s1&tab=apps");
     await page.waitForSelector(".mapps .app-tile");
     await tap(".mapps .app-tile >> nth=0");
     await page.waitForSelector(".app-open .app-body.use iframe");

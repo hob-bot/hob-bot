@@ -12622,7 +12622,8 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .app-open-detail[aria-pressed="true"] { background: var(--sel); }
 .app-open-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .app-tile { display: flex; flex-direction: column; align-items: center; min-width: 0; color: var(--text); -webkit-tap-highlight-color: transparent; }
-.app-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-tile-icon { position: relative; display: flex; }
+.app-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: break-word; line-height: 1.25; text-align: center; }
 .app-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-9) var(--sp-4); padding-bottom: var(--sp-10); }
 .app-tiles .app-tile { gap: var(--sp-3); }
 .app-tiles .app-icon { border-radius: 15px; }
