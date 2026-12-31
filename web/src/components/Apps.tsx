@@ -12,7 +12,7 @@ import { Icon } from "../icons.tsx";
 import { MOCK_HOST, mockAppHtml } from "../mock-apps.ts";
 import { Avatar } from "../sprites.tsx";
 import {
-  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, lastApp, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppDetail, setAppIcon, setAppPinned, setAppsListScroll, setNotice, setText, shallow, showAppInChat, updateMarketApp, useApp, useAppSelect,
+  MOCK, closeApp, controlApp, deleteApp, exportAppZip, focusComposer, getAppsListScroll, goHome, lastApp, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openNotificationUrl, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, select, setAppAccess, setAppAutostart, setAppDetail, setAppIcon, setAppPinned, setAppsListScroll, setNotice, setText, shallow, showAppInChat, updateMarketApp, useApp, useAppSelect,
   type AppsProbe,
 } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
@@ -325,6 +325,14 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
   // 打开这一个时才探：浏览器到不了它的地址，就换成一句说明，不留一块打不开的网页
   const reach = app.web && app.status === "running" && !app.unavailable ? app.url : undefined;
   useEffect(() => { if (reach) void probeApp(app.id, reach); }, [app.id, reach]);
+  // 应用里点「打开对话」：嵌在这里的网页换不了外面这一页，发一条消息来，由 Hob 切过去。只认用户刚点过的
+  useEffect(() => {
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data?.type === "hob:open" && /^#\/(chat|group)\/./.test(String(data.hash)) && navigator.userActivation?.isActive !== false) openNotificationUrl(data.hash);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
   const shot = MOCK && typeof location !== "undefined" ? new URLSearchParams(location.search).get("appShot") : null;
   const shotDone = useRef(false);
   useEffect(() => {
@@ -528,15 +536,19 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
                 <button className="hob-btn" onClick={() => openSettingsSection("apps")}>{t("在设置中查看配置方法")}</button>
               </>}
         </div>
-      ) : !running ? <p className="app-frame-off">{t("应用没在运行")}</p>
-      : !html && !canEmbed(app, hobOrigin()) ? (
+      ) : !running ? (
+        <div className="app-frame-off app-frame-broken">
+          <p className="app-frame-why">{t("应用没在运行")}</p>
+          <button className="hob-btn app-open-ctl" onClick={() => control()}>{t("启动")}</button>
+        </div>
+      ) : !html && !canEmbed(app, hobOrigin()) ? (
         <div className="app-frame-off app-frame-broken">
           <div className="app-broken-t">{t("无法在此处嵌入打开")}</div>
           <p className="app-frame-why">{t("应用和 Hob 不在同一个站点，嵌在这里浏览器会拦掉登录状态。")}</p>
           <a className="hob-btn" href={app.url} target="_blank" rel="noreferrer">{t("在新窗口打开")}</a>
         </div>
       ) : (
-        <iframe key={`${app.id}:${app.since}:${frameTick}`} sandbox="allow-scripts allow-forms allow-same-origin" title={app.name} {...(html ? { srcDoc: html } : { src: app.url })} />
+        <iframe key={`${app.id}:${app.since}:${frameTick}`} sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" title={app.name} {...(html ? { srcDoc: html } : { src: app.url })} />
       )}
     </div>
   ) : null;
@@ -581,7 +593,7 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
             <button className="hob-btn app-open-detail" aria-pressed={s.appDetail} onClick={() => setAppDetail(!s.appDetail)}>
               {t("详情")}{update || app.missingConfig?.length ? <span className="app-open-dot" role="img" aria-label={update ? t("有新版本 {version}", { version: update.latest }) : t("待配置")} /> : null}
             </button>
-          ) : <button className="hob-btn app-open-ctl" onClick={control}>{running ? t("重启") : t("启动")}</button>}
+          ) : app.web && !running ? null : <button className="hob-btn app-open-ctl" onClick={control}>{running ? t("重启") : t("启动")}</button>}
           {app.web && running && !off ? (
             <a className="hob-icon-btn app-open-go" href={app.url} target="_blank" rel="noreferrer" title={t("在新窗口打开")} aria-label={t("在新窗口打开")}><Icon name="out" size={17} /></a>
           ) : null}

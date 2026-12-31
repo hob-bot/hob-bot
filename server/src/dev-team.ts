@@ -221,17 +221,19 @@ interface SeededFile {
   hacker?: boolean;
   vault?: boolean;
   plugins?: Record<string, "installed" | "uninstalled">;
+  /** 装过的自带应用（builtin-apps.ts）：id → 装进去的那份代码的指纹 */
+  apps?: Record<string, string>;
 }
 
 const SEEDED = "system/seeded.json";
 
-function readSeeded(home: string): SeededFile {
+export function readSeeded(home: string): SeededFile {
   const value = userDb(home).read<unknown>(SEEDED, {});
   return value && typeof value === "object" ? (value as SeededFile) : {};
 }
 
 /** 记住别的键，只改给的这几个。 */
-function writeSeeded(home: string, value: SeededFile): void {
+export function writeSeeded(home: string, value: SeededFile): void {
   userDb(home).write(SEEDED, { ...readSeeded(home), ...value });
 }
 

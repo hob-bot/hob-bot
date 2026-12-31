@@ -1043,6 +1043,27 @@ describe("应用发来的消息", () => {
     expect(await call("open_app", { id: "nope" })).toMatchObject({ isError: true, content: [{ text: "没有这个应用：nope" }] });
   });
 
+  it("list_assistants 说清每个助手在做什么：手上的事、谁转来的、等不等用户；不带任务内容", async () => {
+    const me = await staticSite("desk");
+    const { runtime } = hob;
+    runtime.store.saveAssistant({ ...runtime.store.assistant("hob")!, id: "page", name: "写作", duty: "写稿", sprite: "page", primary: false, createdAt: "2026-01-02T00:00:00Z" });
+    const job = { assistantId: "page", instruction: "细节", stats: { reads: 0, commands: 0, edits: 0 }, createdAt: "2026-01-03T00:00:00Z", activity: [] };
+    vi.spyOn(runtime.jobs, "bootstrapJobs").mockReturnValue([
+      { ...job, id: "t-1", title: "写周报", status: "running", startedAt: "2026-01-03T00:01:00Z", activity: [{ at: "x", verb: "搜", text: "关键词" }] },
+      { ...job, id: "t-2", title: "校对", status: "done", endedAt: "2026-01-03T00:05:00Z" },
+    ]);
+    vi.spyOn(runtime.store, "delegations").mockReturnValue([{ id: "d", from: "hob", to: "page", text: "", createdAt: "x", status: "running", jobIds: ["t-1"] }]);
+    vi.spyOn(runtime.store, "pendingApprovals").mockReturnValue([{ id: "q", assistantId: "hob", title: "用哪一版？", options: [], status: "pending", createdAt: "2026-01-03T00:02:00Z" } as Approval]);
+    const list = (await appScriptTools(runtime, me)).find((tool) => tool.name === "list_assistants")!;
+    const call = async (args: object) => (await list.execute("x", args as never, undefined, undefined, undefined as never)).structuredContent as Record<string, unknown>[];
+    const [main, page] = await call({}).then((all) => ["hob", "page"].map((id) => all.find((one) => one.id === id)!));
+    expect(main).toMatchObject({ status: "asking", primary: true, asking: { title: "用哪一版？" }, doing: [], url: `${HOB}/#/chat/hob` });
+    expect(page).toMatchObject({ status: "working", duty: "写稿", doing: [{ title: "写周报", status: "running", since: "2026-01-03T00:01:00Z", step: "search", from: "hob" }], done: [{ title: "校对", at: "2026-01-03T00:05:00Z" }] });
+    expect(String(page!.avatar)).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(JSON.stringify(page)).not.toMatch(/细节|关键词/);
+    expect((await call({ avatars: false }))[0]).not.toHaveProperty("avatar");
+  });
+
   it("别的语言的程序不经过 node 的 preload，直接发 HTTP 也能调 $handoff，助手那边收到", async () => {
     const dir = join(work, "plain");
     mkdirSync(dir, { recursive: true });

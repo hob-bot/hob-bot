@@ -141,7 +141,7 @@ describe("应用运行页右侧环境变量与更新补填", () => {
     expect(await toggle.getAttribute("aria-expanded")).toBe("true");
     expect(await toggle.textContent()).toContain("缺 2 项必填");
 
-    // 点顶栏「启动」触发拦截并标红缺项
+    // 点「启动」触发拦截并标红缺项
     await page.locator(".app-open-ctl", { hasText: "启动" }).click();
     expect(await page.locator(".app-env-field-err", { hasText: "此项为必填" }).count()).toBe(2);
 

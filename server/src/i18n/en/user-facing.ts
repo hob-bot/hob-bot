@@ -653,6 +653,11 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "ZIP 解压大小不对：{name}": "Unexpected uncompressed size in the ZIP: {name}",
   "ZIP 校验不对：{name}": "Checksum mismatch in the ZIP: {name}",
   "本地安装": "Installed locally",
+  // 应用里看得到的助手状态（assistants-now.ts）
+  "在群里讨论": "Talking in a group", "正在回复": "Replying",
+  // Hob 自带的应用（builtin-apps.ts）
+  "Hob 自带": "Included with Hob",
+  "一个可以把玩的网页桌面：你的应用排在桌面上，点开就用；还有文件、便签、编辑器、终端、系统监控和扫雷。把文件拖给篝火边的小火苗，助手就会接手处理。": "A small desktop to play with: your apps sit on it, ready to open, next to files, notes, an editor, a terminal, a system monitor and Mines. Drag files to the little flame by the campfire and your assistant takes over.",
   "插件清单缺少有效的 name（插件 id）": "The plugin manifest has no valid name (plugin id)",
   "插件 {id} 已安装，先卸载再装": "Plugin {id} is already installed; uninstall it first",
   // 新助手自动配头像（avatar-auto.ts）

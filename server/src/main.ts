@@ -9,6 +9,7 @@ import type { Hosted } from "./gateway.ts";
 import { attachRemote, closeRemote } from "./db-remote.ts";
 import { createApp, crossOrigin } from "./http.ts";
 import { watchWebRelease } from "./web-release.ts";
+import { syncBuiltinApps } from "./builtin-apps.ts";
 import { appsResponse } from "./apps-serve.ts";
 import { applyPendingRestore, checkHobRunning, claimHobLock, formatHobRunningStartupError } from "./backup-restore.ts";
 import { prepareHome } from "./layout.ts";
@@ -291,7 +292,7 @@ export async function startHob(options: StartOptions = {}): Promise<HobServer> {
         console.error(runtime.apps.listenError);
       });
     }
-    void runtime.apps.resume();
+    void runtime.apps.resume().then(() => syncBuiltinApps(runtime));
     runtime.tailscale.start();
 
     return {

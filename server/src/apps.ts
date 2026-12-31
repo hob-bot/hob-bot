@@ -304,6 +304,7 @@ export class AppHost {
     const resolveSourceName = (sourceId: string, saved?: string) => {
       if (sourceId === "official") return "Hob 官方";
       if (sourceId === "local") return t("本地安装");
+      if (sourceId === "builtin") return t("Hob 自带");
       return sources?.find((s) => s.id === sourceId)?.name ?? (saved && saved !== "Hob 官方" ? saved : sourceId);
     };
     const source = rec.source ? { ...rec.source, sourceName: resolveSourceName(rec.source.sourceId, rec.source.sourceName) } : undefined;
@@ -312,7 +313,7 @@ export class AppHost {
     return {
       id: rec.id,
       name: rec.name,
-      summary: rec.summary,
+      summary: rec.source?.sourceId === "builtin" ? t(rec.summary) : rec.summary,
       assistantId: rec.assistantId,
       status: rec.status,
       since: rec.since,

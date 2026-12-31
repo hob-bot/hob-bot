@@ -20,6 +20,7 @@ import { hobBuiltinSkillFile } from "./skills.ts";
 import { agoText } from "./time.ts";
 import { expandHome, isInside, localCwd, validateWorkspaceCwd } from "./workspace.ts";
 import type { AppRecord } from "./apps.ts";
+import { assistantsNow } from "./assistants-now.ts";
 import type { AppStats, Place } from "../../shared/types.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { readInside } from "./sandbox/workspace.ts";
@@ -29,6 +30,7 @@ const STATUS_TEXT = { running: "运行中", stopped: "已停止", failed: "出�
 /** 应用来源在工具返回里的名字：本地 zip 安装的叫「本地安装」。 */
 function sourceNameOf(source: { sourceId: string; sourceName?: string }): string {
   if (source.sourceId === "local") return "本地安装";
+  if (source.sourceId === "builtin") return "Hob 自带";
   return source.sourceName ?? source.sourceId;
 }
 
@@ -462,6 +464,16 @@ export async function appScriptTools(runtime: HobRuntime, app: AppRecord): Promi
           if (!rec.running) await runtime.apps.run(rec);
         } catch (error) { return fail(errorText(error)); }
         return { ...ok(`已打开「${rec.name}」`), structuredContent: view(rec) };
+      },
+    },
+    {
+      name: "list_assistants",
+      label: "列出助手",
+      description: "列出用户的助手和他们现在在做什么，返回数组：id、name、duty（负责什么）、avatar（能直接放进 <img src> 的头像）、url（打开和他的对话）、primary（主助手）、hidden（用户收起来的）、status（asking 在等用户回答 / working 在做事 / queued 排着队 / idle 空闲）、doing（手上的事：title、status（running / queued / waiting）、since、step（正在 think / read / run / edit / write / search / say）、group（在哪个群里）、from（转过来的助手 id））、asking（等用户回答的那件事：title、since、group）、done（最近一天做完的：title、at，新的在前，最多 5 件）。",
+      parameters: Type.Object({ avatars: Type.Optional(Type.Boolean({ description: "带不带头像，默认带。反复刷新状态时填 false" })) }),
+      execute: async (_id: string, params: any) => {
+        const list = assistantsNow(runtime, params.avatars !== false);
+        return { ...ok(JSON.stringify(list)), structuredContent: list };
       },
     },
   ] as unknown as ScriptTool[];

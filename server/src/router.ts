@@ -4291,6 +4291,12 @@ export class RouterManager {
   }
 
   /** 这个群里正在说话的成员（左栏小橙点、群状态行用）。 */
+  /** 正在回复的每一处：谁、在哪个会话、做到哪了。 */
+  turnsNow(): { assistantId: string; place: Place; activity: RouterActivity | null }[] {
+    return [...this.routers.values()].filter((state) => (state.running ?? 0) > 0 || state.session?.isStreaming)
+      .map(({ assistantId, place, activity }) => ({ assistantId, place, activity: activity ?? null }));
+  }
+
   busyMembers(groupId: string): string[] {
     const busy = new Set<string>();
     for (const state of this.routers.values()) {

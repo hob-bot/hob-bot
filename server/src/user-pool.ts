@@ -10,6 +10,7 @@ import type { HobEvent } from "../../shared/types.ts";
 import { acquireDirLock, applyPendingRestore } from "./backup-restore.ts";
 import { issueCookie } from "./auth/cookie.ts";
 import { OWNER_ID } from "./auth/accounts.ts";
+import { syncBuiltinApps } from "./builtin-apps.ts";
 import { letOthersRun } from "./bounds.ts";
 import { engineDir, systemDir, type HobConfig } from "./config.ts";
 import { closeDb } from "./db.ts";
@@ -214,7 +215,7 @@ export class UserPool {
         }
         const app = createApp(runtime, { webDir, home, shutdownSignal: AbortSignal.any([shutdownSignal, userStopping]) });
         if (!followerOwner) {
-          void runtime.apps.resume();
+          void runtime.apps.resume().then(() => syncBuiltinApps(runtime));
           await this.options.setWake(id, new Date(this.now()));
         }
         // 接下来就是他自己的第一个请求，也要读不少
