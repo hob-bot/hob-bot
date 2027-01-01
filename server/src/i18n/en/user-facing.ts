@@ -1203,6 +1203,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "他人分享": "Shared by someone",
   "安装应用：{name}": "Install app: {name}",
   "分享的内容已不存在，请重新添加。": "The shared content is gone. Add it again.",
+  "准备分享助手": "Prepare to share assistant",
   "准备分享应用": "Prepare to share app",
   "添加分享的助手或应用": "Add a shared assistant or app",
   "该对话已不存在。": "This conversation no longer exists.",

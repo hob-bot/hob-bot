@@ -55,6 +55,7 @@ vi.mock("../store.ts", () => ({
   getState: () => state,
   assistantSessionKey: (aid: string, tid?: string | null) => (tid ? `${aid}@${tid}` : aid),
   pendingKeyOf: (s: any) => (s.gsel ? `group:${s.gsel}` : s.sel),
+  sharePicked: () => null,
   composerDraft: () => ({ text: "", quote: null, attachments: [] }),
   chatItems: (s: any, aid: string | null) => (aid ? s.items[aid] ?? [] : []),
   groupChatItems: () => [],

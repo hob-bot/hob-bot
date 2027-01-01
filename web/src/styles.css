@@ -15070,7 +15070,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-own { min-height: 40px; color: var(--text2); font-size: var(--fs-sm); }
 .share-own-form { width: 100%; margin-top: var(--sp-3); }
 .share-own-form > div { display: flex; gap: var(--sp-2); padding: 4px; border-radius: 14px; background: var(--bubble); }
-.share-own-form input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 0; background: none; color: var(--text); font-size: 16px; outline: none; }
+.share-own-form input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 0; background: none; color: var(--text); font-size: 1rem; outline: none; }
 .share-own-form .hob-btn { width: auto; min-height: 38px; border-radius: 11px; background: var(--card); font-size: var(--fs-sm); font-weight: 500; }
 .share-item section { margin-top: 32px; }
 .share-item h2 { margin-bottom: var(--sp-4); font-size: var(--fs-base); font-weight: 600; }

@@ -131,6 +131,7 @@ vi.mock("../store.ts", () => {
   photoUrl: (p: string) => p,
   fileUrl: (p: string) => p,
   pendingKeyOf: () => "hob",
+  sharePicked: () => null,
   pendingOf: () => undefined,
   };
 });

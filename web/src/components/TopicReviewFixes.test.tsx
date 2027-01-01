@@ -27,6 +27,7 @@ vi.mock("../store.ts", () => ({
   toggleStar: mockState.toggleStar,
   photoUrl: (path: string) => path,
   fileUrl: (path: string) => path,
+  sharePicked: () => null,
   setQuote: vi.fn(),
   focusComposer: vi.fn(),
   setNotice: vi.fn(),

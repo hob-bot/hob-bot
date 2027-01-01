@@ -58,6 +58,7 @@ vi.mock("./store.ts", () => ({
   useApp: () => state,
   useAppSelect: <T,>(fn: (s: typeof state) => T) => fn(state),
   shallow: Object.is,
+  sharePicked: () => null,
   getState: () => state,
   assistantSessionKey: (aid: string, tid?: string | null) => (tid ? `${aid}@${tid}` : aid),
   pendingKeyOf: (s: any) => (s.gsel ? `group:${s.gsel}` : !s.sel ? null : s.newTopic ? `${s.sel}@new` : s.tsel ? `${s.sel}@${s.tsel}` : s.sel),
