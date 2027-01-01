@@ -2,7 +2,6 @@
 import { asksUser } from "../../shared/activity-text.ts";
 import type { AdoptedFolders, CodingAgentAccess, ComputerView } from "../../shared/computers.ts";
 import "./i18n/en/index.ts";
-import { listsTopics } from "./topics.ts";
 import { parseRoute, type SettingsSection } from "./route.ts";
 import { openDesktopFullscreen } from "./ui-state.ts";
 import { settingsAskPrompt } from "./settings-nav.ts";
@@ -363,8 +362,6 @@ export interface State {
   newTopic: { title: string; cwd: string } | null; // 空白新话题页；发出第一句话才创建
   newTopicBusy: boolean;
   newTopicError: string | null;
-  /** 桌面左栏在首页列表：选中群或开启多话题助手时左栏换成二级页，点返回又回到首页 */
-  sideHome: boolean;
   panelStack: PanelPage[];
   viewer: ImageGroup | null; // 全屏看图
   textReader: TextReaderState | null; // 手机长按「选择文字」全屏阅读页
@@ -664,7 +661,6 @@ function initial(): State {
     newTopic: null,
     newTopicBusy: false,
     newTopicError: null,
-    sideHome: true,
     panelStack: [],
     viewer: null,
     textReader: null,
@@ -710,7 +706,6 @@ function initial(): State {
     state.gsel = ui.gsel ?? null;
     state.tsel = ui.tsel ?? null;
     state.newTopic = ui.newTopic ? { title: "", cwd: "" } : null;
-    state.sideHome = ui.sideHome ?? !ui.gsel;
     const panel = parsePanel(ui.panel);
     state.panelStack = panel.kind === "now" ? [] : [panel];
     state.collapsed = ui.collapsed;
@@ -732,7 +727,6 @@ function initial(): State {
     state.sel = null;
     state.tsel = null;
     state.newTopic = null;
-    state.sideHome = false;
   }
   if (bootRoute.sel) {
     state.sel = bootRoute.sel;
@@ -2195,7 +2189,7 @@ function applyEventState(ev: HobEvent) {
           itemGen,
           composerDrafts: drafts,
           sel: removingCurrent ? (s.assistants.find((a) => a.primary)?.id ?? null) : s.sel,
-          ...(removingCurrent ? { tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true } : {}),
+          ...(removingCurrent ? { tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null } : {}),
         };
       });
       break;
@@ -2844,7 +2838,7 @@ export function pendingKeyOf(s: State): string | null {
 }
 
 /**
- * 打开一个群或话题。桌面上左栏换成这个群的二级页（话题页进它所属的群）。
+ * 打开一个群或话题。
  */
 export async function selectGroup(id: string, nav = true, keepStack = false, skipLoad = false) {
   const previous = state.gsel ?? (state.sel ? assistantSessionKey(state.sel, state.tsel) : null);
@@ -2857,7 +2851,6 @@ export async function selectGroup(id: string, nav = true, keepStack = false, ski
     newTopic: null,
     newTopicBusy: false,
     newTopicError: null,
-    sideHome: false,
     panelStack: selectPanelStack(s.panelStack, previous, id, keepStack),
     ...(s.scrollTarget && s.scrollTarget.key !== `group:${id}` ? { scrollTarget: null } : {}),
     ...(s.gsel !== id && !keepStack ? { worklog: null } : {}),
@@ -2903,7 +2896,7 @@ export async function openNoteGroup(id: string) {
  * 电脑回首页：对话、右栏的页、弹层、设置和知识库一次全收起（左侧栏的返回、设置和知识库的返回、竖栏的首页键都走这里）。
  */
 export function goHome() {
-  set({ page: "main", ...(isNarrow() ? { mobile: state.mobile === "list" ? "list" as const : "chat" as const } : { sel: null, gsel: null, tsel: null, mobile: "chat" as const }), newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [], sheet: false, viewer: null, textReader: null, scrollTarget: null, settingsAnchor: null, focusComposerNonce: 0, ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, settingsOrigin: null });
+  set({ page: "main", ...(isNarrow() ? { mobile: state.mobile === "list" ? "list" as const : "chat" as const } : { sel: null, gsel: null, tsel: null, mobile: "chat" as const }), newTopic: null, newTopicBusy: false, newTopicError: null, panelStack: [], sheet: false, viewer: null, textReader: null, scrollTarget: null, settingsAnchor: null, focusComposerNonce: 0, ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null, settingsOrigin: null });
 }
 
 function loadRoutePanelData(panel: PanelPage | undefined, assistantId: string | null) {
@@ -2975,7 +2968,7 @@ export function applyRoute(hash: string) {
       const panelStack = route.panel ? [route.panel] : [];
       const alreadyHere = state.gsel === route.group && state.groupItems[route.group] !== undefined;
       if (alreadyHere) {
-        set({ page: "main", mobile: "chat", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, sideHome: false, newTopic: null, newTopicBusy: false, newTopicError: null, ...CLEAR_APP_STATE, settingsReturn: null });
+        set({ page: "main", mobile: "chat", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, newTopic: null, newTopicBusy: false, newTopicError: null, ...CLEAR_APP_STATE, settingsReturn: null });
         if (group.unread > 0) {
           set((s) => ({ groups: s.groups.map((x) => (x.id === route.group ? { ...x, unread: 0 } : x)) }));
           void api.markGroupRead(route.group).catch(() => {});
@@ -2997,7 +2990,7 @@ export function applyRoute(hash: string) {
       const panelStack = route.panel ? [route.panel] : [];
       const alreadyHere = state.gsel === null && state.sel === route.sel && (state.tsel ?? null) === topicId && !state.newTopic && state.items[key] !== undefined;
       if (alreadyHere) {
-        set({ page: "main", mobile: "chat", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, sideHome: topicId ? false : !assistant.topics, ...CLEAR_APP_STATE, settingsReturn: null });
+        set({ page: "main", mobile: "chat", viewer: null, textReader: null, sheet: false, panelStack, scrollTarget: null, ...CLEAR_APP_STATE, settingsReturn: null });
         if (topic && (topic.unread > 0 || hasUnseenSessionEnd(route.sel, topic.id, topic.readAt))) markAssistantTopicRead(route.sel, topic.id);
         else if (!topic && (assistant.unread > 0 || hasUnseenSessionEnd(route.sel, undefined, assistant.readAt))) markAssistantRead(route.sel);
       } else {
@@ -3010,7 +3003,7 @@ export function applyRoute(hash: string) {
     }
   }
   if (!route.group && !route.sel && route.panel) {
-    set({ page: "main", sel: null, gsel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: true, panelStack: [route.panel], sheet: false, viewer: null, textReader: null, mobile: "chat", scrollTarget: null, ...CLEAR_APP_STATE, settingsReturn: null });
+    set({ page: "main", sel: null, gsel: null, tsel: null, newTopic: null, newTopicBusy: false, newTopicError: null, panelStack: [route.panel], sheet: false, viewer: null, textReader: null, mobile: "chat", scrollTarget: null, ...CLEAR_APP_STATE, settingsReturn: null });
     loadRoutePanelData(route.panel, null);
     return;
   }
@@ -3059,7 +3052,6 @@ export async function select(id: string, nav = true, keepStack = false, skipLoad
     newTopic: null,
     newTopicBusy: false,
     newTopicError: null,
-    sideHome: !multiTopic,
     panelStack: selectPanelStack(s.panelStack, previous, id, keepStack),
     ...(s.scrollTarget && s.scrollTarget.key !== id ? { scrollTarget: null } : {}),
     ...(previous !== id && !keepStack ? { worklog: null } : {}),
@@ -3118,7 +3110,6 @@ export async function openAssistantTopic(aid: string, tid: string, nav = true, k
     newTopic: null,
     newTopicBusy: false,
     newTopicError: null,
-    sideHome: false,
     panelStack: selectPanelStack(s.panelStack, previous, nextKey, keepStack),
     ...(s.scrollTarget && s.scrollTarget.key !== nextKey ? { scrollTarget: null } : {}),
     ...(previous !== nextKey && !keepStack ? { worklog: null } : {}),
@@ -3149,7 +3140,6 @@ export function openNewAssistantTopic(aid: string) {
     newTopic: { title: "", cwd: "" },
     newTopicBusy: false,
     newTopicError: null,
-    sideHome: false,
     panelStack: selectPanelStack(s.panelStack, previous, nextKey, false),
     ...(previous !== nextKey ? { worklog: null } : {}),
     mobile: "chat" as const,
@@ -3705,7 +3695,7 @@ async function sendNewAssistantTopic(aid: string, meta: { title: string; cwd: st
       return {
         assistantTopics: upsert(s.assistantTopics, created.topic),
         ...(stillOnDraft
-          ? { tsel: tid, newTopic: null, newTopicBusy: false, newTopicError: null, sideHome: false, nonce: s.nonce + 1 }
+          ? { tsel: tid, newTopic: null, newTopicBusy: false, newTopicError: null, nonce: s.nonce + 1 }
           : newTopicSeq === startedSeq
             ? { newTopicBusy: false, newTopicError: null }
             : {}),
@@ -4621,7 +4611,6 @@ export async function enableAssistantTopics(id: string): Promise<string | null> 
       newTopic: null,
       newTopicBusy: false,
       newTopicError: null,
-      sideHome: false,
       panelStack: [],
       sheet: false,
       mobile: (isNarrow() ? "drawer" : "chat") as MobilePage,

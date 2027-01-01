@@ -33,7 +33,6 @@ describe("返回首页与侧栏性能 CSS 护栏", () => {
 
   it("隐藏、离屏与退场容器内暂停无限动画", () => {
     expect(css).toMatch(/\.mtabpage\[hidden\][^}]*animation-play-state:\s*paused/);
-    expect(css).toMatch(/\.sidepane\.home\.away[^}]*animation-play-state:\s*paused/);
     expect(css).toMatch(/\.mpane\.chat\[data-off\][^}]*animation-play-state:\s*paused/);
   });
 });

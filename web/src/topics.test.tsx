@@ -27,8 +27,8 @@ vi.mock("./store.ts", () => ({
 }));
 vi.mock("react-dom", async (importOriginal) => ({ ...(await importOriginal<typeof import("react-dom")>()), createPortal: (node: unknown) => node }));
 
-import { topicFace, topicGroups, topicPreview, spokenPreview, groupSidebarFor, partitionTopics } from "../src/topics.ts";
-import { ClosedTopic, GroupSidebar, NewTopicDialog, PlaceJobs, TopicClose, TopicRow, membersLine } from "./components/Topics.tsx";
+import { topicFace, topicGroups, topicPreview, spokenPreview, ownerGroup, partitionTopics } from "../src/topics.ts";
+import { ClosedTopic, NewTopicDialog, PlaceJobs, SideTopics, TopicClose, TopicRow } from "./components/Topics.tsx";
 import { groupPreview } from "./components/Groups.tsx";
 import { TopicCard } from "./components/Items.tsx";
 
@@ -158,47 +158,30 @@ describe("话题的数据", () => {
     expect(groupPreview({ ...host, last: { at: at(9), speaker: "user", text: "看下" } }, assistants)).toBe("你：看下");
   });
 
-  it("左栏进不进二级页：选中话题时是它所属的群，返回首页时不是", () => {
+  it("选中的是话题时，左栏算在它所属的群上", () => {
     const groups = [host, doing];
-    expect(groupSidebarFor("t-remember", false, groups)?.id).toBe("g-topics");
-    expect(groupSidebarFor("g-topics", false, groups)?.id).toBe("g-topics");
-    expect(groupSidebarFor("g-topics", true, groups)).toBeUndefined();
-    expect(groupSidebarFor(null, false, groups)).toBeUndefined();
-    expect(groupSidebarFor("hob", false, groups)).toBeUndefined();
+    expect(ownerGroup(groups, "t-remember")?.id).toBe("g-topics");
+    expect(ownerGroup(groups, "g-topics")?.id).toBe("g-topics");
+    expect(ownerGroup(groups, null)).toBeUndefined();
+    expect(ownerGroup(groups, "hob")).toBeUndefined();
   });
 });
 
-describe("左栏二级页", () => {
-  it("列出综合、进行中的话题和数量、已关闭的数量", () => {
+describe("左栏下半段的群话题", () => {
+  it("列出综合和进行中的话题，正开着的那条亮着，已关闭的折着只写数量", () => {
     setState([host, doing, waiting, reviewing, closedDone], "t-remember");
-    const html = render(<GroupSidebar />);
-    expect(html).toContain("Hob 开发");
-    expect(html).toContain("3 位成员");
+    const html = render(<SideTopics />);
     expect(html).toContain("综合");
-    expect(html).toContain("进行中 3");
+    for (const name of ["登录页加「记住我」", "导出月度报表", "上传大文件失败"]) expect(html).toContain(name);
     expect(html).toContain("已关闭 1");
-    for (const name of ["登录页加「记住我」", "导出月度报表", "上传大文件失败", "导出加按月筛选"]) expect(html).toContain(name);
-    // 选中的话题高亮，返回按钮在头部
-    expect(html).toMatch(/class="list-row home-row topic-row sel"/);
-    expect(html).toContain("返回首页");
+    expect(html).not.toContain("导出加按月筛选");
     expect(html).toContain("创建新话题");
+    expect(html.match(/topic-row[^"]* sel"/g)).toHaveLength(1);
   });
 
-  it("超过五个已关闭的先列五个，给一个查看全部的入口", () => {
-    const many = Array.from({ length: 7 }, (_, i) => group(`c-${i}`, { name: `关掉的 ${i}`, parentId: "g-topics", closedAt: at(1, 7 - i) }));
-    setState([host, ...many], "g-topics");
-    const html = render(<GroupSidebar />);
-    expect(html).toContain("已关闭 7");
-    expect(html).toContain("查看全部已关闭的话题");
-    expect(html).toContain("关掉的 0");
-    expect(html).not.toContain("关掉的 6");
-  });
-
-  it("群头部和聊天标题只写人数", () => {
-    expect(membersLine(group("g-topics", { members: ["po", "dev", "qa"] }))).toBe("3 位成员");
-    setState([group("g-home", { name: "运维", members: ["hob", "house"] })], "g-home");
-    const html = render(<GroupSidebar />);
-    expect(html).toContain("2 位成员");
+  it("没打开群时没有这一段", () => {
+    setState([host, doing], null as unknown as string);
+    expect(render(<SideTopics />)).toBe("");
   });
 });
 
@@ -239,7 +222,7 @@ describe("话题行和话题卡", () => {
     expect(render(<TopicRow g={{ ...closedDone, pinnedAt: at(10, 0) }} />)).not.toContain("topic-pin");
 
     // 综合仍在最前，其次是置顶话题，再其次是普通进行中话题
-    const sideHtml = render(<GroupSidebar />);
+    const sideHtml = render(<SideTopics />);
     const generalIdx = sideHtml.indexOf("综合");
     const pinnedIdx = sideHtml.indexOf("导出月度报表");
     const unpinnedIdx = sideHtml.indexOf("登录页加「记住我」");

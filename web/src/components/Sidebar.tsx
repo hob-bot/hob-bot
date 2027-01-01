@@ -11,6 +11,7 @@ import { conversations, gridPins } from "../home.ts";
 import { RailApps, pinnedApps } from "./AppPins.tsx";
 import { Icon, type IconName } from "../icons.tsx";
 import { useRows } from "../motion.ts";
+import { ownerGroup } from "../topics.ts";
 import { goHome, openFeed, openKnowledge, openApps, openPlugins, openSettings, openSettingsSection, openStars, setNotice, shallow, signOut, toggleSideCollapsed, useAppSelect, type State } from "../store.ts";
 import { hostedPages, useHostedNews } from "../hosted.tsx";
 import { cmdkShortcut, triggerCommandPalette } from "./CommandPalette.tsx";
@@ -18,6 +19,7 @@ import { HomeSections, pinLayout, Pin } from "./HomeSections.tsx";
 import { GroupPin } from "./Groups.tsx";
 import { PlusButton } from "./GroupCreate.tsx";
 import { usePinDrag } from "./PinDrag.ts";
+import { SideTopics } from "./Topics.tsx";
 import { availableVersion } from "./SettingsParts.tsx";
 import { useMenu } from "./use-menu.ts";
 
@@ -52,6 +54,7 @@ export const Sidebar = memo(function Sidebar() {
     [s.assistants, s.groups, s.approvals, s.assistantTopics, s.delegations],
   );
   const drag = usePinDrag(pins, false);
+  const here = ownerGroup(s.groups, s.gsel)?.id;
   const pinRows = useRows(drag.order, (row) => row.id);
   const layout = pinLayout(pins.length);
 
@@ -84,7 +87,7 @@ export const Sidebar = memo(function Sidebar() {
                 {row.item.kind === "assistant" ? (
                   <Pin a={row.item.a} sel={row.item.id === s.sel} size={layout.size} drag={drag.target(row.item.id)} />
                 ) : (
-                  <GroupPin g={row.item.g} sel={row.item.id === s.gsel} size={layout.size} drag={drag.target(row.item.id)} />
+                  <GroupPin g={row.item.g} sel={row.item.id === here} size={layout.size} drag={drag.target(row.item.id)} />
                 )}
               </div>
             </div>
@@ -92,6 +95,7 @@ export const Sidebar = memo(function Sidebar() {
         </div>
         <HomeSections size={42} markSel />
       </div>
+      <SideTopics />
     </aside>
   );
 });

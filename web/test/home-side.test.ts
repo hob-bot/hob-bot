@@ -1,5 +1,5 @@
 // 首页回归（343）：整页（不是只挂 Home 的 fixture）在 1440×900 打开就要看得见左栏的整条。
-// 340 给 .home 加的 align-items: flex-start 误伤了同样带 home 类的 .sidepane.home，侧栏被撑到内容高度、
+// 340 给 .home 加的 align-items: flex-start 误伤了同样带 home 类的 左栏容器，侧栏被撑到内容高度、
 // 滚不动、底部按钮掉出屏幕。这条用真页面拦住它；导航改版后左栏不再有底部按钮，改看竖栏的「我」在屏幕里。
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -110,7 +110,7 @@ describe("桌面首页下的左栏和竖栏", () => {
             const metrics = await page.evaluate((w) => {
               document.querySelector<HTMLElement>(".sidestack")?.style.setProperty("--side-width", `${w}px`);
               document.querySelector<HTMLElement>(".side")?.style.setProperty("--side-width", `${w}px`);
-              const sc = document.querySelector<HTMLElement>(".sidepane.home .side-scroll")!;
+              const sc = document.querySelector<HTMLElement>(".side .side-scroll")!;
               const jobTitles = Array.from(sc.querySelectorAll<HTMLElement>(".home-row.job .nm")).map((el) => el.getBoundingClientRect().width);
               const taggedRoutineTitles = Array.from(sc.querySelectorAll<HTMLElement>(".home-row .tag")).map(
                 (tag) => tag.closest(".home-row")!.querySelector<HTMLElement>(".nm")!.getBoundingClientRect().width,
@@ -137,7 +137,7 @@ describe("桌面首页下的左栏和竖栏", () => {
 
     // 顺带检查话题栏、右栏和消息区在平铺（overflow-x: auto）下也不横向溢出
     await page.goto(`${base}/?mock=1&scene=readme-mobile-todos&lang=en#/group/t-readme`, { waitUntil: "load" });
-    await page.waitForSelector(".side-scroll.gside-rows");
+    await page.waitForSelector(".side-topics-rows");
     await page.evaluate(() => {
       document.documentElement.setAttribute("data-layout", "flat");
       document.querySelector<HTMLElement>(".sidestack")?.style.setProperty("--side-width", "248px");
@@ -149,7 +149,7 @@ describe("桌面首页下的左栏和竖栏", () => {
         return el && el.clientWidth > 0 ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null;
       };
       return {
-        topics: check(".side-scroll.gside-rows"),
+        topics: check(".side-topics-rows"),
         panel: check("aside.panel"),
         msgs: check(".msgs"),
       };

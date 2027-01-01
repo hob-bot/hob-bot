@@ -36,8 +36,6 @@ describe("Select", () => {
   }, BROWSER_TEST_TIMEOUT);
   it("建群弹层里的选项可见且只列已有群", async () => {
     await page.goto(`${server.url}/?mock=1&lang=zh-CN&scene=topics`);
-    await page.getByTitle("返回首页").click();
-    await page.waitForTimeout(600);
     await page.getByTitle("新建助手或建群").click();
     await page.getByRole("menuitem", { name: "建群" }).click();
     await page.locator('.gcreate .select-trigger').click();

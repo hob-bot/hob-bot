@@ -183,7 +183,6 @@ describe("issue 269 step 3 frontend store & target fixes", () => {
 
     expect(store.getState().sel).toBeNull();
     expect(store.getState().tsel).toBeNull();
-    expect(store.getState().sideHome).toBe(true);
     expect(store.getState().assistantTopics.some((t) => t.id === "tp-fresh")).toBe(true);
     expect(store.getState().items["planner@tp-fresh"]).toEqual([createdItem]);
 

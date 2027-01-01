@@ -268,7 +268,7 @@ export type SceneId = "receipts" | "file-peek" | "file-peek-dark" | "job-agent" 
 /** 每个截图场景对应的界面状态（选中哪个助手或群、右栏开什么）。 */
 export const SCENE_UI: Record<
   SceneId,
-  { sel: string | null; gsel?: string | null; tsel?: string | null; newTopic?: boolean; sideHome?: boolean; panel: string; collapsed: boolean; dark: boolean; mobile: "chat" | "drawer" | "list"; text?: string }
+  { sel: string | null; gsel?: string | null; tsel?: string | null; newTopic?: boolean; panel: string; collapsed: boolean; dark: boolean; mobile: "chat" | "drawer" | "list"; text?: string }
 > = {
   "cards-demo": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "cards-gallery": { sel: "hob", panel: "now", collapsed: true, dark: false, mobile: "chat" },
@@ -411,13 +411,13 @@ export const SCENE_UI: Record<
   "ask-rounds-dark": { sel: "hob", panel: "now", collapsed: false, dark: true, mobile: "chat" },
   "ask-rounds-mobile": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "home-attention": { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
-  "home-empty": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-new": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-asks": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-idle": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-idle-day": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-feed-only": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
-  "home-one-ask": { sel: null, sideHome: true, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-empty": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-new": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-asks": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-idle": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-idle-day": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-feed-only": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
+  "home-one-ask": { sel: null, panel: "now", collapsed: true, dark: false, mobile: "list" },
   s1: { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "list" },
   s2: { sel: "bird", panel: "routine:r-daily", collapsed: false, dark: false, mobile: "list" },
   s3: { sel: "page", panel: "assistant", collapsed: false, dark: false, mobile: "list" },
@@ -463,26 +463,26 @@ export const SCENE_UI: Record<
   // 全员回应群演示（票 266）：用户没点名提问，群主回了，一个成员补充，另一个成员只挂 👀
   "group-reply-all": { sel: null, gsel: "g-advisors", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "group-reply-all-dark": { sel: null, gsel: "g-advisors", panel: "now", collapsed: false, dark: true, mobile: "chat" },
-  // 助手多话题（票 G / 票 H）：二级页 + 话题对话 / 主对话 / 新话题空白页 / 已关闭话题 / 首页汇总 / 右栏规则与模型 / 设置与草稿卡
-  "assistant-topics": { sel: "planner", tsel: "tp-move", sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-dark": { sel: "planner", tsel: "tp-move", sideHome: false, panel: "now", collapsed: false, dark: true, mobile: "chat" },
-  "assistant-topics-main": { sel: "planner", tsel: null, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-new": { sel: "planner", tsel: null, newTopic: true, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-closed": { sel: "planner", tsel: "tp-reno", sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-home": { sel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "list" },
-  "assistant-topics-rules": { sel: "planner", tsel: "tp-move", sideHome: false, panel: "topicRules", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-models": { sel: "planner", tsel: "tp-move", sideHome: false, panel: "topicModels", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-settings": { sel: "planner", tsel: null, sideHome: false, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-single-settings": { sel: "house", tsel: null, sideHome: true, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-draft": { sel: "hob", tsel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "assistant-topics-hob": { sel: "hob", tsel: null, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "drawer" },
+  // 助手多话题（票 G / 票 H）：话题对话 / 主对话 / 新话题空白页 / 已关闭话题 / 首页汇总 / 右栏规则与模型 / 设置与草稿卡
+  "assistant-topics": { sel: "planner", tsel: "tp-move", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-dark": { sel: "planner", tsel: "tp-move", panel: "now", collapsed: false, dark: true, mobile: "chat" },
+  "assistant-topics-main": { sel: "planner", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-new": { sel: "planner", tsel: null, newTopic: true, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-closed": { sel: "planner", tsel: "tp-reno", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-home": { sel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
+  "assistant-topics-rules": { sel: "planner", tsel: "tp-move", panel: "topicRules", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-models": { sel: "planner", tsel: "tp-move", panel: "topicModels", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-settings": { sel: "planner", tsel: null, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-single-settings": { sel: "house", tsel: null, panel: "assistant", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-draft": { sel: "hob", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "assistant-topics-hob": { sel: "hob", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "drawer" },
   // 聊天渠道：设置页、右栏三种状态、左栏和消息上的图标（设置页再加 channelLine=<线路 id> 或 channelAdd=<平台 id>）
-  "channels-list": { sel: "planner", tsel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "list" },
-  "channels-bound": { sel: "planner", tsel: null, sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "channels-follow": { sel: "planner", tsel: "tp-move", sideHome: false, panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "channels-unbound": { sel: "house", tsel: null, sideHome: true, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "channels-list": { sel: "planner", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "list" },
+  "channels-bound": { sel: "planner", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "channels-follow": { sel: "planner", tsel: "tp-move", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "channels-unbound": { sel: "house", tsel: null, panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "channels-group": { sel: null, gsel: "g-home", panel: "now", collapsed: false, dark: false, mobile: "chat" },
-  "channels-via": { sel: "planner", tsel: null, sideHome: false, panel: "now", collapsed: true, dark: false, mobile: "chat" },
+  "channels-via": { sel: "planner", tsel: null, panel: "now", collapsed: true, dark: false, mobile: "chat" },
   // 票 293：动物系列下的画廊、首页、群对话和手机首页
   "avatar-gallery": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "avatar-gallery-dark": { sel: "hob", panel: "now", collapsed: false, dark: true, mobile: "chat" },
@@ -3616,7 +3616,7 @@ cp now.txt "$seen"`,
       busy: [developer.id],
       suggestions: [L("先把深色模式的切换入口列给我", "List the dark mode switch entry points first"), L("把手机端的验收结果也发我", "Send me the mobile acceptance results too")],
     };
-    // 左栏的群二级页：一件刚写好说明、一件已经做完关了，和正在做的那件一起
+    // 左栏下半段的群话题：一件刚写好说明、一件已经做完关了，和正在做的那件一起
     const readmeSearch: GroupSummary = {
       ...readmeTopic, id: "t-readme-search", name: L("博客加站内搜索", "Search for the blog"), createdAt: minsAgo(50), createdBy: product.id, unread: 0, busy: [],
       last: { at: minsAgo(20), speaker: product.id, text: L("正在列待办。", "Listing the to-dos.") },

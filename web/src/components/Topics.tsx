@@ -1,4 +1,4 @@
-// 群的话题：桌面左栏的二级页、手机的话题列表、开话题对话框。
+// 群和助手的话题：左栏和手机侧边栏的下半段、开话题对话框。
 // 行怎么分组、头像取谁在 ../topics.ts，左栏话题行的待办标签在 ./status-meta.tsx，这里只管画。
 import { AgentTag } from "../brand-icons.tsx";
 import { asksUser } from "../../../shared/activity-text.ts";
@@ -16,7 +16,6 @@ import { Avatar } from "../sprites.tsx";
 import {
   closeAssistantTopic,
   closeTopic,
-  goHome,
   jumpToJob,
   openAssistantMain,
   openAssistantTopic,
@@ -28,7 +27,6 @@ import {
   reopenTopic,
   selectGroup,
   shallow,
-  toggleSideCollapsed,
   useApp,
   useAppSelect,
   type State,
@@ -36,14 +34,9 @@ import {
 import { fmtElapsed, fmtList } from "../util.ts";
 import { JOB_STATUS } from "./status-meta.tsx";
 import { assistantTopicGroups, ownerGroup, topicFace, topicGroups, topicPreview } from "../topics.ts";
-import { GroupCluster, groupPreview } from "./Groups.tsx";
+import { groupPreview } from "./Groups.tsx";
 import { todoStamp } from "./status-meta.tsx";
 import { useContextBox, useHoldMenu } from "./hold-menu.ts";
-
-/** 群头部第二行：几个成员。 */
-export function membersLine(g: GroupSummary): string {
-  return t("{n} 位成员", { n: g.members.length });
-}
 
 function Unread({ g, waiting = false }: { g: { unread: number; busy: boolean | string[] }; waiting?: boolean }) {
   if (waiting) return <span className="topic-waiting" title={t("等你处理")} aria-label={t("等你处理")}>?</span>;
@@ -78,23 +71,13 @@ type GroupListSlice = {
   assistants: AssistantSummary[];
   approvals: State["approvals"];
   delegations: State["delegations"];
-  gsel: string | null;
 };
 const pickGroupListData = (s: State): GroupListSlice => ({
   groups: s.groups,
   assistants: s.assistants,
   approvals: s.approvals,
   delegations: s.delegations,
-  gsel: null,
 });
-const pickGroupListWithSel = (s: State): GroupListSlice => ({
-  groups: s.groups,
-  assistants: s.assistants,
-  approvals: s.approvals,
-  delegations: s.delegations,
-  gsel: s.gsel,
-});
-
 function groupPlaceWaiting(
   groupId: string,
   approvals: State["approvals"] | undefined,
@@ -108,9 +91,6 @@ function groupPlaceWaiting(
   }
   return false;
 }
-type AssistantListSlice = { assistants: AssistantSummary[]; sel: string | null };
-const pickAssistantListData = (s: State): AssistantListSlice => ({ assistants: s.assistants, sel: null });
-const pickAssistantListWithSel = (s: State): AssistantListSlice => ({ assistants: s.assistants, sel: s.sel });
 type AssistantTopicsSlice = {
   assistantTopics: State["assistantTopics"];
   approvals: State["approvals"];
@@ -119,15 +99,7 @@ type AssistantTopicsSlice = {
   tsel: string | null;
   hasNewTopic: boolean;
 };
-const pickAssistantTopicsBase = (s: State): AssistantTopicsSlice => ({
-  assistantTopics: s.assistantTopics,
-  approvals: s.approvals,
-  jobs: s.jobs,
-  sel: null,
-  tsel: null,
-  hasNewTopic: false,
-});
-const pickAssistantTopicsWithSel = (s: State): AssistantTopicsSlice => ({
+const pickAssistantTopics = (s: State): AssistantTopicsSlice => ({
   assistantTopics: s.assistantTopics,
   approvals: s.approvals,
   jobs: s.jobs,
@@ -318,59 +290,7 @@ function ClosedRows<T extends TopicRowData>({
   );
 }
 
-/**
- * 桌面左栏的群二级页：返回、群头像和名字、成员和人数、开新话题；下面是综合和话题。
- * 返回只把左栏换回首页，中间照旧开着当前这个对话。退场时冻结快照，零 store 重渲染。
- */
-export const GroupSidebar = memo(function GroupSidebar({
-  groupId,
-  selectedId,
-  leaving = false,
-}: {
-  groupId?: string;
-  selectedId?: string | null;
-  leaving?: boolean;
-}) {
-  const s = useAppSelect(selectedId !== undefined ? pickGroupListData : pickGroupListWithSel, shallow);
-  const activeSel = selectedId !== undefined ? selectedId : s.gsel;
-  const g = ownerGroup(s.groups, groupId ?? activeSel);
-  const [creating, setCreating] = useState(false);
-  const [showAllClosed, setShowAllClosed] = useState(false);
-  const groups = useMemo(() => (g ? topicGroups(s.groups, g.id) : null), [s.groups, g?.id]);
-  if (!g || !groups) return null;
-
-  return (
-    <aside className="side gside">
-      <div className="gside-head">
-        <button className="hob-icon-btn" title={t("返回首页")} onClick={() => goHome()}>
-          <Icon name="left" size={20} />
-        </button>
-        <GroupCluster g={g} assistants={s.assistants} size={30} />
-        <span className="gside-id">
-          <strong>{g.name}</strong>
-          <small>{membersLine(g)}</small>
-        </span>
-        <button className="hob-icon-btn" title={t("收起左栏")} aria-label={t("收起左栏")} onClick={toggleSideCollapsed}><Icon name="panel" size={18} style={{ transform: "scaleX(-1)" }} /></button>
-        <button className="hob-icon-btn" title={t("创建新话题")} onClick={() => setCreating(true)}>
-          <Icon name="plus" size={19} />
-        </button>
-      </div>
-      <div className="side-scroll gside-rows">
-        <GeneralRow g={g} assistants={s.assistants} waiting={groupPlaceWaiting(g.id, s.approvals, s.delegations)} sel={activeSel === g.id} onClick={() => void selectGroup(g.id)} />
-        {groups.active.length ? <div className="gt"><span>{t("进行中 {n}", { n: groups.active.length })}</span></div> : null}
-        {groups.active.map((topic) => <TopicRow key={topic.id} g={topic} assistants={s.assistants} waiting={groupPlaceWaiting(topic.id, s.approvals, s.delegations)} sel={activeSel === topic.id} />)}
-        {groups.closed.length ? <div className="gt"><span>{t("已关闭 {n}", { n: groups.closed.length })}</span></div> : null}
-        <ClosedRows list={groups.closed} assistants={s.assistants} selectedId={activeSel} showAll={showAllClosed} onMore={() => setShowAllClosed(true)} isWaiting={(topic) => groupPlaceWaiting(topic.id, s.approvals, s.delegations)} />
-      </div>
-      {creating ? <NewTopicDialog group={g} onClose={() => setCreating(false)} /> : null}
-    </aside>
-  );
-}, (prev, next) => {
-  if (next.leaving) return true;
-  return prev.groupId === next.groupId && prev.selectedId === next.selectedId && prev.leaving === next.leaving;
-});
-
-/** 一个群的综合和话题；侧边栏里用，每条一行，已关闭的折着。 */
+/** 一个群的综合和话题：每条一行，已关闭的折着。 */
 export function GroupTopicRows({ g, selectedId }: { g: GroupSummary; selectedId?: string | null }) {
   const s = useAppSelect(pickGroupListData, shallow);
   const [closed, setClosed] = useState(false);
@@ -415,31 +335,14 @@ function buildAssistantFlags(
   return { mainWaiting, mainJobBusy, waitingTopics, busyTopics };
 }
 
-export function AssistantTopicRows({
-  a,
-  assistants,
-  drawer = false,
-  selectedSel,
-  selectedTopicId,
-  isNewTopic,
-}: {
-  a: AssistantSummary;
-  assistants: AssistantSummary[];
-  /** 手机侧边栏：每条一行，已关闭的折着 */
-  drawer?: boolean;
-  selectedSel?: string | null;
-  selectedTopicId?: string | null;
-  isNewTopic?: boolean;
-}) {
-  const controlled = selectedSel !== undefined;
-  const s = useAppSelect(controlled ? pickAssistantTopicsBase : pickAssistantTopicsWithSel, shallow);
+/** 一个助手的主对话和话题：每条一行，已关闭的折着。 */
+export function AssistantTopicRows({ a, assistants }: { a: AssistantSummary; assistants: AssistantSummary[] }) {
+  const s = useAppSelect(pickAssistantTopics, shallow);
+  const [closed, setClosed] = useState(false);
   const [showAllClosed, setShowAllClosed] = useState(false);
   const topics = useMemo(() => assistantTopicGroups(s.assistantTopics ?? [], a.id), [s.assistantTopics, a.id]);
   const flags = useMemo(() => buildAssistantFlags(s.approvals, s.jobs, a.id), [s.approvals, s.jobs, a.id]);
-  const activeSel = controlled ? selectedSel : s.sel;
-  const activeTsel = controlled ? selectedTopicId : s.tsel;
-  const activeNewTopic = controlled ? Boolean(isNewTopic) : s.hasNewTopic;
-  const [closed, setClosed] = useState(!drawer);
+  const on = (topic: AssistantTopicSummary) => s.sel === a.id && s.tsel === topic.id;
 
   const renderTopic = (topic: AssistantTopicSummary) => {
     const busy = Boolean(topic.busy || flags.busyTopics.has(topic.id));
@@ -449,7 +352,7 @@ export function AssistantTopicRows({
         key={topic.id}
         g={busy === topic.busy ? topic : { ...topic, busy }}
         assistants={assistants}
-        sel={activeSel === a.id && activeTsel === topic.id}
+        sel={on(topic)}
         face={HASH}
         waiting={waiting}
         pinnable={false}
@@ -463,21 +366,18 @@ export function AssistantTopicRows({
       <GeneralRow
         assistants={assistants}
         title={t("主对话")}
-        icon={drawer ? TALK : <Avatar assistantId={a.id} sprite={a.sprite} size={36} />}
+        icon={TALK}
         time={fmtList(a.last?.at)}
         preview={a.last ? plainText(a.last.text) : a.duty}
         unread={a.unread}
         busy={Boolean(a.busy || flags.mainJobBusy)}
         waiting={flags.mainWaiting}
         channel={a.channel}
-        sel={activeSel === a.id && !activeTsel && !activeNewTopic}
+        sel={s.sel === a.id && !s.tsel && !s.hasNewTopic}
         onClick={() => void openAssistantMain(a.id)}
       />
-      {topics.active.length && !drawer ? <div className="gt"><span>{t("进行中 {n}", { n: topics.active.length })}</span></div> : null}
       {topics.active.map(renderTopic)}
-      {topics.closed.length ? drawer
-        ? <ClosedFold n={topics.closed.length} open={closed} onToggle={() => setClosed(!closed)} />
-        : <div className="gt"><span>{t("已关闭 {n}", { n: topics.closed.length })}</span></div> : null}
+      {topics.closed.length ? <ClosedFold n={topics.closed.length} open={closed} onToggle={() => setClosed(!closed)} /> : null}
       <ClosedRows
         list={closed ? topics.closed : []}
         assistants={assistants}
@@ -485,7 +385,7 @@ export function AssistantTopicRows({
         onMore={() => setShowAllClosed(true)}
         pinnable={false}
         renderFace={() => HASH}
-        isSelected={(topic) => activeSel === a.id && activeTsel === topic.id}
+        isSelected={on}
         isBusy={(topic) => Boolean(topic.busy || flags.busyTopics.has(topic.id))}
         isWaiting={(topic) => flags.waitingTopics.has(topic.id)}
         onSelect={(topic) => void openAssistantTopic(a.id, topic.id)}
@@ -494,49 +394,24 @@ export function AssistantTopicRows({
   );
 }
 
-/** 桌面左栏的多话题助手二级页：返回首页、助手头像和名字、职责简介、创建新话题；下面是主对话和话题。退场期间冻结快照。 */
-export const AssistantSidebar = memo(function AssistantSidebar({
-  assistantId,
-  selectedSel,
-  selectedTopicId,
-  isNewTopic,
-  leaving = false,
-}: {
-  assistantId?: string;
-  selectedSel?: string | null;
-  selectedTopicId?: string | null;
-  isNewTopic?: boolean;
-  leaving?: boolean;
-}) {
-  const s = useAppSelect(assistantId !== undefined ? pickAssistantListData : pickAssistantListWithSel, shallow);
-  const a = s.assistants.find((x) => x.id === (assistantId ?? s.sel));
-  if (!a || !a.topics) return null;
+const pickHere = (s: State) => ({ groups: s.groups, assistants: s.assistants, sel: s.sel, gsel: s.gsel });
+
+/** 电脑左栏的下半段：眼前这个助手（或群）的话题，和手机侧边栏的下半段是同一份。上半段的助手列表一直在，换话题、换助手都不用进出。 */
+export const SideTopics = memo(function SideTopics() {
+  const s = useAppSelect(pickHere, shallow);
+  const [creating, setCreating] = useState(false);
+  const g = ownerGroup(s.groups, s.gsel), a = g ? undefined : s.assistants.find((x) => x.id === s.sel && x.topics);
+  if (!g && !a) return null;
   return (
-    <aside className="side gside">
-      <div className="gside-head">
-        <button className="hob-icon-btn" title={t("返回首页")} onClick={() => goHome()}>
-          <Icon name="left" size={20} />
-        </button>
-        <Avatar assistantId={a.id} sprite={a.sprite} size={30} />
-        <span className="gside-id">
-          <strong>{a.name}</strong>
-          <small>{a.duty}</small>
-        </span>
-        <button className="hob-icon-btn" title={t("收起左栏")} aria-label={t("收起左栏")} onClick={toggleSideCollapsed}>
-          <Icon name="panel" size={18} style={{ transform: "scaleX(-1)" }} />
-        </button>
-        <button className="hob-icon-btn" title={t("创建新话题")} onClick={() => openNewAssistantTopic(a.id)}>
-          <Icon name="plus" size={19} />
-        </button>
+    <section className="side-topics dr-topics" aria-label={t("话题")}>
+      <div className="dr-sec">
+        <span>{t("话题")}</span>
+        <button className="hob-icon-btn" title={t("创建新话题")} aria-label={t("创建新话题")} onClick={() => (a ? openNewAssistantTopic(a.id) : setCreating(true))}><Icon name="plus" size={18} /></button>
       </div>
-      <div className="side-scroll gside-rows">
-        <AssistantTopicRows a={a} assistants={s.assistants} selectedSel={selectedSel} selectedTopicId={selectedTopicId} isNewTopic={isNewTopic} />
-      </div>
-    </aside>
+      <div className="side-topics-rows">{a ? <AssistantTopicRows key={a.id} a={a} assistants={s.assistants} /> : <GroupTopicRows key={g!.id} g={g!} selectedId={s.gsel} />}</div>
+      {creating && g ? <NewTopicDialog group={g} onClose={() => setCreating(false)} /> : null}
+    </section>
   );
-}, (prev, next) => {
-  if (next.leaving) return true;
-  return prev.assistantId === next.assistantId && prev.selectedSel === next.selectedSel && prev.selectedTopicId === next.selectedTopicId && prev.isNewTopic === next.isNewTopic && prev.leaving === next.leaving;
 });
 
 const ACTIVE_JOB: Job["status"][] = ["running", "queued", "waiting"];

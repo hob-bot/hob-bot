@@ -92,7 +92,7 @@ export const Drawer = memo(function Drawer() {
               <span>{t("话题")}</span>
               <button className="hob-icon-btn" title={t("创建新话题")} aria-label={t("创建新话题")} onClick={() => (group ? setCreating(true) : openNewAssistantTopic(host!.id))}><Icon name="plus" size={18} /></button>
             </div>
-            {group ? <GroupTopicRows g={group} selectedId={s.gsel} /> : <AssistantTopicRows a={host!} assistants={s.assistants} drawer />}
+            {group ? <GroupTopicRows g={group} selectedId={s.gsel} /> : <AssistantTopicRows a={host!} assistants={s.assistants} />}
           </div>
         ) : null}
       </div>

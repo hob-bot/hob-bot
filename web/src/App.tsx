@@ -21,10 +21,8 @@ import { Stars } from "./components/Stars.tsx";
 import { Apps } from "./components/Apps.tsx";
 import { Rail, Sidebar } from "./components/Sidebar.tsx";
 import { Drawer, useDrawerSwipe } from "./components/Drawer.tsx";
-import { AssistantSidebar, GroupSidebar } from "./components/Topics.tsx";
 import { Home } from "./components/Home.tsx";
 import { FeedPage, FeedWatchPage } from "./components/HomeBoard.tsx";
-import { assistantSidebarFor, groupSidebarFor } from "./topics.ts";
 import { useLayerMotion, useLeave } from "./motion.ts";
 import { applyUpdate } from "./pwa.ts";
 import { gonePages, layerList, pageKey, panelAssistant, panelDesk, type GonePage } from "./panel-stack.ts";
@@ -167,7 +165,6 @@ function pickAppShell(s: State) {
     gsel: s.gsel,
     tsel: s.tsel,
     hasNewTopic: Boolean(s.newTopic),
-    sideHome: s.sideHome,
     collapsed: s.collapsed,
     sideCollapsed: s.sideCollapsed,
     sideCrowded: s.sideCrowded,
@@ -213,23 +210,6 @@ function AppShell() {
   const knowledge = useLeave(s.page === "knowledge", 180);
   const plugins = useLeave(s.page === "plugins", 180);
   const sheet = useLeave(s.sheet, 180);
-  // 左栏的群/多话题助手二级页：退场时还要画着刚才那个群或助手，id 先记下来
-  const sideGroup = groupSidebarFor(s.gsel, s.sideHome, s.groups);
-  const sideAssistant = sideGroup ? undefined : assistantSidebarFor({ ...s, newTopic: s.hasNewTopic });
-  const hasSecondarySide = Boolean(sideGroup || sideAssistant);
-  const groupSide = useLeave(hasSecondarySide, 180);
-  const sideTarget = useRef<{ kind: "group" | "assistant"; id: string } | undefined>(undefined);
-  const sideSelected = useRef<{ gsel: string | null; sel: string | null; tsel: string | null; hasNewTopic: boolean }>({ gsel: null, sel: null, tsel: null, hasNewTopic: false });
-  if (sideGroup) {
-    sideTarget.current = { kind: "group", id: sideGroup.id };
-    sideSelected.current = { gsel: s.gsel, sel: s.sel, tsel: s.tsel, hasNewTopic: s.hasNewTopic };
-  } else if (sideAssistant) {
-    sideTarget.current = { kind: "assistant", id: sideAssistant.id };
-    sideSelected.current = { gsel: s.gsel, sel: s.sel, tsel: s.tsel, hasNewTopic: s.hasNewTopic };
-  }
-  // 打开页面时就在群或助手二级页：直接在那，不播推入
-  const sideStill = useRef(hasSecondarySide);
-  if (!groupSide.mounted) sideStill.current = false;
   const top = s.panelStack.at(-1);
 
   useLayoutEffect(() => {
@@ -583,16 +563,7 @@ function AppShell() {
         inert={sideHidden || overlayActive}
         aria-hidden={overlayActive || undefined}
       >
-        <div className={`sidepane home${hasSecondarySide ? " away" : ""}`} inert={hasSecondarySide} aria-hidden={hasSecondarySide ? true : undefined}>
-          <Sidebar />
-        </div>
-        {groupSide.mounted && sideTarget.current ? (
-          <div className={`sidepane grp${groupSide.leaving ? " out" : ""}${sideStill.current ? " still" : ""}`} inert={groupSide.leaving} aria-hidden={groupSide.leaving || undefined}>
-            {sideTarget.current.kind === "group"
-              ? <GroupSidebar groupId={sideTarget.current.id} selectedId={sideSelected.current.gsel} leaving={groupSide.leaving} />
-              : <AssistantSidebar assistantId={sideTarget.current.id} selectedSel={sideSelected.current.sel} selectedTopicId={sideSelected.current.tsel} isNewTopic={sideSelected.current.hasNewTopic} leaving={groupSide.leaving} />}
-          </div>
-        ) : null}
+        <Sidebar />
         {!sideHidden ? (
           <div
             className="side-resize"

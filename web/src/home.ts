@@ -43,7 +43,7 @@ export type GroupRowData = GroupSummary & { lastTopic?: string; waiting?: boolea
 
 /**
  * 助手和群归一成一种行：置顶、位置、最近消息都取出来。
- * 话题不进首页（进群或助手二级页看），但群和多话题助手的未读、忙和最近一条要把各话题的算进来。
+ * 话题不进这份列表（在左栏下半段看），但群和多话题助手的未读、忙和最近一条要把各话题的算进来。
  */
 export function conversations(
   assistants: AssistantSummary[],

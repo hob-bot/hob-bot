@@ -9,6 +9,7 @@ import { t } from "../../../shared/i18n.ts";
 import type { AssistantSummary, GroupSummary, Job } from "../../../shared/types.ts";
 import { plainText } from "../../../shared/plain-text.ts";
 import { isFollowUpRoutine } from "../../../shared/proactive.ts";
+import { ownerGroup } from "../topics.ts";
 import { homeGroups, placeText, rowMark, type AssistantRowData, type ConversationEntry } from "../home.ts";
 import { assistantStatus } from "../sidebar-data.ts";
 import { Icon } from "../icons.tsx";
@@ -307,6 +308,8 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
   const filter = g.searching ? "all" : s.homeFilter ?? "all";
   const order = s.homeOrder ?? "recent";
   const owner = (id: string) => s.assistants.find((a) => a.id === id);
+  // 开着群里的话题时，列表里亮的是这个群
+  const here = ownerGroup(s.groups, s.gsel)?.id;
   const showHidden = !folded || g.searching;
 
   return (
@@ -315,13 +318,13 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
 
       {(filter === "all" || filter === "assistants") && g.attention.length ? (
         <Section title={t("等你处理")}>
-          <ConversationRows rows={g.attention} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={false} allowPin={false} />
+          <ConversationRows rows={g.attention} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={here} reorder={false} allowPin={false} />
         </Section>
       ) : null}
 
       {g.few && !g.searching ? (
         <div className="home-few">
-          <ConversationRows rows={g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={false} allowPin={false} />
+          <ConversationRows rows={g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={here} reorder={false} allowPin={false} />
         </div>
       ) : null}
 
@@ -337,7 +340,7 @@ export const HomeSections = memo(function HomeSections({ size = 42, markSel = fa
             </button>
           </span>}
         >
-          <ConversationRows rows={g.few && !g.searching ? [] : g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={markSel ? s.gsel ?? undefined : undefined} reorder={order === "custom" && editing} allowPin />
+          <ConversationRows rows={g.few && !g.searching ? [] : g.rows} size={size} assistantId={markSel ? s.sel ?? undefined : undefined} groupId={here} reorder={order === "custom" && editing} allowPin />
           {g.hidden.length && !g.searching ? (
             <button className="fold" onClick={() => setFolded((v) => !v)}>
               <span>{t("收起的助手")}</span>

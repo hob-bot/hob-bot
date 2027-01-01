@@ -9494,46 +9494,8 @@ button.screen,
   color: var(--text2);
 }
 /* ── 群话题（票 152）────────────────────────────────────────────
-   桌面左栏的群二级页、话题行、综合的话题卡、话题页头部和右栏话题信息。
+   话题行、综合的话题卡、话题页头部和右栏话题信息。
    视觉照 .scratch/v2/topics 的效果图；颜色只用现有变量。 */
-
-/* 左栏二级页：返回、群头像和名字、开新话题，下面是综合和话题 */
-.gside {
-  padding-top: var(--sp-5);
-}
-.gside-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: 0 0 var(--sp-4);
-}
-.gside-id {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  flex: 1;
-  min-width: 0;
-}
-.gside-id strong {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gside-id small {
-  font-size: var(--fs-sm);
-  color: var(--text3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gside-rows {
-  padding-bottom: var(--sp-4);
-}
-.gside-rows > .gt:first-of-type {
-  padding-top: var(--sp-5);
-}
 
 /* 话题行：现在轮到谁的头像、标题和时间、状态标签加预览、未读 */
 .topic-row {
@@ -10066,48 +10028,10 @@ button.screen,
   background: color-mix(in srgb, var(--text) 34%, transparent);
 }
 .app.side-collapsed .sidestack { width: 0; }
-.sidepane {
-  display: flex;
-  min-height: 0;
-}
-.sidepane.home {
-  will-change: transform, opacity;
-  transition: transform var(--t-slow) var(--ease-in), opacity var(--t-slow) var(--ease-in);
-}
-.sidepane.home.away {
-  transform: translateX(-30%);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform var(--t-slow) var(--ease-in), opacity var(--t-slow) var(--ease-in);
-}
-.sidepane.grp {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-  animation: side-in var(--t-slow) var(--ease-in);
-}
-/* 不透明地整块推进来、滑出去：半透明时两页的字会叠在一起 */
-@keyframes side-in {
-  from { transform: translateX(100%); }
-}
-.sidepane.grp > .side {
-  width: min(var(--side-width, 296px), max(248px, calc(100vw - 72px - 420px)));
-}
-.sidestack.panel-open .sidepane.grp > .side {
-  width: min(var(--side-width, 296px), max(248px, calc(100vw - 72px - 780px)));
-}
-.sidepane.grp.still {
-  animation: none;
-}
-.sidepane.grp.out {
-  transform: translateX(100%);
-  transition: transform var(--t-mid) var(--ease-out);
-}
 /* 桌面首页：没打开对话时中间这一块。左上是问候、日期和一句可点击的简明摘要，右上是「编辑首页」和像素小景；
    下面是输入框和灵感，再下面是用户自己排的两栏模块；头部紧凑，内容多了整页往下滚 */
 .side-home.on { color: var(--text); background: var(--sel); }
 .home { flex: 1; min-width: 0; overflow-y: auto; display: flex; background: var(--bg); }
-/* 侧栏的 .sidepane.home 也带 home 类，顶端对齐只给首页正文，不然侧栏被撑到内容高度、滚不动 */
 main.home { align-items: flex-start; }
 .home-in { position: relative; width: 100%; max-width: 1060px; margin: 0 auto; padding: var(--sp-9) 40px 12vh; display: flex; flex-direction: column; align-items: center; text-align: left; container-type: inline-size; }
 /* 一块模块都没有时（比如用户手动全收起了）：标题和输入框放在竖直方向中间，不贴着顶空一大片 */
@@ -10447,7 +10371,7 @@ main.home { align-items: flex-start; }
 .hl-cur { flex: none; width: 6px; height: 12px; border-radius: 1px; background: var(--live); animation: blink 1.1s steps(1) infinite; contain: layout paint; }
 
 /* 隐藏、离屏、退场或 inert 区域内暂停所有无限动画，防止后台主线程持续 Style/Layout/Paint */
-:is(.mtabpage[hidden], .mpane.chat[data-off], .sidepane.home.away, .sidepane.grp.out, .panel-layer.leaving, .mlayer.leaving, [inert]) :is(.av-dot, .av-mark.busy, .av-eyes, .av-blink, .av-img-motion, .i.spin, .spin, .topic-busy, .hl-cur, .hd-now::after, .now-live::before, .activity-shimmer, .screen .cur) {
+:is(.mtabpage[hidden], .mpane.chat[data-off], .panel-layer.leaving, .mlayer.leaving, [inert]) :is(.av-dot, .av-mark.busy, .av-eyes, .av-blink, .av-img-motion, .i.spin, .spin, .topic-busy, .hl-cur, .hd-now::after, .now-live::before, .activity-shimmer, .screen .cur) {
   animation-play-state: paused;
 }
 
@@ -15096,3 +15020,11 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   .ra-card .seg > button.on { background: var(--bg); }
   .ra-url { font-size: var(--fs-sm); }
 }
+
+/* 电脑左栏的下半段：眼前这个助手的话题。固定在底下不跟着上面滚，话题多了自己滚，最高占四成 */
+.side-topics { display: flex; flex-direction: column; flex: none; max-height: 42%; padding-top: var(--sp-3); }
+.side-topics-rows { min-height: 0; overflow-y: auto; }
+.side-topics .topic-row { min-height: 38px; gap: 12px; }
+.side-topics .topic-row .topic-hash, .side-topics .dr-more svg { width: 42px; }
+.side-topics .dr-more { min-height: 34px; }
+.side-scroll:has(+ .side-topics) { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }

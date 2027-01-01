@@ -33,8 +33,7 @@ describe("工作目录前端交互与只读展示", () => {
     await expect.poll(() => panel.locator(".field.ro", { hasText: "/workspace/hob-app" }).isVisible()).toBe(true);
     await expect.poll(() => panel.getByText("创建时已绑定，群内及所有话题共用此目录，不可修改。").isVisible()).toBe(true);
 
-    // 回到首页打开新建群弹窗（mock 里运行中的示例任务会定期追加日志并滚动，若撞上菜单自动关闭则重开）
-    await page.getByRole("button", { name: "返回首页" }).click();
+    // 打开新建群弹窗（mock 里运行中的示例任务会定期追加日志并滚动，若撞上菜单自动关闭则重开）
     await expect.poll(() => page.locator('.home-row[data-row="g-home"]').isVisible()).toBe(true);
     const dialog = page.getByRole("dialog", { name: "新建群" });
     await expect.poll(async () => {
@@ -82,7 +81,6 @@ describe("工作目录前端交互与只读展示", () => {
     await inheritedDialog.getByRole("button", { name: "取消" }).click();
 
     // 2. 切到未绑定目录的「运维」，打开新建话题对话框
-    await page.getByRole("button", { name: "返回首页" }).click();
     await page.locator('.home-row[data-row="g-home"]').click();
     await page.getByRole("button", { name: "创建新话题" }).click();
     const unboundDialog = page.getByRole("dialog", { name: "新话题" });

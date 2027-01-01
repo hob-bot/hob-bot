@@ -212,7 +212,7 @@ describe("全新安装首次配模型端到端", () => {
       expect(await page.locator(".push-prompt").count()).toBe(0);
 
       await page.locator(".rail button", { hasText: "首页" }).click();
-      await page.locator(".sidepane.home .pin").filter({ hasText: "Hob" }).first().click();
+      await page.locator(".side .pin").filter({ hasText: "Hob" }).first().click();
       await page.waitForSelector("main.chat");
       expect(await page.locator(".push-prompt").count()).toBe(0);
 

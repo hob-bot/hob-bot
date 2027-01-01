@@ -131,7 +131,7 @@ vi.mock("react-dom", async (importOriginal) => ({
   createPortal: (node: unknown) => node,
 }));
 
-import { AssistantSidebar, AssistantTopicRows, ClosedTopic, TopicClose } from "./components/Topics.tsx";
+import { AssistantTopicRows, ClosedTopic, SideTopics, TopicClose } from "./components/Topics.tsx";
 import { AssistantTopicCard } from "./components/Items.tsx";
 import { Chat } from "./components/Chat.tsx";
 
@@ -226,13 +226,13 @@ function resetState() {
   state.newTopicError = null;
 }
 
-describe("助手多话题二级页组件", () => {
+describe("左栏下半段的助手话题", () => {
   beforeEach(resetState);
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("AssistantSidebar 与手机侧边栏里的话题列表渲染主对话、进行中、已关闭与等待状态", () => {
+  it("列出主对话和话题，带上等待、进行中的标记，已关闭的折着", () => {
     state.approvals = {
       "ap-main": {
         id: "ap-main",
@@ -256,47 +256,31 @@ describe("助手多话题二级页组件", () => {
     };
     state.tsel = "tp-1";
 
-    const desk = renderToStaticMarkup(<AssistantSidebar />);
-    expect(desk).toContain("日程统筹");
-    expect(desk).toContain("搬家与预约");
+    const desk = renderToStaticMarkup(<SideTopics />);
     expect(desk).toContain("主对话");
-    expect(desk).toContain("进行中 2");
-    expect(desk).toContain("已关闭 1");
     expect(desk).toContain("下月搬家筹备");
-    expect(desk).toContain("1/2");
-    expect(desk).toContain("选定聚氨酯方案");
     expect(desk).toContain("topic-waiting");
     expect(desk).toContain("topic-busy");
     expect(desk).toContain('title="创建新话题"');
+    expect(desk).toContain("已关闭 1");
+    expect(desk).not.toContain("防水报价对比"); // 折着
+    expect(desk.match(/topic-row[^"]* sel"/g)).toHaveLength(1); // 亮的是正开着的话题，不是主对话
 
-    const mob = renderToStaticMarkup(<AssistantTopicRows a={state.assistants[0]!} assistants={state.assistants} drawer />);
-    expect(mob).toContain("主对话");
-    expect(mob).toContain("下月搬家筹备");
-    expect(mob).toContain("已关闭 1");
-    expect(mob).not.toContain("防水报价对比"); // 折着
+    // 手机侧边栏的下半段是同一份
+    expect(desk).toContain(renderToStaticMarkup(<AssistantTopicRows a={state.assistants[0]!} assistants={state.assistants} />));
   });
 
-  it("没有话题时二级页只显示「主对话」一行和头部「创建新话题」；超过 5 个已关闭显示查看更多", () => {
+  it("多话题助手还没有话题时只有「主对话」和加号；单会话的助手、没选中谁时没有这一段", () => {
     state.assistantTopics = [];
-    const emptyDesk = renderToStaticMarkup(<AssistantSidebar />);
-    expect(emptyDesk).toContain("主对话");
-    expect(emptyDesk).toContain('title="创建新话题"');
-    expect(emptyDesk).not.toContain("进行中");
-    expect(emptyDesk).not.toContain("已关闭");
+    const empty = renderToStaticMarkup(<SideTopics />);
+    expect(empty).toContain("主对话");
+    expect(empty).toContain('title="创建新话题"');
+    expect(empty).not.toContain("已关闭");
 
-    state.assistantTopics = Array.from({ length: 6 }, (_, i) => ({
-      id: `tp-c${i}`,
-      assistantId: "planner",
-      name: `已关闭话题 ${i + 1}`,
-      createdAt: at(1, i),
-      createdBy: "user",
-      closedAt: at(2, i),
-      unread: 0,
-      busy: false,
-    }));
-    const manyClosed = renderToStaticMarkup(<AssistantSidebar />);
-    expect(manyClosed).toContain("已关闭 6");
-    expect(manyClosed).toContain("查看全部已关闭的话题");
+    state.assistants = [{ ...state.assistants[0]!, topics: undefined }, ...state.assistants.slice(1)];
+    expect(renderToStaticMarkup(<SideTopics />)).toBe("");
+    state.sel = null;
+    expect(renderToStaticMarkup(<SideTopics />)).toBe("");
   });
 });
 

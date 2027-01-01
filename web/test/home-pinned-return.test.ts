@@ -114,7 +114,7 @@ describe("返回首页时置顶助手稳定不晃动", () => {
     const result = await runReturnCheck(
       "/?mock=1&scene=assistant-topics",
       async () => {},
-      async (p) => { await p.click('.gside-head button[title="返回首页"]'); },
+      async (p) => { await p.click(".rail-i.side-home"); },
       async (p) => { await p.click('.pins [data-pin="hob"] button'); },
     );
     expect(result).toEqual({ samePins: true, sameHob: true, pinAnims: [], pinShifts: [] });
@@ -125,12 +125,12 @@ describe("返回首页时置顶助手稳定不晃动", () => {
       "/?mock=1",
       async (p) => {
         await p.locator(".home-row", { hasText: "运维" }).first().click();
-        await p.waitForSelector('.gside-head button[title="返回首页"]');
+        await p.waitForSelector(".side-topics");
         await p.waitForTimeout(300);
         await p.fill(".comp .ta", "测试消息");
         await p.press(".comp .ta", "Enter");
       },
-      async (p) => { await p.click('.gside-head button[title="返回首页"]'); },
+      async (p) => { await p.click(".rail-i.side-home"); },
       async (p) => { await p.click('.pins [data-pin="page"] button'); },
     );
     expect(result).toEqual({ samePins: true, sameHob: true, pinAnims: [], pinShifts: [] });

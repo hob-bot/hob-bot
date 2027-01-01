@@ -57,11 +57,11 @@ describe("右栏状态切换", () => {
   it("回首页：对话、右栏、弹层、设置一次全收起", async () => {
     const store = await import("../src/store.ts");
     await store.select("bird");
-    Object.assign(store.getState(), { gsel: "g-1", sideHome: false, sheet: true });
+    Object.assign(store.getState(), { gsel: "g-1", sheet: true });
     store.openRoutine("r");
     store.openSettings();
     store.goHome();
     const s = store.getState();
-    expect({ sel: s.sel, gsel: s.gsel, page: s.page, panelStack: s.panelStack, sheet: s.sheet, sideHome: s.sideHome }).toEqual({ sel: null, gsel: null, page: "main", panelStack: [], sheet: false, sideHome: true });
+    expect({ sel: s.sel, gsel: s.gsel, page: s.page, panelStack: s.panelStack, sheet: s.sheet }).toEqual({ sel: null, gsel: null, page: "main", panelStack: [], sheet: false });
   });
 });

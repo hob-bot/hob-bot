@@ -1,4 +1,4 @@
-// 群话题的数据和说法：左栏二级页、综合的话题卡、右栏话题一节和手机话题列表共用。
+// 群话题的数据和说法：左栏的话题、综合的话题卡、右栏话题一节和手机话题列表共用。
 // 和 home.ts 一样只算数据、不碰界面，好单测。
 import { t } from "../../shared/i18n.ts";
 import type { AssistantSummary, AssistantTopicSummary, GroupSummary } from "../../shared/types.ts";
@@ -8,35 +8,14 @@ export function topicsOf(groups: GroupSummary[], groupId: string | null | undefi
   return groupId ? groups.filter((g) => g.parentId === groupId) : [];
 }
 
-/** 手机上这个助手的对话前面有没有一层话题列表：只有主对话的没有，点进去就是主对话。正开着话题、正在新建或已经停在列表上的照样有。 */
-export function listsTopics(s: { sel: string | null; tsel?: string | null; newTopic?: unknown; mobile?: string; assistants: AssistantSummary[]; assistantTopics?: AssistantTopicSummary[] }): boolean {
-  if (!s.sel || !s.assistants.some((a) => a.id === s.sel && a.topics)) return false;
-  return Boolean(s.tsel || s.newTopic || s.mobile === "topics" || s.assistantTopics?.some((topic) => topic.assistantId === s.sel && !topic.closedAt));
-}
-
 export function assistantTopicsOf(topics: AssistantTopicSummary[], assistantId: string | null | undefined): AssistantTopicSummary[] {
   return assistantId ? topics.filter((t) => t.assistantId === assistantId) : [];
-}
-
-/** 桌面左栏该画哪个助手的话题页。主助手一直能开话题，还没开过时左栏留在首页，免得一选中它别的助手就看不见了。 */
-export function assistantSidebarFor(s: Parameters<typeof listsTopics>[0] & { sideHome: boolean }): AssistantSummary | undefined {
-  if (s.sideHome || !s.sel) return undefined;
-  const a = s.assistants.find((x) => x.id === s.sel);
-  return a?.topics && (!a.primary || listsTopics(s)) ? a : undefined;
 }
 
 /** 选中的会话所属的群：选的是群就是它自己，选的是话题就是话题的群。 */
 export function ownerGroup(groups: GroupSummary[], id: string | null | undefined): GroupSummary | undefined {
   const g = id ? groups.find((x) => x.id === id) : undefined;
   return g?.parentId ? groups.find((x) => x.id === g.parentId) : g;
-}
-
-/**
- * 桌面左栏该画哪个群的二级页：选中群或话题时是它（或它所属的群）的二级页，
- * 点了返回（sideHome）或者没选中群时是首页。
- */
-export function groupSidebarFor(sel: string | null, sideHome: boolean, groups: GroupSummary[]): GroupSummary | undefined {
-  return sideHome || !sel ? undefined : ownerGroup(groups, sel);
 }
 
 function lastAt(g: { createdAt: string; last?: { at: string } }): string {

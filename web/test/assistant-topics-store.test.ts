@@ -91,14 +91,12 @@ describe("助手多话题 store 状态机", () => {
     await store.select("planner");
     expect(store.getState().sel).toBe("planner");
     expect(store.getState().tsel).toBeNull();
-    expect(store.getState().sideHome).toBe(false);
     expect(store.getState().mobile).toBe("chat");
     expect(markRead).toHaveBeenCalledWith("planner");
 
     await store.select("bird");
     expect(store.getState().sel).toBe("bird");
     expect(store.getState().tsel).toBeNull();
-    expect(store.getState().sideHome).toBe(true);
     expect(store.getState().mobile).toBe("chat");
   });
 
@@ -248,7 +246,6 @@ describe("助手多话题 store 状态机", () => {
     expect(store.getState().sel).toBe("hob");
     expect(store.getState().tsel).toBeNull();
     expect(store.getState().newTopic).toBeNull();
-    expect(store.getState().sideHome).toBe(true);
   });
 
   it("enableAssistantTopics 开启多话题后更新助手与档案并进入二级页/主对话；失败返回真实错误", async () => {
@@ -273,7 +270,6 @@ describe("助手多话题 store 状态机", () => {
         },
       },
       sel: "bird",
-      sideHome: true,
       panelStack: [{ kind: "assistant" }],
     });
 
@@ -287,7 +283,6 @@ describe("助手多话题 store 状态机", () => {
     expect(store.getState().assistants.find((a) => a.id === "bird")?.topics).toEqual({ enabledAt: "2026-11-26T04:00:00Z" });
     expect(store.getState().profiles.bird?.assistant.topics).toEqual({ enabledAt: "2026-11-26T04:00:00Z" });
     expect(store.getState().profiles.bird?.assistant.instructions).toBe("保留的提示词");
-    expect(store.getState().sideHome).toBe(false);
     expect(store.getState().tsel).toBeNull();
     expect(store.getState().panelStack).toEqual([]);
   });
@@ -522,18 +517,5 @@ describe("助手多话题 store 状态机", () => {
     expect(readTopic).toHaveBeenCalledTimes(2);
     expect(readTopic).toHaveBeenLastCalledWith("planner", "tp-move");
     expect(store.getState().assistantTopics.find((t) => t.id === "tp-move")!.readAt! >= endedLater).toBe(true);
-  });
-
-  it("主助手还没有话题时电脑左栏留在首页，有了或正在新建才换成话题页；别的多话题助手一选中就换", async () => {
-    const { assistantSidebarFor } = await import("../src/topics.ts");
-    const topics = { enabledAt: "2026-01-01T00:00:00Z" };
-    const hob = { id: "hob", primary: true, topics } as AssistantSummary, planner = { id: "planner", topics } as AssistantSummary;
-    const at = (sel: string, more: object = {}) => assistantSidebarFor({ sel, sideHome: false, assistants: [hob, planner], assistantTopics: [], ...more })?.id;
-    expect(at("hob")).toBeUndefined();
-    expect(at("hob", { newTopic: true })).toBe("hob");
-    expect(at("hob", { assistantTopics: [{ id: "tp-1", assistantId: "hob" }] })).toBe("hob");
-    expect(at("hob", { assistantTopics: [{ id: "tp-1", assistantId: "hob", closedAt: "2026-01-02T00:00:00Z" }] })).toBeUndefined();
-    expect(at("planner")).toBe("planner");
-    expect(at("planner", { sideHome: true })).toBeUndefined();
   });
 });
