@@ -2598,7 +2598,7 @@ svg.i {
 .done-card-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--text2); }
 .done-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .done-card-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.done-card-text small { color: var(--text2); font-size: var(--fs-sm); line-height: 1.4; }
+.done-card-text small { color: var(--text2); font-size: var(--fs-sm); line-height: 1.4; text-wrap: balance; }
 .qfill .qacts .hob-btn:not(.hob-btn-primary) { background: var(--card); }
 /* 文字按钮（效果图 .btn.ghost）：批准卡、录入卡的「去网页上登录」，放按钮行最左边；手机上放不下就换行 */
 @media (hover: hover) {

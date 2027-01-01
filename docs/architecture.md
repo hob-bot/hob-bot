@@ -1076,6 +1076,15 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
 - **参数**：`theme=light|dark`、`lang=zh|en`，不写就跟系统。
 - **告诉外面的事**：内容高度变了 `{ type: "size", height }`，卡交了或失效了 `{ type: "done", state: "submitted" | "expired" }`。嵌在网页里走 `postMessage`（多带 `source: "hob-card"`），iOS 走 `webkit.messageHandlers.hobCard`。
 
+### 分享会话（`server/src/share.ts`、`web/share.html`）
+
+网页上的「分享」只是替用户说一句话，挑内容和隐去信息由眼前的助手用 `share_conversation` 做：先列出带编号的消息，再交编号、标题和要隐去的原文。文字一律从原消息里取，助手改不了；隐去的原文在选中的消息里找不到就报错。含密钥、密码库里的密码就不出卡，其余查得到的个人信息（手机号、邮箱、证件号、内网地址）写在卡上由用户决定。
+
+- **存**：内容单独存一份在 `assistants/<id>/shares.json`，`Approval.share` 只带开头几条给缩略图用，完整的从 `GET /api/approvals/:id/share` 取。图片存的是路径，给出去时换成编号。
+- **看**：用户点了分享才生成 16 字节的随机串，地址是 `/share.html?id=<审批 id>.<随机串>`，多用户时再带 `&u=<用户 id>`；标题不进地址。`GET /api/shares/*` 不看登录，到期、收回、对话或助手已删除的都是 404，响应带 `noindex`。
+- **地址**：和聊天渠道一样用 `ChannelManager.baseUrl()`。内网地址照样给链接并写明（`reach: "local"`），只有本机地址时只能存图片（`reach: "none"`）。
+- **图片**（`web/src/save-picture.ts`）：在网页里把分享页连同用得到的样式放进一个手机宽的空白窗口排好，再画成 PNG，服务端不参与。
+
 ## 聊天渠道（`server/src/channels/`）
 
 把对话接到聊天软件里。平台只说自己会什么、负责收发；内容怎么放、卡片怎么答、放不下退到哪一步都由 Hob 决定，所以接一个新平台不用改 Hob，内置平台和插件用同一套接口（`types.ts`）。模型不知道也不用管平台，照常写回复和卡片。

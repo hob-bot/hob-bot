@@ -223,7 +223,7 @@ export function CardView({
   // 答完以后没有内容可看的（保存登录、密钥），和「在浏览器打开」做完以后一样
   if (record.status === "done" && record.result && record.card.header?.title && !record.card.body.elements.length) return (
     <DoneCard fresh={fresh} itemId={bare ? undefined : itemId} icon={record.result.action.kind === "cancel" ? "close" : "check"}
-      title={String(record.card.header.title)} state={[record.card.header.subtitle, record.result.buttonText].filter(Boolean).join(" · ")} />
+      title={String(record.card.header.title)} state={[record.result.buttonText, record.card.header.subtitle].filter(Boolean).join(" · ")} />
   );
   const body = (
     <BaseCardView
