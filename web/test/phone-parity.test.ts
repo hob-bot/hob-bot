@@ -127,9 +127,11 @@ describe("群信息在手机上进得去", () => {
     await tap(".mpane.chat .chead-btn.right");
     await page.waitForSelector(".mfull .gmembers");
     expect(await page.locator(".mfull .gmembers .gm-open").count()).toBeGreaterThanOrEqual(3);
-    // 成员、定时任务、技能、规则、未点名时、导出都在这一页
+    // 成员、定时任务、技能、规则、未点名时都在这一页；分享和导出在标题旁边的「⋯」里
     const info = await page.locator(".mfull .pbody").innerText();
-    for (const label of ["成员", "定时任务", "技能", "规则", "未点名时", "导出"]) expect(info).toContain(label);
+    for (const label of ["成员", "定时任务", "技能", "规则", "未点名时"]) expect(info).toContain(label);
+    await tap(".mfull .phead [aria-haspopup=menu]");
+    expect(await page.locator(".amenu [role=menuitem]").allInnerTexts()).toEqual(["分享对话", "导出 Markdown"]);
   });
 
   it("看过一个话题再从侧边栏回到综合，「…」讲的是这个群自己，不是上次那个话题", async () => {

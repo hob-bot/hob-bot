@@ -14,14 +14,13 @@ import { jobStatusIcon } from "./status-meta.tsx";
 import { DetailRow } from "./DetailRow.tsx";
 import { appsInPlace, AssistantApps } from "./Apps.tsx";
 import { groupSidebarFiles, routineSummary, sidebarInfoValues } from "../sidebar-data.ts";
-import { assistantSessionKey, ensureFeedWatch, focusComposer, jumpToJob, loadAssistantSkills, loadAssistantTopicConfig, loadGroupProfile, loadSidebarCollections, loadSidebarFiles, loadSidebarJobs, openFilePreview, openKnowledge, openPlugins, openSidebarPage, pickToShare, startShare, useApp } from "../store.ts";
-import { exportConversationMarkdown } from "../download.ts";
+import { assistantSessionKey, ensureFeedWatch, focusComposer, jumpToJob, loadAssistantSkills, loadAssistantTopicConfig, loadGroupProfile, loadSidebarCollections, loadSidebarFiles, loadSidebarJobs, openFilePreview, openKnowledge, openPlugins, openSidebarPage, useApp } from "../store.ts";
 import { getSidebarTab, setSidebarTab, type SidebarTab } from "../ui-state.ts";
 import { fmtBytes, fmtDuration, fmtElapsed, fmtWhen } from "../util.ts";
 
 function LoadingRow() { return <div className="sidebar-loading" role="status"><DelayedText text={t("正在读取…")} /></div>; }
 
-export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow, channelRow, replyModeRow, exportable = false }: { groupId?: string; topicId?: string; part?: "info" | "tabs"; desktopRow?: ReactNode; modelsRow?: ReactNode; channelRow?: ReactNode; replyModeRow?: ReactNode; exportable?: boolean } = {}) {
+export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow, channelRow, replyModeRow }: { groupId?: string; topicId?: string; part?: "info" | "tabs"; desktopRow?: ReactNode; modelsRow?: ReactNode; channelRow?: ReactNode; replyModeRow?: ReactNode } = {}) {
   const s = useApp();
   const aid = groupId ?? panelAssistant(s.panelStack, s.sel);
   const currentGroup = groupId ? s.groups.find((item) => item.id === groupId) : undefined;
@@ -42,7 +41,6 @@ export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow
     setTabState(next);
   };
   const prevCacheKey = useRef(cacheKey);
-  const [exporting, setExporting] = useState(false);
   const [collectionsError, setCollectionsError] = useState("");
   const [collectionsLoading, setCollectionsLoading] = useState(!s.knowledge.collectionsLoaded);
   const jobsPage = s.sidebarJobs?.[cacheKey];
@@ -118,26 +116,6 @@ export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow
       {modelsRow}
       {channelRow}
       {replyModeRow}
-      {exportable ? <button type="button" onClick={() => pickToShare()}><Icon name="share" size={15} /><span>{t("分享对话")}</span><b>›</b></button> : null}
-      {exportable && a && !a.primary && !groupId && !isAssistantTopic ? <button type="button" onClick={() => void startShare()}><Icon name="share" size={15} /><span>{t("分享助手")}</span><b>›</b></button> : null}
-      {exportable ? (
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={() => {
-            if (exporting) return;
-            setExporting(true);
-            const target = groupId
-              ? { kind: "group" as const, id: groupId }
-              : { kind: "assistant" as const, id: aid, ...(topicId ? { topicId } : {}) };
-            void exportConversationMarkdown(target).finally(() => setExporting(false));
-          }}
-        >
-          <Icon name={exporting ? "spin" : "dl"} size={15} className={exporting ? "spin" : undefined} />
-          <span>{t("导出 Markdown")}</span>
-          {exporting ? <small>{t("正在导出…")}</small> : null}
-        </button>
-      ) : null}
     </div> : null}
     {part !== "info" ? <>
     <div className="sidebar-tabs"><div className="seg" role="tablist" aria-label={t("详情页签")} style={{ "--seg-count": tabs.length, "--seg-index": tabs.findIndex((item) => item.key === tab) } as React.CSSProperties}>{tabs.map(({ key, label }, index) => <button type="button" role="tab" id={`${tabIds}-tab-${key}`} tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls={tab === key ? `${tabIds}-panel-${key}` : undefined} key={key} className={tab === key ? "on" : ""} onClick={() => setTab(key)} onKeyDown={(event) => onTabKeyDown(event, index)}>{label}</button>)}</div></div>

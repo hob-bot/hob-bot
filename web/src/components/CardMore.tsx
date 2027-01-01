@@ -1,16 +1,16 @@
-// 「发现」里的卡片：点卡片就去聊它，别的操作都收进右上角的「…」，卡片上不摆一排按钮。
+// 右上角的「…」：「发现」里的卡片和右栏标题都用它，不常用的操作收在里面，不摆成一排按钮或混进信息列表。
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../../shared/i18n.ts";
 import { Icon } from "../icons.tsx";
 import { useMenu } from "./use-menu.ts";
 
-export function CardMore({ items }: { items: { label: string; run: () => void }[] }) {
+export function CardMore({ items, className = "card-more", size = 16 }: { items: { label: string; run: () => void }[]; className?: string; size?: number }) {
   const menu = useMenu();
   return (
     <>
-      <button type="button" className="card-more" title={t("更多操作")} aria-label={t("更多操作")} aria-haspopup="menu" aria-expanded={menu.menu !== null} onClick={(event) => menu.toggle("card", event.currentTarget)}>
-        <Icon name="more" size={16} />
+      <button type="button" className={className} title={t("更多操作")} aria-label={t("更多操作")} aria-haspopup="menu" aria-expanded={menu.menu !== null} onClick={(event) => menu.toggle("card", event.currentTarget)}>
+        <Icon name="more" size={size} />
       </button>
       {menu.menu ? createPortal(
         <div className="amenu" ref={menu.box} role="menu">

@@ -23,6 +23,8 @@ import { lineName } from "../channels-view.ts";
 import { AgentTag, BrandIcon, brandForRef } from "../brand-icons.tsx";
 import { assistantStatus, followingModel, formatNext, nextRoutine, sidebarJobs } from "../sidebar-data.ts";
 import { PanelRootDetails } from "./PanelRootDetails.tsx";
+import { CardMore } from "./CardMore.tsx";
+import { exportConversationMarkdown } from "../download.ts";
 import { PluginIcon } from "./Plugins.tsx";
 import { fitThinking, modelName, rosterOptions, usableRoster } from "../model-list.ts";
 import { COLOR_IDS, COLORS, parseSprite } from "../../../shared/sprites.ts";
@@ -58,6 +60,8 @@ import {
   archiveAssistant,
   openAssistantPanel,
   openGroupSettings,
+  pickToShare,
+  startShare,
   openMemberPanel,
   openJob,
   openJobs,
@@ -159,6 +163,11 @@ export const Panel = memo(function Panel({ mobile = false, page }: { mobile?: bo
       {!focus && !(page === null && s.panelStack.length > 1) ? <PanelHead className="phead" root={kind === "now" && !member} close={false} title={<span className="t">{kind === "now" && !group && !focus && rootScrolled && selectedAssistant ? <span className="sidebar-head-identity"><Avatar assistantId={selectedAssistant.id} sprite={selectedAssistant.sprite} size={24} />{selectedAssistant.name}</span> : title}</span>}>
         {kind === "now" && !group && !assistantTopic ? <button className="hob-icon-btn" title={t("编辑助手")} onClick={openAssistantPanel}><Icon name="edit" size={17} /></button> : null}
         {kind === "now" && group ? <button className="hob-icon-btn" title={t("编辑群")} onClick={() => openGroupSettings(group.parentId ?? group.id)}><Icon name="edit" size={17} /></button> : null}
+        {kind === "now" && !member && (group || selectedAssistant) ? <CardMore className="hob-icon-btn" size={18} items={[
+          { label: t("分享对话"), run: () => pickToShare() },
+          ...(!group && !assistantTopic && !selectedAssistant!.primary ? [{ label: t("分享助手"), run: () => void startShare() }] : []),
+          { label: t("导出 Markdown"), run: () => void exportConversationMarkdown(group ? { kind: "group", id: group.id } : { kind: "assistant", id: selectedAssistant!.id, ...(assistantTopic ? { topicId: assistantTopic.id } : {}) }) },
+        ]} /> : null}
         {kind === "routines" ? <button className="hob-icon-btn" title={t("新建定时任务")} onClick={openNewRoutine}><Icon name="plus" size={17} /></button> : null}
         {panel.kind === "routine" ? <button className="hob-btn hob-btn-primary hob-btn-sm" onClick={() => void runRoutine(panel.id)}>{t("立即运行")}</button> : null}
       </PanelHead> : null}
@@ -179,7 +188,7 @@ export const Panel = memo(function Panel({ mobile = false, page }: { mobile?: bo
           group.parentId ? <><GroupPanel mobile={mobile} g={s.groups.find((g) => g.id === group.parentId) ?? group} topic={group} /><TopicClose topic={group} /></> : <GroupPanel mobile={mobile} g={group} />
         ) : (
           <>
-            <PanelNow mobile={mobile} focus={focus} topic={assistantTopic}>{(desktopRow) => <>{!focus && member && s.gsel ? <GroupMemberModels aid={panelAssistant(s.panelStack, s.sel)} groupId={s.gsel} /> : null}{!focus ? <PanelRootDetails topicId={assistantTopic?.id} desktopRow={desktopRow} modelsRow={assistantTopic ? <TopicModelsRow assistantId={assistantTopic.assistantId} topic={assistantTopic} /> : undefined} channelRow={!member ? <ChannelRow node={assistantTopic ? { kind: "assistantTopic", assistantId: assistantTopic.assistantId, topicId: assistantTopic.id } : { kind: "assistant", assistantId: panelAssistant(s.panelStack, s.sel) }} /> : undefined} exportable={!member} /> : null}</>}</PanelNow>
+            <PanelNow mobile={mobile} focus={focus} topic={assistantTopic}>{(desktopRow) => <>{!focus && member && s.gsel ? <GroupMemberModels aid={panelAssistant(s.panelStack, s.sel)} groupId={s.gsel} /> : null}{!focus ? <PanelRootDetails topicId={assistantTopic?.id} desktopRow={desktopRow} modelsRow={assistantTopic ? <TopicModelsRow assistantId={assistantTopic.assistantId} topic={assistantTopic} /> : undefined} channelRow={!member ? <ChannelRow node={assistantTopic ? { kind: "assistantTopic", assistantId: assistantTopic.assistantId, topicId: assistantTopic.id } : { kind: "assistant", assistantId: panelAssistant(s.panelStack, s.sel) }} /> : undefined} /> : null}</>}</PanelNow>
             {!focus && assistantTopic ? <TopicClose topic={assistantTopic} /> : null}
           </>
         )}
@@ -306,7 +315,6 @@ function GroupPanel({ g, topic, mobile }: { g: GroupSummary; topic?: GroupSummar
             groupId={target.id}
             part="info"
             desktopRow={desktopRow}
-            exportable
             modelsRow={topic ? (
               <button onClick={() => openSidebarPage("topicModels", target.id)}>
                 <Icon name="layers" size={15} />

@@ -133,6 +133,7 @@ vi.mock("../store.ts", () => ({
 
 vi.mock("../desktop-screens.ts", () => ({ useDesktopScreens: () => ({ profiles: {}, screens: [] }) }));
 vi.mock("./PanelHead.tsx", () => ({ PanelHead: ({ children }: { children: React.ReactNode }) => <header>{children}</header>, CollapsePanelButton: () => <button title="收起右栏" /> }));
+vi.mock("./CardMore.tsx", () => ({ CardMore: () => null }));
 vi.mock("./use-menu.ts", () => {
   let callIndex = 0;
   return {

@@ -3,8 +3,6 @@
 /* 尺寸档位：字号、间距、圆角、墨色透明度、层级。颜色和阴影跟着明暗走，在下面各自的块里。
    档位是从界面现有的值里归并出来的（盘点见 .scratch/v2/ui-audit/css-inventory.md），不新造值；
    能套档位的地方就套，特殊尺寸（头像、图表、动画位移、页面级大标题）才写字面值。 */
-/* 手机上照系统的字号来：消息正文 16px 上下，整套字号一起放大，间距不变 */
-@media (max-width: 767px) { html { font-size: 112.5%; } }
 :root {
   /* 字号 6 档：用 rem 表达，跟随浏览器默认字号缩放；17px 以上的页面标题（17 / 18 / 19 / 24 / 26 / 28 / 30 / 34）留在原处 */
   --fs-xs: 0.6875rem;  /* 11px 角标、标签、极小的说明 */
@@ -57,6 +55,8 @@
   /* 桌面整页内容区一栏的最大宽度：设置、知识库、应用、收藏、插件都用它，居中 */
   --content-max: 920px;
 }
+/* 手机上照 App 的字号：正文 15，次要文字 13 和 12 */
+@media (max-width: 767px) { :root { --fs-base: 0.9375rem; } }
 
 .brand-icon { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); }
 .brand-icon img { width: 58%; height: 58%; object-fit: contain; }
@@ -1141,6 +1141,7 @@ body {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   font-size: var(--fs-lg);
+  overflow-wrap: break-word; /* 网址这类没有空格的长串照样换行，不把一页撑得能左右拖 */
   text-autospace: normal; /* 汉字和字母、数字之间自动留一点空，已经有空格的不重复加 */
 }
 :is(code, pre, kbd, input, textarea, .mono) { text-autospace: no-autospace; }
@@ -2146,18 +2147,18 @@ svg.i {
 }
 /* 手机：返回和「…」退到两边各一颗圆钮，胶囊居中；刘海下面让出安全区 */
 .mpane.chat {
-  --head-h: calc(112px + env(safe-area-inset-top, 0px));
+  --head-h: calc(66px + env(safe-area-inset-top, 0px));
 }
 .chead.mobile {
-  padding: calc(18px + env(safe-area-inset-top, 0px)) var(--sp-6) var(--sp-1);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) var(--sp-6) var(--sp-5);
 }
 .chead.mobile .chead-btn {
-  top: calc(26px + env(safe-area-inset-top, 0px));
+  top: calc(10px + env(safe-area-inset-top, 0px));
   width: 40px;
   height: 40px;
 }
 .chead.mobile .chead-right {
-  top: calc(26px + env(safe-area-inset-top, 0px));
+  top: calc(10px + env(safe-area-inset-top, 0px));
   right: calc(10px + env(safe-area-inset-right, 0px));
   gap: var(--sp-3);
 }
@@ -2167,9 +2168,24 @@ svg.i {
 .chead.mobile .chead-btn.right {
   right: calc(10px + env(safe-area-inset-right, 0px));
 }
+/* 照 App：小头像和名字并排在一颗胶囊里，和两边的按钮一样高 */
 .chead.mobile .ccap {
-  max-width: min(13em, 100% - 156px);
+  flex-direction: row;
+  gap: var(--sp-4);
+  height: 40px;
+  max-width: min(15em, 100% - 156px);
+  padding: 0 var(--sp-6) 0 6px;
+  border-radius: var(--r-pill);
 }
+.chead.mobile .ccap :is(.ccap-face, .ccap-pill, .ccap-pill:has(*)) {
+  margin: 0;
+  padding: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.chead.mobile .ccap-nm { font-size: var(--fs-lg); }
 .msgs .col {
   margin-top: auto;
 }
@@ -10648,7 +10664,7 @@ main.home { align-items: flex-start; }
 .feedpage {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   background: var(--bg);
 }
 .feed-in {

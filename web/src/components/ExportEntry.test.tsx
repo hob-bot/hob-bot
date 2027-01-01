@@ -112,6 +112,7 @@ vi.mock("../store.ts", () => ({
 }));
 vi.mock("../desktop-screens.ts", () => ({ useDesktopScreens: () => state.desktop }));
 vi.mock("./PanelHead.tsx", () => ({ PanelHead: ({ children }: { children: React.ReactNode }) => <header>{children}</header>, CollapsePanelButton: () => <button title="收起右栏" /> }));
+vi.mock("./CardMore.tsx", () => ({ CardMore: ({ items }: { items: { label: string }[] }) => <>{items.map((item) => <span key={item.label}>{item.label}</span>)}</> }));
 vi.mock("./use-menu.ts", () => ({ useMenu: () => ({ menu: null, box: { current: null }, toggle: vi.fn(), close: vi.fn() }) }));
 vi.mock("../sprites.tsx", () => ({ Avatar: () => <span>头像</span> }));
 
