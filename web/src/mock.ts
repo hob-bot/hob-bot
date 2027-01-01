@@ -2679,7 +2679,7 @@ cp now.txt "$seen"`,
     sharedDrafts["d-shared"] = {
       id: "d-shared", assistantId: "hob", status: "pending", name: item.name, sprite: "bird", duty: L("行程和行李", "Trips"), dutyLong: item.summary, routines: [], askFirst: [], createdAt: minsAgo(1),
       routinesText: L("周末去哪玩 · 每周四 20:00", "Weekend ideas · Thursdays at 20:00"),
-      shared: { rules: item.parts[0]!.names, skills: item.parts[1]!.names, plugins: item.parts[3]!.names },
+      shared: { item },
     };
   }
 

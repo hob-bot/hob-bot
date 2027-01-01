@@ -234,7 +234,7 @@ export async function receiveAssistant(runtime: HobRuntime, assistantId: string,
     ...(pack.topics ? { topics: true } : {}),
     routines, routinesText: routines.map((one) => `${one.name} · ${one.schedules.map((at) => cronToChinese(at, currentLocale())).join("、")}`).join("、"),
     askFirst: [],
-    shared: { rules: pack.rules, skills: pack.skills.map((skill) => skill.title), plugins: pack.plugins.map((plugin) => plugin.name), ...(pack.routines.some((one) => one.check) || pack.skills.some((skill) => skill.files.some((file) => file.path.startsWith("scripts/"))) ? { scripts: true } : {}) },
+    shared: { item: packItem(pack), ...(pack.routines.some((one) => one.check) || pack.skills.some((skill) => skill.files.some((file) => file.path.startsWith("scripts/"))) ? { scripts: true } : {}) },
     createdAt: now,
   };
   // 技能的全文另存一份，卡片上只带名字；建好或不要了就删

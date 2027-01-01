@@ -2044,8 +2044,8 @@ export interface Draft {
   routines: { name: string; instruction: string; schedule: string; schedules?: string[]; check?: RoutineCheck }[]; // 草稿卡 "定时任务" 行；schedules、check 只有别人分享来的才有
   routinesText: string; // 草稿卡 "定时任务" 行的展示文字
   askFirst: string[]; // 执行前确认的事项
-  /** 别人分享来的：一起装进去的有哪些；scripts 是里面有会运行的脚本 */
-  shared?: { rules: string[]; skills: string[]; plugins: string[]; scripts?: true };
+  /** 别人分享来的：卡片照它的介绍画；scripts 是里面有会运行的脚本 */
+  shared?: { item: SharedItem; scripts?: true };
   readonly carry?: { readonly conversations?: number }; // 仅供读取旧数据，未实际迁移对话
   createdAssistantId?: string;
   createdAt: Iso;

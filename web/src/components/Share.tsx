@@ -4,12 +4,12 @@ import { flushSync } from "react-dom";
 import type { Card, CardRecord } from "../../../shared/cards.ts";
 import { cronToChinese } from "../../../shared/cron-text.ts";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import type { AppSummary, Approval, SharedConversation, SharedItem } from "../../../shared/types.ts";
+import type { AppSummary, Approval, Draft, SharedConversation, SharedItem } from "../../../shared/types.ts";
 import { splitTables } from "../markdown.ts";
 import { Icon } from "../icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { saveFile, savePicture } from "../save-picture.ts";
-import { answer, loadShare, revokeShare, setNotice, sharePack } from "../store.ts";
+import { answer, createDraft, loadShare, revokeShare, select, setNotice, sharePack, useAppSelect } from "../store.ts";
 import { copyText } from "../clipboard.ts";
 import { Avatar } from "../sprites.tsx";
 import { AppIcon } from "./AppIcon.tsx";
@@ -94,10 +94,30 @@ export function SharedItemPage({ item, onAdd, footer }: { item: SharedItem; onAd
       </section> : null}
       {item.parts.length ? <section>
         <h2>{app ? t("安装后") : t("包含内容")}</h2>
-        <ul className="share-parts">{item.parts.map((part, i) => { const [title, note] = partText(part); return <li key={i}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{title}</strong><small>{note}</small></span></li>; })}</ul>
+        <Parts parts={item.parts} />
       </section> : null}
       {footer}
     </article>
+  );
+}
+
+function Parts({ parts }: Pick<SharedItem, "parts">) {
+  return <ul className="share-parts">{parts.map((part, i) => { const [title, note] = partText(part); return <li key={i}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{title}</strong><small>{note}</small></span></li>; })}</ul>;
+}
+
+/** 收到别人分享的助手：和分享页一个样子，点「添加」才装。 */
+export function SharedDraftCard({ draft, shared: { item, scripts } }: { draft: Draft; shared: NonNullable<Draft["shared"]> }) {
+  const made = useAppSelect((s) => s.assistants.find((one) => one.id === draft.createdAssistantId)), pending = draft.status === "pending";
+  const add = () => { if (!scripts || window.confirm(t("该助手包含会自动运行的脚本，请确认来源可信。继续添加？"))) void createDraft(draft.id); };
+  return (
+    <div className="b q qhandoff share-card share-item share-got">
+      <header>
+        <Avatar assistantId={made?.id ?? "shared"} sprite={made?.sprite ?? draft.sprite} size={52} />
+        <span><strong>{made?.name ?? draft.name}</strong><small>{item.summary}</small></span>
+      </header>
+      {pending && item.parts.length ? <Parts parts={item.parts} /> : null}
+      {pending || made ? <div className="share-acts"><button className="hob-btn hob-btn-primary" onClick={() => (pending ? add() : void select(made!.id))}>{pending ? t("添加") : t("打开")}</button></div> : null}
+    </div>
   );
 }
 

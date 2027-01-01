@@ -60,7 +60,7 @@ it("分享出去，另一台 Hob 用链接和 zip 都能装上", async () => {
     expect(fetched.mock.calls[0]![0]).toBe(`https://hob.example.com/api/shares/${token}/pack`);
     fetched.mockRestore();
     const draft = other.runtime.store.drafts().find((one) => one.shared)!;
-    expect(draft).toMatchObject({ name: "园丁", status: "pending", shared: { rules: ["下雨天不提醒浇水。"], skills: ["浇水表"], scripts: true } });
+    expect(draft).toMatchObject({ name: "园丁", status: "pending", shared: { item: { summary: "照看阳台的菜，按天气提醒浇水。" }, scripts: true } });
     expect(other.runtime.store.assistants().some((one) => one.name === "园丁")).toBe(false);
 
     expect((await createFromDraft(other.runtime, draft.id)).status).toBe(200);

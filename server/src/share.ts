@@ -218,7 +218,7 @@ export function shareAssistantTool(runtime: HobRuntime, assistantId: string, pla
     description: `把${primary ? "一个助手" : "你自己"}的职责、提示词、规则、技能和定时任务做成一份，别人用链接或 zip 文件添加到他自己的 Hob。先不填 summary 调一次，返回会带上的全部内容和编号；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。`,
     parameters: Type.Object({
       ...(primary ? { assistantId: Type.String({ description: "分享哪个助手，填助手 id" }) } : {}),
-      summary: Type.Optional(Type.String({ maxLength: 200, description: "介绍页上的一句话：它能帮人做什么，写给没用过它的人看。" })),
+      summary: Type.Optional(Type.String({ maxLength: 200, description: "介绍页上的一句话：它能帮人做什么，写给没用过它的人看。和这个助手的职责用同一种语言。" })),
       asks: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 4, description: "两三句可以直接对它说的话，让人一看就知道怎么用。换成通用的例子，不用主人自己的事。" })),
       hide: hideParam,
       leave_out: Type.Optional(Type.Array(Type.String(), { description: "不带的编号，如「rule:2」。只对主人自己有用、别人装上用不着的不带，比如写着他家设备、账号和日程的那几条。" })),
@@ -245,7 +245,7 @@ export function addSharedTool(runtime: HobRuntime, assistantId: string, place: P
   return {
     name: "add_shared",
     label: "添加分享的助手",
-    description: "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手草稿卡，用户点「创建」才添加。",
+    description: "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
     parameters: Type.Object({ from: Type.String({ description: "整条分享链接，或者 zip 文件的路径" }) }),
     execute: async (_id, params: { from: string }) => {
       const from = params.from.trim();
@@ -253,9 +253,9 @@ export function addSharedTool(runtime: HobRuntime, assistantId: string, place: P
         const file = /^https?:/i.test(from) ? undefined : lookupFile(runtime.home, from);
         if (file && !file.ok) return fail("读不到这个文件：填用户发来的 zip 的完整路径。");
         const draft = await receiveAssistant(runtime, assistantId, file?.ok ? readFileSync(file.info.path) : from, place.topicId);
-        const { shared } = draft;
-        return ok([`草稿卡已经发出：「${draft.name}」，${shared!.rules.length} 条规则、${shared!.skills.length} 个技能、${draft.routines.length} 个定时任务。用户点「创建」就装好。`,
-          ...(shared!.plugins.length ? [`它要用到插件：${shared!.plugins.join("、")}。创建以后看看有没有装，没有就帮用户找。`] : [])].join("\n"));
+        const names = (kind: string) => draft.shared!.item.parts.filter((part) => part.kind === kind).flatMap((part) => part.names), plugins = names("plugin");
+        return ok([`助手卡已经发出：「${draft.name}」，${names("rules").length} 条规则、${names("skill").length} 个技能、${names("routine").length} 个定时任务。用户点「添加」就装好。`,
+          ...(plugins.length ? [`它要用到插件：${plugins.join("、")}。装好以后看看有没有这些插件，没有就帮用户找。`] : [])].join("\n"));
       } catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
     },
   };

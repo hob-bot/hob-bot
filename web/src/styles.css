@@ -15090,6 +15090,13 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-shots img { flex: none; width: min(62%, 248px); border-radius: 20px; scroll-snap-align: start; outline: 1px solid color-mix(in srgb, var(--text) 6%, transparent); outline-offset: -1px; }
 @media (min-width: 768px) { .share-shots { justify-content: safe center; } }
 .share-parts small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.draft-row { max-width: 100%; }
+.b.q.share-got { padding: 16px; }
+.share-got header { flex-direction: row; align-items: center; gap: 14px; text-align: left; }
+.share-got header > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.share-got header strong { font-size: var(--fs-lg); font-weight: 600; }
+.share-got header small { color: var(--text2); font-size: var(--fs-sm); line-height: 1.45; }
+.share-got .share-parts { margin-top: var(--sp-6); background: var(--bg); }
 .share-texts { max-width: 680px; margin: 0 auto; padding: 0 20px 28px; box-sizing: border-box; text-align: left; }
 .share-texts h2 { margin-bottom: var(--sp-4); font-size: var(--fs-base); font-weight: 600; }
 .share-texts details { margin-top: var(--sp-3); padding: 14px 18px; border-radius: 20px; background: var(--bubble); }
