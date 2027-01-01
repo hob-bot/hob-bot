@@ -869,7 +869,7 @@ export function desktopMockKeepDelayMs(): number {
 }
 
 const DESKTOP_HEALTH = {
-  version: "2.0.12",
+  version: "2.0.13",
   display: { width: 1280, height: 800 },
   screens: [{ id: "hob", running: true, browserRunning: true, viewers: 0, lastActiveAt: null }],
   maxScreens: 6,
