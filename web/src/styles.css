@@ -2168,13 +2168,14 @@ svg.i {
 .chead.mobile .chead-btn.right {
   right: calc(10px + env(safe-area-inset-right, 0px));
 }
-/* 照 App：小头像和名字并排在一颗胶囊里，和两边的按钮一样高 */
+/* 照 App：头像和名字并排在一颗胶囊里，比两边的按钮高一点，中线对齐 */
 .chead.mobile .ccap {
   flex-direction: row;
   gap: var(--sp-4);
-  height: 40px;
-  max-width: min(15em, 100% - 156px);
-  padding: 0 var(--sp-6) 0 6px;
+  height: 48px;
+  margin-top: -4px;
+  max-width: min(15em, 100% - 176px);
+  padding: 0 18px 0 5px;
   border-radius: var(--r-pill);
 }
 .chead.mobile .ccap :is(.ccap-face, .ccap-pill, .ccap-pill:has(*)) {
@@ -2185,7 +2186,7 @@ svg.i {
   backdrop-filter: none;
   box-shadow: none;
 }
-.chead.mobile .ccap-nm { font-size: var(--fs-lg); }
+.chead.mobile .ccap-nm { font-size: 1rem; }
 .msgs .col {
   margin-top: auto;
 }

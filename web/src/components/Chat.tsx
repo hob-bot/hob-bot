@@ -505,7 +505,7 @@ function TopicTitle({ topic }: { topic: AssistantTopicSummary }) {
 }
 
 /**
- * 顶上正中：一个大头像浮着，名字在它下面垫一层磨砂胶囊，消息从下面滚过去；手机上是小头像和名字并排的一颗胶囊。
+ * 顶上正中：一个大头像浮着，名字在它下面垫一层磨砂胶囊，消息从下面滚过去；手机上是头像和名字并排的一颗胶囊。
  * 位置有限只放一行名字：话题显示话题名（新话题显示「新话题」），主对话显示群名或助手名。
  */
 const ChatHead = memo(function ChatHead({
@@ -524,7 +524,7 @@ const ChatHead = memo(function ChatHead({
   mobile?: boolean;
 }) {
   const assistants = useAppSelect((s) => (g ? s.assistants : EMPTY_ASSISTANTS));
-  const size = mobile ? 28 : 48;
+  const size = mobile ? 38 : 48;
   const owner = g && parent ? assistants.find((x) => x.id === g.ownerId) : undefined;
   const face = owner ? <Avatar assistantId={owner.id} sprite={owner.sprite} size={size} /> : g ? <GroupCluster g={g} assistants={assistants} size={size} /> : a ? <Avatar assistantId={a.id} sprite={a.sprite} size={size} /> : null;
   const name = isNewTopic ? t("新话题") : g?.name ?? topic?.name ?? a?.name ?? "";
