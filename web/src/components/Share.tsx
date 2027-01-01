@@ -1,4 +1,4 @@
-// 分享会话和助手：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
+// 分享会话、助手和应用：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Card, CardRecord } from "../../../shared/cards.ts";
@@ -38,7 +38,7 @@ export function SharePage({ share, footer, image = appUrl }: { share: SharedConv
   );
 }
 
-const PART_ICON = { rules: "rule", skill: "book", routine: "clock", plugin: "plugin", reminder: "bell", data: "lock" } as const;
+const PART_ICON = { rules: "rule", skill: "book", routine: "clock", plugin: "plugin", config: "gear", data: "lock" } as const;
 
 const list = (names: string[]) => new Intl.ListFormat(currentLocale()).format(names);
 /** 每一行的标题和说明：名字是用户起的，其余按看的人的语言写。 */
@@ -47,7 +47,7 @@ function partText({ kind, names, schedules = [] }: SharedItem["parts"][number]):
   if (kind === "skill") return [list(names), t("{n} 个技能", { n: names.length })];
   if (kind === "routine") return [names[0]!, list(schedules.map((at) => cronToChinese(at, currentLocale())))];
   if (kind === "plugin") return [list(names), t("添加后需连接自己的账号")];
-  if (kind === "reminder") return [names[0]!, t("可在应用中关闭")];
+  if (kind === "config") return [list(names), t("安装时填写")];
   return [t("数据仅保存在自己的 Hob 中"), t("不包含分享者的数据")];
 }
 
@@ -101,7 +101,7 @@ export function SharedItemPage({ item, onAdd, footer }: { item: SharedItem; onAd
   );
 }
 
-function Parts({ parts }: Pick<SharedItem, "parts">) {
+export function Parts({ parts }: Pick<SharedItem, "parts">) {
   return <ul className="share-parts">{parts.map((part, i) => { const [title, note] = partText(part); return <li key={i}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{title}</strong><small>{note}</small></span></li>; })}</ul>;
 }
 

@@ -621,6 +621,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "open_topic",
       "share_conversation",
       "share_assistant",
+      "share_app",
       "add_shared",
       "update_todos",
       "find_knowledge",
@@ -840,6 +841,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "report_back",
       "share_conversation",
       "share_assistant",
+      "share_app",
       "add_shared",
       "update_todos",
       "find_knowledge",
@@ -1698,7 +1700,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",
@@ -2230,7 +2243,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",
@@ -2840,7 +2864,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",
@@ -3362,7 +3397,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",
@@ -3852,7 +3898,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",
@@ -4394,7 +4451,18 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
-      "description": "用户发来别人分享的助手时用，链接或 zip 文件都行：在对话里出一张助手卡，用户点「添加」才装上。",
+      "description": "把一个应用的代码打成一份，别人用链接或 zip 文件装到他自己的 Hob。先不填 summary 调一次，返回会带上的全部文件和内容；看完再填 summary 调一次，给用户发确认卡，用户点了才分享出去。要去掉的写进 hide，只在给出去的那一份里换，用户自己的应用不变。",
+      "name": "share_app",
+      "params": [
+        "app",
+        "summary",
+        "asks",
+        "hide",
+        "days",
+      ],
+    },
+    {
+      "description": "用户发来别人分享的助手或应用时用，链接或 zip 文件都行：在对话里出一张卡，用户点了才装上。",
       "name": "add_shared",
       "params": [
         "from",

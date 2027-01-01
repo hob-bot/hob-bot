@@ -6,6 +6,7 @@ import type {
   AppConfigFieldView,
   AppEnvCardSpec,
   AppInstallCardSpec,
+  AppSummary,
   CardActionRequest,
   CardRecord,
 } from "../../../shared/types.ts";
@@ -17,9 +18,11 @@ import {
   normalizeFieldValue,
   validateConfigFieldDraft,
 } from "./AppEnvFields.tsx";
+import { AppIcon } from "./AppIcon.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { FileField } from "./PluginDetail.tsx";
 import { Select } from "./Select.tsx";
+import { Parts } from "./Share.tsx";
 
 export interface AppActionCardProps {
   record: CardRecord;
@@ -556,6 +559,35 @@ export function AppInstallCard({
     });
     return () => cancelAnimationFrame(raf);
   }, [focusErrorTick]);
+
+  if (spec.shared) {
+    const { shared } = spec, installed = spec.installedAppId, error = localError ?? serverToast;
+    const note = !isDone ? "" : spec.outcome === "failed" ? spec.resultSummary || t("安装未完成") : installed ? "" : spec.outcome === "cancelled" ? t("未安装") : unavailableText || t("本次安装确认已失效，请重新发起。");
+    const install = () => { if (!(spec.run || spec.setup) || window.confirm(t("该应用会在 Hob 中运行程序，请确认来源可信。继续安装？"))) handleInstall(); };
+    const body = (
+      <div ref={cardRef} className={`b q qhandoff share-card share-item share-got${bare && fresh ? " enter" : ""}`} data-app-card="install" data-card-status={record.status} data-card-outcome={spec.outcome ?? ""}>
+        <header>
+          <AppIcon app={{ id: spec.appId, icon: shared.icon } as AppSummary} size={52} />
+          <span><strong>{spec.appName}</strong><small>{shared.summary}</small></span>
+        </header>
+        {isDone ? null : spec.fields.length ? (
+          <div className="hc"><div className="hc-form" {...hintEvents}>
+            {spec.fields.map(({ key, field }) => (
+              <CardConfigField key={key} hinted={hintedKey === key} idPrefix={record.id} envKey={key} field={field} value={values[key] ?? (field.sensitive ? "" : field.default ?? "")} mode="install" disabled={busy || readOnly}
+                error={(showValidation ? localFieldErrors[key] : undefined) ?? serverErrors[key]} onChange={(next) => { setValues((prev) => ({ ...prev, [key]: next })); setLocalError(null); }} />
+            ))}
+          </div></div>
+        ) : <Parts parts={shared.parts} />}
+        {error || note ? <div className="hc-error" role="alert"><Icon name="alert" size={14} /><span>{error || note}</span></div> : null}
+        {isDone && !installed ? null : (
+          <div className="share-acts"><button type="button" className="hob-btn hob-btn-primary" disabled={!isDone && (busy || readOnly)} onClick={() => (installed ? openApp(installed, true) : install())}>
+            {busy && !isDone ? <><Icon name="spin" size={14} className="spin" />{t("正在安装…")}</> : installed ? tIn("应用", "打开") : t("安装")}
+          </button></div>
+        )}
+      </div>
+    );
+    return bare ? body : <div className={`draft-row${fresh ? " enter" : ""}`} data-item-id={itemId}>{body}</div>;
+  }
 
   const cardBody = isDone ? (
     <div className={mergedClassName} data-app-card="install" data-card-status={record.status} data-card-outcome={spec.outcome ?? ""}>

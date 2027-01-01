@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync,
 import { homedir } from "node:os";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { t } from "../../shared/i18n.ts";
-import type { AppManifestView, AppSourceRef, AppSummary, AppUploadPreview } from "../../shared/types.ts";
+import { isAppIconPreset } from "../../shared/app-icons.ts";
+import type { AppManifestView, AppSourceRef, AppSummary, AppUploadPreview, Place } from "../../shared/types.ts";
 import { publicFieldView } from "./app-env.ts";
 import { parseAppManifest, type AppManifest } from "./app-manifest.ts";
 import {
@@ -16,9 +17,11 @@ import {
 } from "./app-market.ts";
 import { collectAppReleaseFiles, scanAppReleaseSecrets, type CollectReleaseResult } from "./app-publish.ts";
 import { assistantAppDataDir, assistantAppIconsDir } from "./config.ts";
-import type { AppRecord } from "./apps.ts";
+import { findAppIcon, ICON_EXT } from "./app-icon.ts";
+import { assertCodeHere, type AppRecord } from "./apps.ts";
 import type { HobRuntime } from "./runtime.ts";
-import { buildZip, readZip, type ZipEntry } from "./zip.ts";
+import { sandboxFor } from "./sandbox/index.ts";
+import { buildZip, type ZipEntry } from "./zip.ts";
 
 /** 和插件本地安装、市场应用快照同一个上限：每文件 1 MB、整个包 20 MB。 */
 export const APP_UPLOAD_ZIP_LIMITS = { maxFileBytes: 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024 };
@@ -94,7 +97,7 @@ function exportManifestJson(manifest: AppManifest, appDir: string): Buffer {
 }
 
 /** 代码目录里有 app.json 就用它；没有的（助手自己做的应用）由 AppRecord 现生成一份，不写回代码目录。 */
-function buildExportManifest(home: string, rec: AppRecord, collected: CollectReleaseResult): { manifest: AppManifest; generated: Buffer; extraIcon?: { name: string; data: Buffer } } {
+function buildExportManifest(runtime: HobRuntime, rec: AppRecord, collected: CollectReleaseResult): { manifest: AppManifest; generated: Buffer; extraIcon?: { name: string; data: Buffer } } {
   const manifestPath = join(rec.dir, "app.json");
   if (existsSync(manifestPath) && statSync(manifestPath).isFile()) {
     let raw: unknown;
@@ -134,7 +137,7 @@ function buildExportManifest(home: string, rec: AppRecord, collected: CollectRel
   const iconChoice = rec.icon;
   if (iconChoice?.kind === "image") {
     const iconPath = iconChoice.upload
-      ? join(assistantAppIconsDir(home, rec.assistantId), iconChoice.path)
+      ? join(assistantAppIconsDir(runtime.home, rec.assistantId), iconChoice.path)
       : join(rec.dir, iconChoice.path);
     const iconRel = iconChoice.path;
     if (existsSync(iconPath) && statSync(iconPath).isFile()) {
@@ -152,17 +155,37 @@ function buildExportManifest(home: string, rec: AppRecord, collected: CollectRel
         generated.icon = iconRel;
       }
     }
+  } else if (iconChoice && isAppIconPreset(iconChoice.name)) {
+    // 预设图标只记在这台 Hob 的应用记录里，画成一张图带走
+    extraIcon = { name: "icon.svg", data: Buffer.from(runtime.apps.iconData(rec).split(",")[1]!, "base64") };
+    if (collected.files.some((f) => f.relPath === extraIcon!.name)) extraIcon = undefined; else generated.icon = extraIcon.name;
+  } else if (web && !run) {
+    // 网页自己带的图标：列表里显示的就是它，在清单里写明
+    const own = findAppIcon(rec.dir), rel = own && relative(rec.dir, own).split(sep).join("/");
+    if (rel && ICON_EXT.test(rel) && collected.files.some((f) => f.relPath === rel)) generated.icon = rel;
   }
   const manifest = parseAppManifest(generated);
   return { manifest, generated: Buffer.from(`${JSON.stringify(generated, null, 2)}\n`), ...(extraIcon ? { extraIcon } : {}) };
 }
 
-/** 把一个应用打成可以发给别人、对方导入就能用的 zip。 */
-export function exportAppZip(runtime: HobRuntime, rec: AppRecord): { filename: string; zip: Buffer } {
+/** 代码拿到手再打包：服务器版先由容器把代码整份送出来，查的和打包的是同一份。 */
+export async function packApp(runtime: HobRuntime, rec: AppRecord, description?: string): Promise<{ filename: string; zip: Buffer }> {
+  assertCodeHere(rec);
+  const sandbox = sandboxFor(runtime.home);
+  if (sandbox.kind !== "container") return exportAppZip(runtime, rec, description);
+  const copy = join(runtime.home, "cache", `export-${randomUUID()}`);
+  try {
+    await sandbox.copyOut(rec.dir, copy, [".git", "node_modules", ".venv", "__pycache__"]);
+    return exportAppZip(runtime, { ...rec, dir: copy, ...(rec.command ? { command: rec.command.replaceAll(rec.dir, copy) } : {}) }, description);
+  } finally { rmSync(copy, { recursive: true, force: true }); }
+}
+
+/** 把一个应用打成可以发给别人、对方导入就能用的 zip；description 换掉清单里的介绍。 */
+export function exportAppZip(runtime: HobRuntime, rec: AppRecord, description?: string): { filename: string; zip: Buffer } {
   const dataDir = assistantAppDataDir(runtime.home, rec.assistantId, rec.id);
   const collected = collectAppReleaseFiles(rec.dir, dataDir);
 
-  const { manifest, generated, extraIcon } = buildExportManifest(runtime.home, rec, collected);
+  const { manifest, generated, extraIcon } = buildExportManifest(runtime, rec, collected);
   const releaseFiles = collected.files.filter((file) => file.relPath !== "app.json");
 
   // 密钥扫描（含已配置敏感值的硬编码检查）：命中就不导出，写清哪个文件哪一类
@@ -178,7 +201,7 @@ export function exportAppZip(runtime: HobRuntime, rec: AppRecord): { filename: s
   }
 
   const entries: ZipEntry[] = releaseFiles.map((f) => ({ name: f.relPath, data: readFileSync(f.absPath) }));
-  entries.push({ name: "app.json", data: generated });
+  entries.push({ name: "app.json", data: description ? Buffer.from(`${JSON.stringify({ ...JSON.parse(generated.toString("utf8")), description }, null, 2)}\n`) : generated });
   if (extraIcon !== undefined && !entries.some((e) => e.name === extraIcon.name)) entries.push(extraIcon);
   return { filename: `${manifest.id}-${manifest.version}.zip`, zip: buildZip(entries) };
 }
@@ -309,6 +332,7 @@ export interface InstallLocalAppOptions {
   values?: Record<string, unknown>;
   start?: boolean;
   expectedSnapshot?: string;
+  place?: Place;
 }
 
 /** 确认后安装本地上传的应用：核对快照，走市场安装的同一条路径，来源记成 local（不从来源更新）。 */
@@ -339,6 +363,7 @@ export async function installLocalApp(
     assistantId: options.assistantId,
     ...(options.values ? { values: options.values } : {}),
     ...(options.start !== undefined ? { start: options.start } : {}),
+    ...(options.place ? { place: options.place } : {}),
     source,
   });
   // 安装已经发生（代码复制、记录登记）：暂存没用了，清掉

@@ -1978,7 +1978,7 @@ export interface SharedConversation {
   messages: SharedMessage[];
   /** 分享的是助手或应用：页面画介绍，不画对话，messages 是空的 */
   item?: SharedItem;
-  /** 只给分享的人自己看：助手里每一份文字的全文，确认前好检查 */
+  /** 只给分享的人自己看：助手、应用里每一份文字的全文，确认前好检查 */
   full?: { title: string; text: string }[];
 }
 
@@ -2007,7 +2007,7 @@ export interface SharedItem {
   /** 可以怎么说、怎么用 */
   asks?: string[];
   /** 装进去的有哪些；names 是用户自己起的名字或规则原文，其余的话由看的人那边按自己的语言写 */
-  parts: { kind: "rules" | "skill" | "routine" | "plugin" | "reminder" | "data"; names: string[]; schedules?: string[] }[];
+  parts: { kind: "rules" | "skill" | "routine" | "plugin" | "config" | "data"; names: string[]; schedules?: string[] }[];
 }
 
 export interface ShareApproval extends SharedConversation {

@@ -15092,8 +15092,10 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-parts small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .draft-row { max-width: 100%; }
 .b.q.share-got { padding: 16px; }
+.share-got header .app-icon { border-radius: 14px; }
 .share-got header { flex-direction: row; align-items: center; gap: 14px; text-align: left; }
-.share-got header > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.share-got .hc { --siu-input-bg: var(--bg); margin-top: var(--sp-6); padding: 0; border: 0; background: none; box-shadow: none; }
+.share-got header > span:not(.app-icon) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .share-got header strong { font-size: var(--fs-lg); font-weight: 600; }
 .share-got header small { color: var(--text2); font-size: var(--fs-sm); line-height: 1.45; }
 .share-got .share-parts { margin-top: var(--sp-6); background: var(--bg); }

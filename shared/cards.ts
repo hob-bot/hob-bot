@@ -1,7 +1,7 @@
 /** Hob-specific card record types extending the generic card schema from simple-intelligent-ui. */
 import { cardNeedsRecord, inlineCardRecordMatches, type Card, type CardState } from "simple-intelligent-ui";
 import type { ComputerSetup } from "./computers.ts";
-import type { AppConfigFieldView, AppConfigValue, ChannelSetup } from "./types.ts";
+import type { AppConfigFieldView, AppConfigValue, ChannelSetup, SharedItem } from "./types.ts";
 
 export type {
   Card,
@@ -123,6 +123,8 @@ export interface AppInstallSnapshot {
 
 /** 市场应用安装确认卡（install_market_app）。 */
 export interface AppInstallCardSpec {
+  /** 别人分享来的：卡片照它的介绍画，代码在 <HOB_HOME>/shares/<卡片 id>.zip */
+  shared?: SharedItem;
   appId: string;
   appName: string;
   description: string;

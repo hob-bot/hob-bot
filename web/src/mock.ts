@@ -213,7 +213,7 @@ const CAST_ROLES: AvatarRole[] = [
 /** 302 选角角色的英文名（README 英文版的全家福截图用）。 */
 const CAST_ROLE_NAMES_EN = ["Tin Captain", "Paper-roll Typewriter", "Rack Keeper", "Antenna Scout"];
 
-export type SceneId = "share" | "share-done" | "share-file" | "share-assistant" | "share-received" | "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "assistant-topics-hob" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
+export type SceneId = "share" | "share-done" | "share-file" | "share-assistant" | "share-received" | "share-app" | "share-app-received" | "share-app-form" | "share-app-done" | "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "assistant-topics-hob" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
   // 302：新的头像设计流程，停在第一步、看选角、定基准、全家福
   // 321：主动联系（主对话里一条主动消息、定时列表里的跟进标记）
   | "cast-new" | "cast-review" | "cast-base" | "cast-lineup"
@@ -393,6 +393,10 @@ export const SCENE_UI: Record<
   "share-file": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "share-assistant": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "share-received": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-app": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-app-received": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-app-form": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-app-done": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "share-done": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "file-peek": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "file-peek-dark": { sel: "hob", panel: "now", collapsed: false, dark: true, mobile: "chat" },
@@ -2683,6 +2687,21 @@ cp now.txt "$seen"`,
     };
   }
 
+  if (scene === "share-app") {
+    assistants.find((a) => a.id === "hob")!.busy = false;
+    const item = sharedItemDemo("app");
+    items.hob = [
+      { kind: "user", id: "sp-1", at: minsAgo(2), text: L("把应用「家庭账本」分享给别人使用。", "Share the app Home Ledger so others can use it.") },
+      { kind: "question", id: "sp-2", at: minsAgo(1), approvalId: "ap-share" },
+    ];
+    approvals["ap-share"] = {
+      id: "ap-share", assistantId: "hob", title: item.name, options: [{ key: "A", label: L("分享", "Share") }], source: "router", createdAt: minsAgo(1), status: "pending",
+      share: {
+        title: item.name, at: minsAgo(1), days: 30, messages: [], item: { ...item, shots: undefined }, hidden: [], kept: [L("邮箱", "an email address")],
+        full: [{ title: "app.json", text: '{\n  "id": "home-ledger",\n  "name": "Home Ledger",\n  "version": "0.1.0"\n}' }, { title: "server.mjs", text: 'import { createServer } from "node:http";\n'.repeat(20) }, { title: "index.html", text: "<!doctype html>\n<title>Home Ledger</title>" }],
+      },
+    };
+  }
   if (scene === "bubbles" || scene === "bubbles-dark") {
     items.hob = [
       { kind: "user", id: "bubble-user", at: minsAgo(3), text: "给我看看公式、代码和媒体。" },
@@ -3992,6 +4011,20 @@ cp now.txt "$seen"`,
   }
 
   const cards: Record<string, CardRecord> = {};
+  if (scene === "share-app-received" || scene === "share-app-form" || scene === "share-app-done") {
+    assistants.find((a) => a.id === "hob")!.busy = false;
+    const item = sharedItemDemo("app"), done = scene === "share-app-done", form = scene === "share-app-form";
+    items.hob = [{ kind: "user", id: "sq-1", at: minsAgo(2), text: L("朋友发来一个应用，帮我装上。", "A friend sent me an app. Add it for me.") }, { kind: "card", id: "sq-2", at: minsAgo(1), cardId: "c-shared-app" }];
+    cards["c-shared-app"] = {
+      id: "c-shared-app", owner: { type: "assistant", assistantId: "hob" }, card: { header: { title: item.name }, body: { elements: [] } }, status: done ? "done" : "open", createdAt: minsAgo(1),
+      appInstall: {
+        shared: { ...item, shots: undefined, asks: undefined, parts: item.parts.filter((part) => form || part.kind !== "config") }, appId: "home-ledger", appName: item.name, description: item.summary, version: "0.1.0", license: "MIT", sourceId: "local", sourceName: "", sourceUrl: "", official: false,
+        assistantId: "hob", assistantName: "Hob", web: true, autostart: true, run: "node server.mjs", defaultStart: true,
+        fields: form ? [{ key: "BUDGET", field: { type: "number", title: item.parts[0]!.names[0]!, required: true } }] : [],
+        ...(done ? { outcome: "installed" as const, installedAppId: "home-ledger" } : {}),
+      },
+    };
+  }
   if (scene === "job-cards") cards["mock-job-form"] = { id: "mock-job-form", owner: { type: "assistant", assistantId: "hob" }, card: parseReply(venueForm).segments.find((s) => s.type === "card")!.card, status: "open", createdAt: new Date().toISOString() };
   if (scene === "image-viewer") {
     items.hob = [
@@ -11694,8 +11727,8 @@ export function sharedItemDemo(kind: SharedItem["kind"]): SharedItem {
     shots: ["mock/share-app-1.jpg", "mock/share-app-2.jpg"],
     asks: [L("记一笔，买菜 86.5", "Add groceries, 86.50"), L("这个月比上个月多花在哪里", "Where did we spend more than last month?")],
     parts: [
+      { kind: "config", names: [L("每月预算", "Monthly budget")] },
       { kind: "data", names: [] },
-      { kind: "reminder", names: [L("每月 1 日发送上月小结", "Monthly summary on the 1st")] },
     ],
   };
 }

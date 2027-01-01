@@ -3814,7 +3814,14 @@ export async function startShare(what: "conversation" | "assistant") {
   await send(what === "assistant" ? t("把这个助手分享给别人使用。") : t("把这段对话做成可以分享的网页。"));
 }
 
-/** 添加刚才在分享页选的那个助手：主对话里出一张草稿卡，点了「创建」才装。 */
+/** 在应用页点「分享」：回到做这个应用的助手那里，由它准备。 */
+export async function shareApp(app: AppSummary) {
+  set({ page: "main", ...CLEAR_APP_STATE, ...CLEAR_FEED_STATE, settingsReturn: null });
+  await select(app.assistantId);
+  await send(t("把应用「{name}」分享给别人使用。", { name: app.name }));
+}
+
+/** 添加刚才在分享页选的助手或应用：主对话里出一张卡，点了才装。 */
 async function addShared() {
   const from = localStorage.getItem(ADD_KEY), primary = state.assistants.find((a) => a.primary);
   if (!from || !primary) return;

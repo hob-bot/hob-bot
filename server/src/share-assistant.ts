@@ -18,10 +18,9 @@ import { clampDuty } from "./text.ts";
 import { newId } from "./ids.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { generalSkills } from "./skills.ts";
-import { buildZip, readZip } from "./zip.ts";
+import { buildZip, type ZipEntry } from "./zip.ts";
 
 const FILE = "assistant.json";
-const LIMITS = { maxFileBytes: 20 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024 };
 const words = (maxLength: number) => Type.String({ maxLength });
 
 /** zip 里的那一份。别人给的文件也按它核对，不合的整份不收。 */
@@ -175,45 +174,22 @@ export function packFull(pack: AssistantPack): { title: string; text: string }[]
 
 export const packZip = (pack: AssistantPack): Buffer => buildZip([{ name: FILE, data: Buffer.from(`${JSON.stringify(pack, null, 2)}\n`) }]);
 
-function readPack(zip: Buffer): AssistantPack {
+const packFile = (entries: ZipEntry[]) =>
   // 有的电脑解开看过再压回去，外面会多一层文件夹
-  const file = readZip(zip, LIMITS).find(({ name }) => name === FILE || (name.endsWith(`/${FILE}`) && name.split("/").length === 2 && !name.startsWith("__MACOSX")));
-  if (!file) throw new Error(t("该文件不是 Hob 分享的助手。"));
+  entries.find(({ name }) => name === FILE || (name.endsWith(`/${FILE}`) && name.split("/").length === 2 && !name.startsWith("__MACOSX")));
+export const isAssistantZip = (entries: ZipEntry[]): boolean => Boolean(packFile(entries));
+
+function readPack(entries: ZipEntry[]): AssistantPack {
   let value: unknown;
-  try { value = JSON.parse(file.data.toString("utf8")); } catch { throw new Error(t("分享的内容已损坏，请对方重新分享。")); }
+  try { value = JSON.parse(packFile(entries)!.data.toString("utf8")); } catch { throw new Error(t("分享的内容已损坏，请对方重新分享。")); }
   if ((value as { format?: unknown } | null)?.format !== 1) throw new Error(t("该助手来自更新版本的 Hob，请更新后再添加。"));
   if (!Check(Pack, value)) throw new Error(t("分享的内容已损坏，请对方重新分享。"));
   return value;
 }
 
-/** 分享链接 → 取那一份的地址。只从链接里拿域名和两段编号，别的路径不认。 */
-function packUrl(link: string): string | undefined {
-  const url = URL.parse(link.trim());
-  if (!url || !/^https?:$/.test(url.protocol) || !url.pathname.endsWith("/share.html")) return undefined;
-  const id = url.searchParams.get("id") ?? "", user = url.searchParams.get("u");
-  if (!/^q-[a-z0-9]+\.[\w-]+$/i.test(id) || (user && !/^[\w-]+$/.test(user))) return undefined;
-  return `${url.origin}${url.pathname.slice(0, -"share.html".length)}${user ? `u/${user}/` : ""}api/shares/${id}/pack`;
-}
-
-async function download(url: string): Promise<Buffer> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => { throw new Error(t("无法打开该链接，对方的 Hob 可能离线或仅限同一网络内访问。可请对方发送 zip 文件。")); });
-  if (response.status === 404) throw new Error(t("该链接已失效，或分享的不是助手。"));
-  if (!response.ok || !response.body) throw new Error(t("无法获取分享的内容（HTTP {status}）。", { status: response.status }));
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-    size += chunk.length;
-    if (size > LIMITS.maxTotalBytes) throw new Error(t("分享的内容超过 20 MB，无法添加。"));
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
-/** 收到一个链接或 zip：在这段对话里出一张助手草稿卡，用户点「创建」才装。 */
-export async function receiveAssistant(runtime: HobRuntime, assistantId: string, from: string | Buffer, topicId?: string): Promise<Draft> {
-  const url = typeof from === "string" ? packUrl(from) : undefined;
-  if (typeof from === "string" && !url) throw new Error(t("这不是 Hob 的分享链接，请提供完整链接。"));
-  const pack = readPack(typeof from === "string" ? await download(url!) : from);
+/** 收到一个助手：在这段对话里出一张助手草稿卡，用户点「添加」才装。 */
+export async function receiveAssistant(runtime: HobRuntime, assistantId: string, entries: ZipEntry[], topicId?: string): Promise<Draft> {
+  const pack = readPack(entries);
   const taken = (name: string) => [...runtime.store.assistants(), ...runtime.store.archivedAssistants()].some((one) => one.name.trim().toLowerCase() === name.toLowerCase());
   let name = pack.name.trim();
   for (let n = 2; taken(name); n++) name = `${pack.name.trim()} ${n}`;

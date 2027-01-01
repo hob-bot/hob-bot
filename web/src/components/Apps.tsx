@@ -12,7 +12,7 @@ import { Icon } from "../icons.tsx";
 import { MOCK_HOST, mockAppHtml } from "../mock-apps.ts";
 import { Avatar } from "../sprites.tsx";
 import {
-  MOCK, closeApp, controlApp, deleteApp, exportAppZip, getAppsListScroll, goHome, lastApp, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openMake, openNotificationUrl, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, setAppAccess, setAppAutostart, setAppDetail, setAppIcon, setAppPinned, setAppsListScroll, setNotice, shallow, showAppInChat, updateMarketApp, useApp, useAppSelect,
+  MOCK, closeApp, controlApp, deleteApp, exportAppZip, getAppsListScroll, goHome, lastApp, loadAppConfig, loadAppKey, loadApps, loadPluginCatalog, openApp, openMake, openNotificationUrl, openPlugins, openSettingsSection, probeApp, publishApp, resetAppKey, rollbackMarketApp, setAppAccess, setAppAutostart, setAppDetail, setAppIcon, setAppPinned, setAppsListScroll, setNotice, shallow, shareApp, showAppInChat, updateMarketApp, useApp, useAppSelect,
   type AppsProbe,
 } from "../store.ts";
 import { clock, fmtWhen } from "../util.ts";
@@ -623,6 +623,7 @@ function OpenedApp({ app, narrow }: { app: AppSummary; narrow: boolean }) {
           {usable ? <button onClick={() => { menu.close(); control(); }}>{t("重启")}</button> : null}
           {running ? <button onClick={() => { menu.close(); void controlApp(app.id, "stop"); }}>{t("停止")}</button> : null}
           <button onClick={() => { menu.close(); void showAppInChat(app); }}>{t("在对话中查看")}</button>
+          {app.computer ? null : <button onClick={() => { menu.close(); void shareApp(app); }}>{t("分享")}</button>}
           {app.computer ? null : (
             <button onClick={() => {
               menu.close();

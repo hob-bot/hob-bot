@@ -48,6 +48,7 @@ import { placeFields, placeOf, samePlace } from "./place.ts";
 import { OFFICIAL_SOURCE } from "./plugin-sources.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { readSecrets } from "./secrets.ts";
+import { dropSharedApp, installSharedApp, sharedAppManifest } from "./share-app.ts";
 
 export interface AppCardActionResult {
   status: number;
@@ -110,8 +111,8 @@ function sameSnapshot(a: AppInstallSnapshot, b: AppInstallSnapshot): boolean {
   );
 }
 
-function buildInstallSummaryCard(spec: AppInstallCardSpec): Card {
-  const sourceDesc = spec.official ? t("官方仓库") : `${t("第三方来源")}（${spec.sourceName}）`;
+export function buildInstallSummaryCard(spec: AppInstallCardSpec): Card {
+  const sourceDesc = spec.shared ? spec.sourceName : spec.official ? t("官方仓库") : `${t("第三方来源")}（${spec.sourceName}）`;
   const kindDesc = spec.web ? t("带网页") : t("后台运行");
   const lines = [
     `${spec.appName}（${spec.appId}）· v${spec.version} · ${kindDesc}`,
@@ -124,7 +125,7 @@ function buildInstallSummaryCard(spec: AppInstallCardSpec): Card {
   return {
     schema: "2.0",
     header: {
-      title: t("安装市场应用：{name}", { name: spec.appName }),
+      title: spec.shared ? t("安装应用：{name}", { name: spec.appName }) : t("安装市场应用：{name}", { name: spec.appName }),
       subtitle: spec.reason?.trim() || spec.description,
     },
     body: {
@@ -509,7 +510,7 @@ export async function answerAppInstallCard(
   record: CardRecord,
   input: CardActionRequest,
 ): Promise<AppCardActionResult> {
-  const spec = record.appInstall!;
+  const spec = record.appInstall!, what = spec.shared ? "别人分享的应用" : "市场应用";
   const release = acquireInFlight(runtime, record.id, spec.jobId);
   if (!release) {
     return { status: 409, body: { error: t("正在处理中，请稍候"), card: publicCardRecord(record) } };
@@ -526,7 +527,7 @@ export async function answerAppInstallCard(
         jobId: spec.jobId,
         action,
         buttonText,
-        modelReply: `用户取消了安装市场应用「${spec.appName}」（${spec.appId} v${spec.version}）。`,
+        modelReply: `用户取消了安装${what}「${spec.appName}」（${spec.appId} v${spec.version}）。`,
       });
     }
 
@@ -547,7 +548,9 @@ export async function answerAppInstallCard(
 
     const sourcesApi = runtime.plugins.store.sources;
     let currentManifest;
-    try {
+    if (spec.shared) try { currentManifest = sharedAppManifest(runtime, record.id); } catch {
+      return await expireWithNotice(t("分享的内容已不存在，请重新添加。"), `别人分享的应用「${spec.appName}」的文件已经不在，没有安装，请用户重新发一次链接或 zip。`);
+    } else try {
       if (!spec.snapshot) throw new Error("缺少防篡改快照");
       const { entry, manifest } = resolveCatalogEntry(sourcesApi, spec.appId, spec.sourceId);
       const srcMeta = sourcesApi.list().find((s) => s.id === entry.source);
@@ -560,7 +563,7 @@ export async function answerAppInstallCard(
     } catch {
       return await expireWithNotice(
         t("发卡后市场应用清单或文件已变动，本次确认已作废，请重新发起。"),
-        `市场应用「${spec.appName}」（${spec.appId}）在确认期间清单或文件发生变动，安装已拒绝，请重新查询并发起。`,
+        `${what}「${spec.appName}」（${spec.appId}）在确认期间清单或文件发生变动，安装已拒绝，请重新查询并发起。`,
       );
     }
 
@@ -569,7 +572,7 @@ export async function answerAppInstallCard(
     if (!assistant) {
       return await expireWithNotice(
         t("目标助手已不存在，本次安装确认已作废。"),
-        `目标助手（${spec.assistantId}）已不存在，取消安装市场应用「${spec.appName}」。`,
+        `目标助手（${spec.assistantId}）已不存在，取消安装${what}「${spec.appName}」。`,
       );
     }
     const existingDup = runtime.apps
@@ -585,7 +588,7 @@ export async function answerAppInstallCard(
       checkMinHobVersion(currentManifest);
     } catch (error) {
       const msg = errorText(error);
-      return await expireWithNotice(msg, `安装市场应用「${spec.appName}」已拒绝：${msg}`);
+      return await expireWithNotice(msg, `安装${what}「${spec.appName}」已拒绝：${msg}`);
     }
 
     // 表单值解析与字段级校验（纯内存，不落盘用户输入）
@@ -655,7 +658,7 @@ export async function answerAppInstallCard(
 
     let result;
     try {
-      result = await installMarketApp(runtime, {
+      result = spec.shared ? await installSharedApp(runtime, record.id, { assistantId: spec.assistantId, values: validatedValues, start, ...(placeOf(record) ? { place: placeOf(record) } : {}) }) : await installMarketApp(runtime, {
         appId: spec.appId,
         source: spec.sourceId,
         assistantId: spec.assistantId,
@@ -695,6 +698,7 @@ export async function answerAppInstallCard(
       };
     });
 
+    if (spec.shared) dropSharedApp(runtime, record.id);
     const safeError = result.error ? redact(result.error) : undefined;
     const outcome = safeError ? "failed" : "installed";
     const summaryText = safeError
@@ -727,14 +731,14 @@ export async function answerAppInstallCard(
     const secretNote = secretSavedCount > 0 ? `，其中 ${secretSavedCount} 项敏感配置已加密保存` : "";
     let reply: string;
     if (safeError) {
-      reply = `用户确认安装了市场应用「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），但准备或启动失败（当前状态：${STATUS_TEXT[result.app.status]}）：${safeError}。可用 show_app 查看日志排查。`;
+      reply = `用户确认安装了${what}「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），但准备或启动失败（当前状态：${STATUS_TEXT[result.app.status]}）：${safeError}。可用 show_app 查看日志排查。`;
     } else if (start) {
       const addrPart = result.app.web
         ? (result.app.url ? `，地址 ${result.app.url}` : result.app.unavailable ? `（${result.app.unavailable}）` : "")
         : "（后台运行，无网页）";
-      reply = `用户已确认安装市场应用「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），当前运行中${addrPart}。`;
+      reply = `用户已确认安装${what}「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），当前运行中${addrPart}。`;
     } else {
-      reply = `用户已确认安装市场应用「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），当前为已停止状态（未立即启动）；需要启动时可用 start_app。`;
+      reply = `用户已确认安装${what}「${spec.appName}」（应用 id：${result.app.id}，来自 ${spec.sourceName} v${spec.version}${secretNote}），当前为已停止状态（未立即启动）；需要启动时可用 start_app。`;
     }
 
     const pub = await finishCardAndDeliver(runtime, answered, spec.jobId, redact(reply));

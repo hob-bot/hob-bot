@@ -9,7 +9,7 @@ metadata:
 
 动手做应用、写插件、写卡片、写技能、写检查脚本、登录网站、把任务交给编程助手，另读专门的技能。
 
-- 首页与导航：布局、搜索、收藏、分享对话和助手 `references/home-and-nav.md`
+- 首页与导航：布局、搜索、收藏、分享对话、助手和应用 `references/home-and-nav.md`
 - 服务商与模型：服务商、导入、思考档 `references/models-and-providers.md`
 - 助手：新建、职责、能力、归档 `references/assistants.md`
 - 群与话题：建群、成员、发言、群技能 `references/groups-and-topics.md`

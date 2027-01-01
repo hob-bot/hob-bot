@@ -7,8 +7,7 @@ import { answerApproval, createFromDraft } from "../src/actions.ts";
 import { assistantSkillsDir, listAssistantSkills, saveSkill } from "../src/assistant-skills.ts";
 import { publicRoute } from "../src/gateway.ts";
 import { createApp } from "../src/http.ts";
-import { addSharedTool, shareAssistantTool } from "../src/share.ts";
-import { receiveAssistant } from "../src/share-assistant.ts";
+import { addSharedTool, receiveShared, shareAssistantTool } from "../src/share.ts";
 import { buildZip } from "../src/zip.ts";
 import { makeHob } from "./helpers.ts";
 
@@ -56,7 +55,7 @@ it("分享出去，另一台 Hob 用链接和 zip 都能装上", async () => {
     // 头像登记表是整个进程共用的，另一台等这边打好包再开
     other = makeHob({}, { memory: "off" });
     const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(zip as never));
-    await receiveAssistant(other.runtime, "hob", link);
+    await receiveShared(other.runtime, "hob", link);
     expect(fetched.mock.calls[0]![0]).toBe(`https://hob.example.com/api/shares/${token}/pack`);
     fetched.mockRestore();
     const draft = other.runtime.store.drafts().find((one) => one.shared)!;
@@ -90,11 +89,11 @@ it("主助手不能分享，里面有密钥不出卡；别的链接和改坏的�
     expect(pending()).toBeUndefined();
 
     const fetched = vi.spyOn(globalThis, "fetch");
-    for (const link of ["https://example.com/", "https://example.com/share.html?id=../../admin", "file:///etc/passwd"]) await expect(receiveAssistant(runtime, "hob", link)).rejects.toThrow("分享链接");
+    for (const link of ["https://example.com/", "https://example.com/share.html?id=../../admin", "file:///etc/passwd"]) await expect(receiveShared(runtime, "hob", link)).rejects.toThrow("分享链接");
     expect(fetched).not.toHaveBeenCalled();
     fetched.mockRestore();
-    await expect(receiveAssistant(runtime, "hob", buildZip([{ name: "a.txt", data: Buffer.from("a") }]))).rejects.toThrow();
-    await expect(receiveAssistant(runtime, "hob", buildZip([{ name: "assistant.json", data: Buffer.from('{"format":1,"name":"园丁"}') }]))).rejects.toThrow("损坏");
-    await expect(receiveAssistant(runtime, "hob", buildZip([{ name: "assistant.json", data: Buffer.from('{"format":2}') }]))).rejects.toThrow("更新");
+    await expect(receiveShared(runtime, "hob", buildZip([{ name: "a.txt", data: Buffer.from("a") }]))).rejects.toThrow();
+    await expect(receiveShared(runtime, "hob", buildZip([{ name: "assistant.json", data: Buffer.from('{"format":1,"name":"园丁"}') }]))).rejects.toThrow("损坏");
+    await expect(receiveShared(runtime, "hob", buildZip([{ name: "assistant.json", data: Buffer.from('{"format":2}') }]))).rejects.toThrow("更新");
   } finally { hob.close(); }
 });

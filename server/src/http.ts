@@ -37,8 +37,7 @@ import type {
   UsagePricePatch,
   UsageRange,
 } from "../../shared/types.ts";
-import { openShare, ownShare, revokeShare, SHARE_PATH, shareImage, sharePack } from "./share.ts";
-import { receiveAssistant } from "./share-assistant.ts";
+import { openShare, ownShare, receiveShared, revokeShare, SHARE_PATH, shareImage, sharePack } from "./share.ts";
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { connectProvider } from "./provider-connect.ts";
@@ -89,7 +88,7 @@ import { exportSeriesPlugin, installPluginZipEntries } from "./avatar-series-plu
 import {
   APP_UPLOAD_ZIP_LIMITS,
   detectUploadZipKind,
-  exportAppZip,
+  packApp,
   installLocalApp,
   removeStagedAppUpload,
   stagedAppIconFile,
@@ -177,7 +176,6 @@ import {
   safeExportFilename,
 } from "../../shared/export-markdown.ts";
 import { readInside, streamChecked } from "./sandbox/workspace.ts";
-import { sandboxFor } from "./sandbox/index.ts";
 
 const JOB_STATUSES: JobStatus[] = ["queued", "running", "waiting", "done", "stuck", "failed", "stopped"];
 /** 头像图片的路径：目录名是系列 id 里的「/」换成「__」（插件 id 允许大写、下划线），文件名只认安全字符，不许带路径。 */
@@ -3449,12 +3447,12 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   app.post(`${CARD_TICKET_PATH}:ticket`, ticketed(postCard));
   app.patch(`${CARD_TICKET_PATH}:ticket`, ticketed(patchCard));
 
-  // 在分享页点了「添加到我的 Hob」：主对话里出一张草稿卡，确认了才装
+  // 在分享页点了「添加到我的 Hob」：主对话里出一张助手卡或应用卡，确认了才装
   app.post("/api/drafts/receive", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { from?: unknown };
     const primary = store.assistants().find((one) => one.primary);
     if (!primary || typeof body.from !== "string") return c.json({ error: t("缺少分享链接。") }, 400);
-    try { return c.json({ draft: await receiveAssistant(runtime, primary.id, body.from) }); }
+    try { await receiveShared(runtime, primary.id, body.from); return c.json({ ok: true }); }
     catch (error) { return c.json({ error: userError(error instanceof Error ? error.message : String(error)) }, 400); }
   });
 
@@ -4142,17 +4140,12 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   app.get("/api/apps/:id/export", async (c) => {
     const rec = appOrNotFound(c);
     if (!rec) return c.json({ error: "应用不存在" }, 404);
-    // 服务器版：先由容器把代码整份送出来，查的和打包的是同一份
-    const sandbox = sandboxFor(options.home);
-    const copy = join(options.home, "cache", `export-${randomUUID()}`);
     try {
-      assertCodeHere(rec);
-      if (sandbox.kind === "container") await sandbox.copyOut(rec.dir, copy, [".git", "node_modules", ".venv", "__pycache__"]);
-      const { filename, zip } = exportAppZip(runtime, sandbox.kind === "container" ? { ...rec, dir: copy, ...(rec.command ? { command: rec.command.replaceAll(rec.dir, copy) } : {}) } : rec);
+      const { filename, zip } = await packApp(runtime, rec);
       return new Response(zip as unknown as BodyInit, { status: 200, headers: { "content-type": "application/zip", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(filename)}` } });
     } catch (error) {
       return c.json({ error: userError(error instanceof Error ? error.message : String(error)) }, 400);
-    } finally { rmSync(copy, { recursive: true, force: true }); }
+    }
   });
   // 确认安装本地上传的应用：核对暂存快照后走市场安装的同一条路径
   app.post("/api/apps/install-local", async (c) => {
