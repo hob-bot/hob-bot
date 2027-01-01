@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { createWriteStream, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { createWriteStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -186,6 +186,32 @@ describe("streaming tar portability and zero tmpdir usage", () => {
     const { createReadStream } = await import("node:fs");
     await extractTarToDirectory(createReadStream(sysTar).pipe(createGunzip()), nodeExtract);
     expect(readFileSync(join(nodeExtract, longPath), "utf8")).toBe("hello-pax-tar");
+  });
+
+  it("包里的链接照原样还原，后面的条目不能顺着它写到外面", async () => {
+    const dir = makeTmp(), outside = join(dir, "outside"), mtime = new Date(0);
+    mkdirSync(outside);
+    writeFileSync(join(outside, "old.txt"), "keep", { mode: 0o600 });
+    const link = (archivePath: string, linkname: string) => ({ archivePath, kind: "symlink" as const, mode: 0o777, mtime, linkname });
+    const file = (archivePath: string) => ({ archivePath, kind: "file" as const, mode: 0o755, mtime, content: Buffer.from("x") });
+    const folder = (archivePath: string) => ({ archivePath, kind: "dir" as const, mode: 0o755, mtime });
+    const bad: [string, Parameters<typeof createTarStream>[0]][] = [
+      ["dir-link", [link("a", outside), file("a/new.txt")]],
+      ["relative", [folder("a"), link("a/b", "../../outside"), file("a/b/new.txt")]],
+      ["chain", [link("a", outside), link("a/b", "/"), file("a/new.txt")]],
+      ["file-link", [link("a", join(outside, "old.txt")), file("a")]],
+      ["folder", [link("a", outside), folder("a/new")]],
+    ];
+    for (const [name, entries] of bad) await expect(extractTarToDirectory(createTarStream(entries), join(dir, name)), name).rejects.toThrow("经过链接");
+    expect(readdirSync(outside)).toEqual(["old.txt"]);
+    expect(readFileSync(join(outside, "old.txt"), "utf8")).toBe("keep");
+    expect(statSync(join(outside, "old.txt")).mode & 0o777).toBe(0o600);
+
+    const good = join(dir, "good");
+    await extractTarToDirectory(createTarStream([folder("a"), file("a/real.txt"), link("a/link", "real.txt"), link("gone", "/nowhere"), file("b.txt")]), good);
+    expect(readlinkSync(join(good, "a/link"))).toBe("real.txt");
+    expect(readlinkSync(join(good, "gone"))).toBe("/nowhere");
+    expect(readFileSync(join(good, "b.txt"), "utf8")).toBe("x");
   });
 
   it("streams backups without creating temporary archive files in os.tmpdir()", async () => {

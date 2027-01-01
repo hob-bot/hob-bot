@@ -1,5 +1,5 @@
-import { createReadStream, mkdirSync, symlinkSync, utimesSync, chmodSync, createWriteStream } from "node:fs";
-import { dirname, join, normalize, posix } from "node:path";
+import { createReadStream, lstatSync, mkdirSync, symlinkSync, utimesSync, chmodSync, createWriteStream } from "node:fs";
+import { dirname, join, posix } from "node:path";
 import { PassThrough, Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { openChecked } from "./sandbox/workspace.ts";
@@ -445,6 +445,20 @@ export async function readTarEntries(
   }
 }
 
+/**
+ * 包里的链接照原样还原，后面的条目不能顺着它写到目标目录外面：从目标目录往下，经过的每一层都不能是链接。
+ * 我们打的包里没有这种条目，遇到就是被人动过，整个不要。路径里的 `..` 在 sanitizeArchiveEntryPath 里已经去掉。
+ */
+function refuseLinks(destDir: string, archivePath: string): void {
+  let path = destDir;
+  for (const part of archivePath.split("/")) {
+    path = join(path, part);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat) return;
+    if (stat.isSymbolicLink()) throw new Error(`备份里的路径经过链接，可能被改动过：${archivePath}`);
+  }
+}
+
 export async function extractTarToDirectory(
   tarStream: Readable,
   destDir: string,
@@ -456,10 +470,7 @@ export async function extractTarToDirectory(
   await readTarEntries(tarStream, async (meta, readContent) => {
     if (!filter(meta.path)) return;
     const targetPath = join(destDir, meta.path);
-    const normalizedRoot = normalize(destDir);
-    if (!normalize(targetPath).startsWith(normalizedRoot)) {
-      throw new Error(`tar 中包含越界路径：${meta.path}`);
-    }
+    refuseLinks(destDir, meta.path);
 
     if (meta.kind === "dir") {
       mkdirSync(targetPath, { recursive: true });
