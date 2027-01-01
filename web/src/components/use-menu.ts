@@ -33,6 +33,37 @@ export function moveMenuFocus(box: HTMLElement | null, key: string): boolean {
   return false;
 }
 
+/** 手机上的小图标键：菜单就从这颗键里长出来，盖在它原来的位置上（和 App 的系统菜单一样）；别处贴着按钮往下开。 */
+const growsFrom = (anchor: HTMLElement) => window.innerWidth < 768 && anchor.offsetWidth > 0 && anchor.offsetWidth <= 56;
+
+/** 展开和收回：整块从按钮那么大长到菜单那么大（收回反过来），投影和圆角跟着变，行靠在按钮那一角淡入淡出。 */
+function morph(el: HTMLElement, button: DOMRect, opening: boolean) {
+  const left = parseFloat(el.style.left), top = parseFloat(el.style.top), width = el.offsetWidth, height = el.offsetHeight;
+  const rows = Array.from(el.children) as HTMLElement[];
+  const sizes = rows.map((row) => `${row.offsetWidth}px`);
+  const old = el.getAttribute("style") ?? "";
+  // 长大的过程里行不跟着变窄换行，只是被盖住；用 clip 是因为聚焦第一行时不能把它滚走
+  Object.assign(el.style, {
+    animation: "none", display: "flex", flexDirection: "column", overflow: "clip", minWidth: "0", minHeight: "0",
+    alignItems: button.left - left > left + width - button.right ? "flex-end" : "flex-start",
+    justifyContent: button.top - top > top + height - button.bottom ? "flex-end" : "flex-start",
+  });
+  rows.forEach((row, i) => Object.assign(row.style, { width: sizes[i], flex: "none" }));
+  for (const row of rows) {
+    const gone = { opacity: 0, filter: "blur(4px)" }, here = { opacity: 1, filter: "blur(0)" };
+    row.animate(opening ? [gone, here] : [here, gone], { duration: opening ? 200 : 110, delay: opening ? 80 : 0, easing: "ease-out", fill: "both" });
+  }
+  const px = (box: { left: number; top: number; width: number; height: number }) => ({ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  const small = { ...px(button), borderRadius: `${Math.min(button.width, button.height) / 2}px` };
+  const full = { ...px({ left, top, width, height }), borderRadius: getComputedStyle(el).borderRadius };
+  const run = el.animate(opening ? [small, full] : [full, small], { duration: opening ? 380 : 220, easing: opening ? "cubic-bezier(0.3, 1.2, 0.45, 1)" : "cubic-bezier(0.4, 0, 0.2, 1)", fill: opening ? "none" : "forwards" });
+  return run.finished.then(() => {
+    if (!opening) return;
+    el.setAttribute("style", `${old};animation:none`);
+    for (const row of rows) { row.style.width = ""; row.style.flex = ""; for (const move of row.getAnimations()) move.cancel(); }
+  }, () => {});
+}
+
 /** 行尾的菜单向左展开（right）；行首的按钮向右展开（left）。 */
 export function useMenu(align: "left" | "right" = "right", options?: { onEscape?: () => boolean }) {
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
@@ -49,15 +80,46 @@ export function useMenu(align: "left" | "right" = "right", options?: { onEscape?
   };
 
   useLayoutEffect(() => {
-    if (!menu || !box.current) return;
+    // 正在长大时量到的是半截的尺寸，等它到位
+    if (!menu || !box.current || box.current.dataset.moving) return;
     const anchor = menu.anchor.getBoundingClientRect();
-    const rect = box.current.getBoundingClientRect();
-    const x = align === "left" ? anchor.left : anchor.right - rect.width;
-    box.current.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
-    // 下面放不下就开在按钮上面（比如输入框里的加号），不压住按钮
-    const below = anchor.bottom + 4 + rect.height <= window.innerHeight - 8;
-    box.current.style.top = `${below ? anchor.bottom + 4 : Math.max(8, anchor.top - rect.height - 4)}px`;
+    const width = box.current.offsetWidth, height = box.current.offsetHeight;
+    const grow = growsFrom(menu.anchor);
+    const x = align === "left" ? anchor.left : anchor.right - width;
+    box.current.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
+    // 下面放不下就往上开（比如输入框里的加号）；贴着按钮开的不压住按钮
+    const down = grow ? anchor.top : anchor.bottom + 6;
+    const up = (grow ? anchor.bottom : anchor.top - 6) - height;
+    const below = down + height <= window.innerHeight - 8;
+    box.current.style.top = `${below ? down : Math.max(8, up)}px`;
+    box.current.style.transformOrigin = `${align === "left" ? "left" : "right"} ${below ? "top" : "bottom"}`;
   });
+
+  // 按钮保持按下的样子（data-menu 见 styles.css）；手机上从按钮里长出来，关掉时缩回去
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!menu || !el) return;
+    const { anchor } = menu;
+    const grow = growsFrom(anchor);
+    anchor.dataset.menu = grow ? "grown" : "open";
+    const moves = grow && typeof el.animate === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (moves) {
+      el.dataset.moving = "1";
+      void morph(el, anchor.getBoundingClientRect(), true).then(() => { delete el.dataset.moving; });
+    }
+    return () => {
+      delete anchor.dataset.menu;
+      // 这时菜单已经从页面上拿掉了，用一份副本缩回按钮
+      if (!moves || el.isConnected || !anchor.isConnected) return;
+      const ghost = el.cloneNode(true) as HTMLElement;
+      ghost.inert = true;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.pointerEvents = "none";
+      document.body.append(ghost);
+      anchor.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 260 });
+      void morph(ghost, anchor.getBoundingClientRect(), false).then(() => ghost.remove());
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!menu) return;

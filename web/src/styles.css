@@ -2168,13 +2168,20 @@ svg.i {
 .chead.mobile .chead-btn.right {
   right: calc(10px + env(safe-area-inset-right, 0px));
 }
+/* 滚到顶栏一带的字先淡掉，不从几颗胶囊之间的缝里露出来 */
+.chead.mobile::before { background: linear-gradient(var(--bg) 45%, color-mix(in srgb, var(--bg) 80%, transparent) 72%, transparent); }
+/* 云桌面和「…」收在同一颗胶囊里 */
+.chead.mobile .chead-right.hob-icon-btn-float { gap: 0; border-radius: var(--r-pill); }
+.chead.mobile .chead-right .hob-icon-btn { width: 44px; height: 40px; border-radius: var(--r-pill); color: var(--text); }
+.chead-desk { position: relative; }
+.chead-desk i { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
 /* 照 App：头像和名字并排在一颗胶囊里，比两边的按钮高一点，中线对齐 */
 .chead.mobile .ccap {
   flex-direction: row;
   gap: var(--sp-4);
   height: 48px;
   margin-top: -4px;
-  max-width: min(15em, 100% - 176px);
+  max-width: min(15em, 100% - 208px);
   padding: 0 18px 0 5px;
   border-radius: var(--r-pill);
 }
@@ -5216,17 +5223,15 @@ html:not([data-layout="flat"]) ::-webkit-scrollbar-track {
   /* 浮起来、手指松开以后可以长按选文字（系统的选择手柄），菜单留着；按着没松时不能选，免得唤起菜单的那次长按直接变成选字 */
   .hov.msg > .message-lifted.message-selectable, .message-lifted.message-selectable, .message-lifted.message-selectable * { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
   .message-popup-menu:popover-open {
-    position: fixed; inset: auto; margin: 0; width: min(240px, calc(100vw - 16px)); padding: 0; overflow: hidden;
-    border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); color: var(--text);
-    box-shadow: 0 8px 24px var(--jump-shadow);
+    position: fixed; inset: auto; margin: 0; width: min(240px, calc(100vw - 16px)); padding: var(--sp-3); overflow: hidden;
+    border: 0; border-radius: 24px; color: var(--text);
     transform-origin: top left; animation: message-menu-in 180ms var(--ease-out);
   }
   .message-popup-menu.right { transform-origin: top right; }
   .message-popup-menu.above { transform-origin: bottom left; }
   .message-popup-menu.above.right { transform-origin: bottom right; }
   .message-popup-menu.closing:popover-open { animation: message-menu-out 180ms ease forwards; pointer-events: none; }
-  .message-popup-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 48px; padding: 0 var(--sp-8); color: var(--text); text-align: left; }
-  .message-popup-menu button + button { border-top: 1px solid var(--line); }
+  .message-popup-menu button { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: var(--sp-7); width: 100%; height: 44px; padding: 0 var(--sp-7); border-radius: 18px; font-size: 1rem; color: var(--text); text-align: left; }
 }
 
 .message-press { transform: scale(.97) !important; transition: transform 400ms linear !important; }
@@ -5984,9 +5989,6 @@ button:not(:disabled):active {
   padding: var(--sp-2);
   border-radius: var(--r-md);
   /* 浮在页面上面，深色下要比页面亮一层 */
-  background: var(--card);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
-  border: 1px solid color-mix(in srgb, var(--text) var(--tint-2), transparent);
 }
 .tzlist,
 .amenu {
@@ -6044,7 +6046,7 @@ button:not(:disabled):active {
 .amenu-note { padding: var(--sp-3) var(--sp-5) var(--sp-2); border-top: 1px solid var(--line); margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--text3); max-width: 220px; line-height: 1.4; }
 /* 卡片里的下拉就是卡片里的一行：不再套一层底色，字和别的输入框对齐 */
 .sidebar-card-group > .select-trigger { width: 100%; height: 32px; padding: 0; background: transparent; }
-.select-popup { z-index: var(--z-toast); background: var(--card); overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
+.select-popup { z-index: var(--z-toast); overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
 .select-popup button { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-base); }
 .select-popup button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .select-popup button > svg { flex: none; color: var(--accent); }
@@ -10493,13 +10495,9 @@ main.home { align-items: flex-start; }
 @media (hover: hover) {
   .hadd-item:hover { background: var(--sel); }
 }
-/* 输入框加号的菜单：和输入框同一种磨砂底，大圆角；每行左边一个圆形图标底，模型一行右边写当前模型，点进去是模型列表 */
-.plus-menu { position: fixed; z-index: var(--z-menu); width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; max-height: min(70vh, 520px); padding: var(--sp-5); border-radius: 26px; background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6); box-shadow: 0 0 0 0.5px var(--line), 0 16px 48px var(--composer-shadow), 0 2px 8px var(--composer-shadow); transform-origin: bottom left; animation: popup-in var(--t-mid) var(--ease-in); }
+/* 输入框加号的菜单：每行左边一个图标，模型一行右边写当前模型，点进去是模型列表 */
+.plus-menu { position: fixed; z-index: var(--z-menu); width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; max-height: min(70vh, 520px); padding: var(--sp-5); border-radius: 26px; transform-origin: bottom left; animation: popup-in var(--t-mid) var(--ease-in); }
 .plus-menu button { display: flex; align-items: center; gap: var(--sp-6); width: 100%; min-height: 48px; padding: var(--sp-3) var(--sp-6) var(--sp-3) var(--sp-3); border-radius: var(--r-xl); background: transparent; color: var(--text); font-size: var(--fs-lg); text-align: left; }
-/* 右上角「…」展开的：同一套毛玻璃，宽度跟着字走，从按钮那一角展开 */
-.plus-menu.card-menu { width: max-content; min-width: 196px; max-width: calc(100vw - 24px); padding: var(--sp-4); border-radius: 24px; transform-origin: top right; }
-.plus-menu.card-menu button { gap: var(--sp-5); min-height: 44px; padding: var(--sp-2) var(--sp-7) var(--sp-2) var(--sp-2); font-size: var(--fs-base); }
-.plus-menu.card-menu .pm-ic { width: 32px; height: 32px; }
 .plus-menu button[role="menuitemradio"] { padding-left: var(--sp-7); }
 .plus-menu button > span:not(.pm-ic) { flex: 1 0 auto; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plus-menu button > small { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); max-width: 46%; overflow: hidden; color: var(--text3); font-size: var(--fs-md); }
@@ -10507,7 +10505,7 @@ main.home { align-items: flex-start; }
 .plus-menu button .brand-icon { flex: none !important; }
 .plus-menu button > svg { flex: none; color: var(--text3); }
 .plus-menu button[aria-checked="true"] > svg { color: var(--text); }
-.plus-menu .pm-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); }
+.plus-menu .pm-ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: var(--text); }
 .plus-menu .pm-back { flex: none; color: var(--text2); font-size: var(--fs-md); }
 .plus-menu .pm-group { padding: var(--sp-5) var(--sp-7) var(--sp-2); font-size: var(--fs-sm); color: var(--text3); }
 .plus-menu .pm-more { min-height: 38px; padding-left: var(--sp-7); color: var(--text2); font-size: var(--fs-md); }
@@ -12537,7 +12535,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .app-tiles-t { margin: 0 auto var(--sp-6); padding-left: var(--sp-3); color: var(--text2); font-size: var(--fs-md); font-weight: 500; }
 /* 竖栏「应用」旁边展开的常用应用：底和加号菜单同一种。左边留的空隙算在里面，鼠标从按钮移过来不会中途离开 */
 .apps-fly { position: fixed; left: calc(var(--rail-w) - 6px); z-index: var(--z-menu); padding-left: var(--sp-5); }
-.apps-panel { width: 348px; max-height: 70vh; overflow-y: auto; padding: var(--sp-6); border-radius: 26px; background: color-mix(in srgb, var(--card) 96%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6); box-shadow: 0 0 0 0.5px var(--line), 0 16px 48px var(--composer-shadow), 0 2px 8px var(--composer-shadow); transform-origin: top left; animation: popup-in var(--t-mid) var(--ease-in); }
+.apps-panel { width: 348px; max-height: 70vh; overflow-y: auto; padding: var(--sp-6); border-radius: 26px; transform-origin: top left; animation: popup-in var(--t-mid) var(--ease-in); }
 .apps-panel .app-tiles { gap: var(--sp-3); padding: 0; }
 .apps-panel .app-tile { padding: var(--sp-4) var(--sp-2) var(--sp-3); border-radius: var(--r-lg); }
 .apps-panel .app-icon { border-radius: 14px; }
@@ -14717,6 +14715,56 @@ html .hc .hc-error-summary { color: var(--danger-text); }
   }
 }
 
+/* ---------------- 玻璃 ----------------
+   浮在内容上面的东西只有这一种材质：亮的底、上沿一道高光、细描边、贴身的小影加一层远影。
+   菜单底更实，字才清楚。手机上的顶栏、输入框、底栏也用它，和 App 一致。 */
+:root {
+  --glass: color-mix(in srgb, var(--card) 74%, transparent);
+  --glass-menu: color-mix(in srgb, var(--card) 90%, transparent);
+  --glass-blur: blur(28px) saturate(1.8);
+  --glass-rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  --glass-shadow: var(--glass-rim), 0 1px 3px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.08);
+  --glass-shadow-menu: var(--glass-rim), 0 2px 6px rgb(0 0 0 / 0.06), 0 18px 50px rgb(0 0 0 / 0.18);
+}
+.dark {
+  --glass-rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.13), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.5);
+  --glass-shadow: var(--glass-rim), 0 1px 3px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+  --glass-shadow-menu: var(--glass-rim), 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 50px rgb(0 0 0 / 0.6);
+}
+.amenu, .tzlist, .plus-menu, .apps-panel, .message-popup-menu {
+  border: 0;
+  background: var(--glass-menu);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: var(--glass-shadow-menu);
+}
+.amenu, .tzlist { padding: var(--sp-3); border-radius: 16px; }
+.amenu button:not(.hob-btn), .tzlist button { min-height: 34px; border-radius: 10px; }
+.amenu button[role="menuitem"] { display: flex; align-items: center; gap: var(--sp-5); }
+.amenu button[role="menuitem"] > svg { flex: none; color: var(--text2); }
+.plus-menu.card-menu { width: max-content; min-width: 180px; max-width: calc(100vw - 24px); padding: var(--sp-3); border-radius: 16px; }
+.plus-menu.card-menu button { gap: var(--sp-5); min-height: 36px; padding: 0 var(--sp-6) 0 var(--sp-4); border-radius: 10px; font-size: var(--fs-base); }
+.plus-menu.card-menu .pm-ic { width: 24px; height: 24px; color: var(--text2); }
+/* 菜单开着时按钮保持按下的样子；手机上菜单就是从按钮变出来的，原来的图标让位 */
+[data-menu="open"] { background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); }
+[data-menu="held"] { transform: scale(1.03); transition: transform var(--t-mid) var(--ease-in); }
+[data-menu="grown"] { opacity: 0; transition: opacity 90ms linear; }
+@media (max-width: 767px) {
+  .amenu, .tzlist, .plus-menu, .plus-menu.card-menu { padding: var(--sp-4); border-radius: 26px; }
+  .amenu, .plus-menu.card-menu { min-width: 200px; }
+  .amenu button:not(.hob-btn), .tzlist button, .plus-menu.card-menu button { min-height: 44px; padding: 0 var(--sp-7); border-radius: 18px; font-size: 1rem; }
+  .plus-menu.card-menu button { gap: var(--sp-6); padding-left: var(--sp-5); }
+  .plus-menu.card-menu .pm-ic { width: 28px; height: 28px; color: var(--text); }
+  .plus-menu.card-menu .pm-ic svg { width: 21px; height: 21px; }
+  .hob-icon-btn-float, .mcomp, .mtabs, .dark .mtabs, .chead.mobile .ccap {
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+  }
+  .mtab-ic svg { fill: currentColor; }
+}
+
 /* 增强对比度：文字进一步靠向主色，控件与浮层边界清晰可辨 */
 @media (prefers-contrast: more) {
   :root {
@@ -14752,6 +14800,7 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 
 /* 减少透明度：常态保持轻盈，仅在系统偏好命中时换成不透明语义底并关闭模糊 */
 @media (prefers-reduced-transparency: reduce) {
+  :root, .dark { --glass: var(--field); --glass-menu: var(--card); --glass-blur: none; }
   .mtabs,
   .dark .mtabs {
     background: var(--bg);

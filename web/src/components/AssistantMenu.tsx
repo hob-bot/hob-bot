@@ -95,8 +95,8 @@ export function AssistantMenu() {
   };
   // 贴着窗口边弹的时候往里收，菜单不出界
   const items = a.primary ? 1 : 3;
-  const left = Math.max(8, Math.min(menu.x, window.innerWidth - 172));
-  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (items * 34 + 16)));
+  const left = Math.max(8, Math.min(menu.x, window.innerWidth - 208));
+  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (items * (window.innerWidth < 768 ? 44 : 34) + 24)));
 
   return (
     <div

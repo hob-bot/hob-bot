@@ -174,9 +174,9 @@ function TopicRowInner<T extends TopicRowData>({
 }) {
   const storeAssistants = useAppSelect(assistantsProp ? pickNoopAssistants : pickAssistants);
   const assistants = assistantsProp ?? storeAssistants;
-  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number; from?: HTMLElement } | null>(null);
   const canPin = pinnable && !g.closedAt;
-  const hold = useHoldMenu((x, y) => setMenuPos({ x, y }), canPin);
+  const hold = useHoldMenu((x, y, from) => setMenuPos({ x, y, from }), canPin);
   const menuBox = useContextBox(canPin ? menuPos : null, () => setMenuPos(null));
 
   const faceId = face === undefined ? topicFace(g) : undefined;

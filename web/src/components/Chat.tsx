@@ -10,7 +10,12 @@ import { localPath } from "../outbox.ts";
 import { pastedFiles } from "../pasted-files.ts";
 import { fileIcon } from "../file-icons.ts";
 import { Icon } from "../icons.tsx";
+import { CardMore } from "./CardMore.tsx";
 import { DrawerButton } from "./Drawer.tsx";
+import { conversationActions } from "../conversation-actions.ts";
+import { useDesktopScreens } from "../desktop-screens.ts";
+import { panelDesk } from "../panel-stack.ts";
+import { openDesktopFullscreen } from "../ui-state.ts";
 import { fmtWhen, sendName } from "../util.ts";
 import { Avatar } from "../sprites.tsx";
 import { hasConfiguredChatModel } from "../home.ts";
@@ -444,14 +449,18 @@ function sameRunningJobs(a: RunningJob[], b: RunningJob[]): boolean {
   return a.length === b.length && a.every((x, i) => x.id === b[i]!.id && x.itemId === b[i]!.itemId && x.title === b[i]!.title && x.since === b[i]!.since);
 }
 
-function TopicTitle({ topic }: { topic: AssistantTopicSummary }) {
-  const [editing, setEditing] = useState(false);
+function TopicTitle({ topic, start = false, onDone }: { topic: AssistantTopicSummary; start?: boolean; onDone?: () => void }) {
+  const [editing, edit] = useState(start);
+  const setEditing = (on: boolean) => { edit(on); if (!on) onDone?.(); };
   const [draft, setDraft] = useState(topic.name);
   const [busy, setBusy] = useState(false);
+  const shown = useRef(topic.name);
   useEffect(() => {
+    if (shown.current === topic.name) return;
+    shown.current = topic.name;
     setDraft(topic.name);
     setEditing(false);
-  }, [topic.id, topic.name]);
+  }, [topic.name]);
   const commit = async () => {
     if (busy) return;
     const next = draft.trim();
@@ -515,6 +524,8 @@ const ChatHead = memo(function ChatHead({
   isNewTopic,
   parent,
   mobile,
+  renaming,
+  onRenamed,
 }: {
   g?: GroupSummary;
   a?: AssistantSummary;
@@ -522,17 +533,29 @@ const ChatHead = memo(function ChatHead({
   isNewTopic?: boolean;
   parent?: GroupSummary;
   mobile?: boolean;
+  renaming?: boolean;
+  onRenamed?: () => void;
 }) {
   const assistants = useAppSelect((s) => (g ? s.assistants : EMPTY_ASSISTANTS));
   const size = mobile ? 38 : 48;
   const owner = g && parent ? assistants.find((x) => x.id === g.ownerId) : undefined;
   const face = owner ? <Avatar assistantId={owner.id} sprite={owner.sprite} size={size} /> : g ? <GroupCluster g={g} assistants={assistants} size={size} /> : a ? <Avatar assistantId={a.id} sprite={a.sprite} size={size} /> : null;
   const name = isNewTopic ? t("新话题") : g?.name ?? topic?.name ?? a?.name ?? "";
+  const look = `ccap${g && !owner ? " cluster" : ""}`;
+  // 手机照 App：点头像或名字进资料，话题改名在「…」里；电脑上资料一直在右栏，点名字直接改
+  if (mobile && !(renaming && topic)) {
+    return (
+      <button type="button" className={`${look} hob-icon-btn-float`} disabled={isNewTopic} title={g ? t("群信息") : t("助手信息")} aria-label={`${name}${t("，")}${g ? t("群信息") : t("助手信息")}`} onClick={openSheet}>
+        <span className="ccap-face">{face}</span>
+        <span className="ccap-pill"><span className="ccap-nm">{name}</span></span>
+      </button>
+    );
+  }
   return (
-    <div className={`ccap${g && !owner ? " cluster" : ""}${mobile ? " hob-icon-btn-float" : ""}`} title={name}>
+    <div className={`${look}${mobile ? " hob-icon-btn-float" : ""}`} title={name}>
       <span className="ccap-face">{face}</span>
       <div className="ccap-pill">
-        {topic ? <TopicTitle topic={topic} /> : <span className="ccap-nm">{name}</span>}
+        {topic ? <TopicTitle key={topic.id} topic={topic} start={renaming} onDone={onRenamed} /> : <span className="ccap-nm">{name}</span>}
       </div>
     </div>
   );
@@ -1263,10 +1286,26 @@ export const Composer = memo(function Composer({ variant = "desktop", todos, job
   );
 });
 
+/** 手机对话页右上角的云桌面：这段对话里有桌面就在，正在用时带一个小点；先看正在用的那块。 */
+const ChatDesk = memo(function ChatDesk() {
+  const s = useAppSelect((st) => ({ sel: st.sel, gsel: st.gsel, tsel: st.tsel, groups: st.groups, own: Boolean(st.desktop?.enabled && st.desktop.managed?.allowed) }), shallow);
+  const desk = panelDesk([], s.sel, s.gsel, s.groups, useDesktopScreens(), s.tsel ? { topicId: s.tsel } : undefined, !s.tsel);
+  // 专属桌面闲置后会停，点开时自动启动，所以没连着也能点
+  const screenId = desk.screenId;
+  if (!screenId || (desk.status === "off" && !s.own)) return null;
+  const live = desk.status === "active", label = live ? t("云桌面正在使用") : t("云桌面");
+  return (
+    <button type="button" className="hob-icon-btn chead-desk" title={label} aria-label={label} onClick={() => openDesktopFullscreen({ mode: "view", screenId, sessionKey: s.gsel ? `g:${s.gsel}` : `a:${s.sel ?? ""}${s.tsel ? `@${s.tsel}` : ""}` })}>
+      <Icon name="monitor" size={20} />{live ? <i /> : null}
+    </button>
+  );
+});
+
 /** 手机的「对话」标签。 */
 export const ChatPage = memo(function ChatPage() {
   const picking = useAppSelect((s) => sharePicked(s) !== null);
   const view = useConversationView();
+  const [renaming, setRenaming] = useState(false);
   const { g, a, topic, parent, isNewTopic, sessionKey, targetKey, items, loaded, loading, error, hasMoreAfter, empty, busy, thinking, gen, scrollTarget, sel, tsel } = view;
   const think = useLeave(thinking, 180);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1283,12 +1322,16 @@ export const ChatPage = memo(function ChatPage() {
     <>
       <div className="chead mobile">
         <DrawerButton />
-        <ChatHead g={g} a={a} topic={topic} isNewTopic={isNewTopic} parent={parent} mobile />
-        <div className="chead-right">
-          <button className="hob-icon-btn hob-icon-btn-lg hob-icon-btn-float chead-btn right" title={g ? t("群信息") : t("助手信息")} aria-label={g ? t("群信息") : t("助手信息")} onClick={openSheet}>
-            <Icon name="more" size={20} />
-          </button>
-        </div>
+        <ChatHead g={g} a={a} topic={topic} isNewTopic={isNewTopic} parent={parent} mobile renaming={renaming} onRenamed={() => setRenaming(false)} />
+        {isNewTopic || !(g || a) ? null : (
+          <div className="chead-right hob-icon-btn-float">
+            <ChatDesk />
+            <CardMore className="hob-icon-btn" size={20} items={[
+              ...(topic ? [{ icon: "edit" as const, label: t("重命名"), run: () => setRenaming(true) }] : []),
+              ...conversationActions({ g, a, topic }),
+            ]} />
+          </div>
+        )}
       </div>
       <PushPrompt narrow />
       <ConversationBody

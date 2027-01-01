@@ -1,5 +1,5 @@
 // 票 349：手机上缺的入口和几处显示。
-// 群信息从群页和群对话的「…」都能进；应用和收藏页有来源筛选；对话页浮着的头部和输入框下面不露消息；知识库分类是整颗胶囊。
+// 群信息点群对话顶上的头像进；应用和收藏页有来源筛选；对话页浮着的头部和输入框下面不露消息；知识库分类是整颗胶囊。
 // 浮层那两条要真的看画出来的像素：气泡本身还在消息流里，只量 DOM 位置看不出有没有被盖住。
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,20 +121,52 @@ async function darkest(clip: { x: number; y: number; width: number; height: numb
 }
 
 describe("群信息在手机上进得去", () => {
-  it("群对话右上角的「…」打开群信息，里面有成员", async () => {
+  it("群对话顶上的头像打开群信息，里面有成员", async () => {
     await open("?mock=1&scene=g-chat");
     await page.waitForSelector(".mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.right");
+    await tap(".mpane.chat .ccap");
     await page.waitForSelector(".mfull .gmembers");
     expect(await page.locator(".mfull .gmembers .gm-open").count()).toBeGreaterThanOrEqual(3);
-    // 成员、定时任务、技能、规则、未点名时都在这一页；分享和导出在标题旁边的「⋯」里
+    // 成员、定时任务、技能、规则、未点名时都在这一页
     const info = await page.locator(".mfull .pbody").innerText();
     for (const label of ["成员", "定时任务", "技能", "规则", "未点名时"]) expect(info).toContain(label);
-    await tap(".mfull .phead [aria-haspopup=menu]");
-    expect(await page.locator(".card-menu [role=menuitem]").allInnerTexts()).toEqual(["分享对话", "导出 Markdown"]);
   });
 
-  it("看过一个话题再从侧边栏回到综合，「…」讲的是这个群自己，不是上次那个话题", async () => {
+  it("对话右上角的「…」就地展开成菜单，盖在按钮原来的位置上，关掉以后缩回去、什么也不留", async () => {
+    await open("?mock=1&scene=g-chat");
+    await page.waitForSelector(".mpane.chat .mmsgs");
+    const button = page.locator(".mpane.chat .chead-right [aria-haspopup=menu]");
+    const at = (await button.boundingBox())!;
+    await button.tap();
+    await nextFrame();
+    expect(await page.locator(".card-menu [role=menuitem]").allInnerTexts()).toEqual(["分享对话", "导出 Markdown"]);
+    const menu = (await page.locator(".card-menu").boundingBox())!;
+    expect(Math.abs(menu.y - at.y)).toBeLessThan(1);
+    expect(Math.abs(menu.x + menu.width - (at.x + at.width))).toBeLessThan(1);
+    expect(await button.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+    await page.touchscreen.tap(60, 400);
+    await nextFrame();
+    expect(await page.locator(".card-menu").count()).toBe(0);
+    expect(await button.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  });
+
+  it("助手的话题在「…」里改名", async () => {
+    await open("?mock=1&scene=assistant-topics");
+    await tap(".mpane.chat .dr-open");
+    await tap(".mdrawer .topic-row:not(.general-row)");
+    await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
+    await nextFrame();
+    await tap(".mpane.chat .chead-right [aria-haspopup=menu]");
+    await nextFrame();
+    await page.locator(".card-menu [role=menuitem]", { hasText: "重命名" }).tap();
+    const input = page.locator(".mpane.chat .ccap-nm-edit");
+    await input.fill("搬家清单");
+    await input.press("Enter");
+    await page.waitForSelector(".mpane.chat button.ccap");
+    expect(await page.locator(".mpane.chat .ccap-nm").innerText()).toBe("搬家清单");
+  });
+
+  it("看过一个话题再从侧边栏回到综合，群信息讲的是这个群自己，不是上次那个话题", async () => {
     await open("?mock=1&scene=topics");
     await tap(".mpane.chat .dr-open");
     const groupName = (await page.locator(".mdrawer .home-row.sel").first().innerText());
@@ -143,17 +175,17 @@ describe("群信息在手机上进得去", () => {
     await tap(".mpane.chat .dr-open");
     await tap(".mdrawer .general-row");
     await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.right");
+    await tap(".mpane.chat .ccap");
     await page.waitForSelector(".mfull .sidebar-identity strong");
     expect(groupName).toContain((await page.locator(".mfull .sidebar-identity strong").first().textContent())!);
   });
 
-  it("多话题助手的主对话：「…」讲的是助手本人，不是上次那个话题", async () => {
+  it("多话题助手的主对话：助手信息讲的是助手本人，不是上次那个话题", async () => {
     await open("?mock=1&scene=assistant-topics");
     await tap(".mpane.chat .dr-open");
     await tap(".mdrawer .general-row");
     await page.waitForSelector(".mstage:not(.open) .mpane.chat .mmsgs");
-    await tap(".mpane.chat .chead-btn.right");
+    await tap(".mpane.chat .ccap");
     await page.waitForSelector(".mfull .sidebar-identity strong");
     const body = await page.locator(".mfull .pbody").innerText();
     expect(body).not.toContain("关闭这个话题");

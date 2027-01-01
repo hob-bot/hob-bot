@@ -20,7 +20,7 @@ export interface HoldMenuHandlers {
  * 挂在列表行或头像上：桌面右键或触屏长按触发菜单。
  * 长按弹出后还会跟一次 click，takeHeld 让那个 click 不算数（不然会顺手打开对话）。
  */
-export function useHoldMenu(onOpen: (x: number, y: number) => void, enabled = true): {
+export function useHoldMenu(onOpen: (x: number, y: number, from?: HTMLElement) => void, enabled = true): {
   handlers: HoldMenuHandlers;
   takeHeld: () => boolean;
 } {
@@ -62,13 +62,16 @@ export function useHoldMenu(onOpen: (x: number, y: number) => void, enabled = tr
       timer.current = window.setTimeout(() => {
         timer.current = null;
         const p = from.current;
-        target.current?.classList.remove("message-press");
+        const el = target.current;
+        el?.classList.remove("message-press");
         target.current = null;
         if (!p) return;
         held.current = true;
         // 有的浏览器长按不补 click，过了这段时间就别再拦点击了
         window.setTimeout(() => (held.current = false), 1000);
-        openRef.current(p.x, p.y);
+        // 手指按的是这一行（或这个图标），菜单就挨着它开，不盖在它上面
+        const at = el?.getBoundingClientRect();
+        openRef.current(at ? at.left + 4 : p.x, at ? at.bottom + 6 : p.y, el ?? undefined);
       }, HOLD_MS);
     },
     onPointerMove(e) {
@@ -102,21 +105,25 @@ export function useHoldMenu(onOpen: (x: number, y: number) => void, enabled = tr
 /**
  * 按指针坐标弹出的 .amenu 浮层：贴着视口边收进屏幕内，点外部 / Esc / 外部滚动时关闭。
  */
-export function useContextBox(pos: { x: number; y: number } | null, onClose: () => void) {
+export function useContextBox(pos: { x: number; y: number; from?: HTMLElement } | null, onClose: () => void) {
   const box = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
   useLayoutEffect(() => {
     if (!pos || !box.current) return;
-    const rect = box.current.getBoundingClientRect();
-    const w = rect.width || 160;
-    const h = rect.height || 44;
+    const w = box.current.offsetWidth || 160;
+    const h = box.current.offsetHeight || 44;
     const left = Math.max(8, Math.min(pos.x, window.innerWidth - w - 8));
-    const top = Math.max(8, Math.min(pos.y, window.innerHeight - h - 8));
+    const fits = pos.y + h <= window.innerHeight - 8;
+    const top = Math.max(8, fits ? pos.y : pos.from ? pos.from.getBoundingClientRect().top - h - 6 : window.innerHeight - h - 8);
     box.current.style.left = `${left}px`;
     box.current.style.top = `${top}px`;
-    box.current.style.transformOrigin = `${pos.x - left}px ${pos.y - top}px`;
+    box.current.style.transformOrigin = `${pos.x - left}px ${fits || !pos.from ? pos.y - top : h}px`;
+    const from = pos.from;
+    if (!from) return;
+    from.dataset.menu = "held";
+    return () => { delete from.dataset.menu; };
   }, [pos]);
 
   useEffect(() => {

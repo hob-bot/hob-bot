@@ -24,7 +24,7 @@ import { AgentTag, BrandIcon, brandForRef } from "../brand-icons.tsx";
 import { assistantStatus, followingModel, formatNext, nextRoutine, sidebarJobs } from "../sidebar-data.ts";
 import { PanelRootDetails } from "./PanelRootDetails.tsx";
 import { CardMore } from "./CardMore.tsx";
-import { exportConversationMarkdown } from "../download.ts";
+import { conversationActions } from "../conversation-actions.ts";
 import { PluginIcon } from "./Plugins.tsx";
 import { fitThinking, modelName, rosterOptions, usableRoster } from "../model-list.ts";
 import { COLOR_IDS, COLORS, parseSprite } from "../../../shared/sprites.ts";
@@ -60,8 +60,6 @@ import {
   archiveAssistant,
   openAssistantPanel,
   openGroupSettings,
-  pickToShare,
-  startShare,
   openMemberPanel,
   openJob,
   openJobs,
@@ -163,11 +161,7 @@ export const Panel = memo(function Panel({ mobile = false, page }: { mobile?: bo
       {!focus && !(page === null && s.panelStack.length > 1) ? <PanelHead className="phead" root={kind === "now" && !member} close={false} title={<span className="t">{kind === "now" && !group && !focus && rootScrolled && selectedAssistant ? <span className="sidebar-head-identity"><Avatar assistantId={selectedAssistant.id} sprite={selectedAssistant.sprite} size={24} />{selectedAssistant.name}</span> : title}</span>}>
         {kind === "now" && !group && !assistantTopic ? <button className="hob-icon-btn" title={t("编辑助手")} onClick={openAssistantPanel}><Icon name="edit" size={17} /></button> : null}
         {kind === "now" && group ? <button className="hob-icon-btn" title={t("编辑群")} onClick={() => openGroupSettings(group.parentId ?? group.id)}><Icon name="edit" size={17} /></button> : null}
-        {kind === "now" && !member && (group || selectedAssistant) ? <CardMore className="hob-icon-btn" size={18} items={[
-          { icon: "share", label: t("分享对话"), run: () => pickToShare() },
-          ...(!group && !assistantTopic && !selectedAssistant!.primary ? [{ icon: "user" as const, label: t("分享助手"), run: () => void startShare() }] : []),
-          { icon: "dl", label: t("导出 Markdown"), run: () => void exportConversationMarkdown(group ? { kind: "group", id: group.id } : { kind: "assistant", id: selectedAssistant!.id, ...(assistantTopic ? { topicId: assistantTopic.id } : {}) }) },
-        ]} /> : null}
+        {!mobile && kind === "now" && !member && (group || selectedAssistant) ? <CardMore className="hob-icon-btn" size={18} items={conversationActions({ g: group, a: selectedAssistant, topic: assistantTopic })} /> : null}
         {kind === "routines" ? <button className="hob-icon-btn" title={t("新建定时任务")} onClick={openNewRoutine}><Icon name="plus" size={17} /></button> : null}
         {panel.kind === "routine" ? <button className="hob-btn hob-btn-primary hob-btn-sm" onClick={() => void runRoutine(panel.id)}>{t("立即运行")}</button> : null}
       </PanelHead> : null}

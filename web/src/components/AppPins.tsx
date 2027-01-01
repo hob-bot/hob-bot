@@ -1,9 +1,9 @@
-// 常用应用：图标加名字的小块，点一下直接打开用；右键或长按出菜单（详情、设为常用）。
+// 常用应用：图标加名字的小块，点一下直接打开用；右键或长按出菜单（启停、设为常用、详情）。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../../shared/i18n.ts";
 import type { AppSummary } from "../../../shared/types.ts";
-import { openApp, setAppPinned, useAppSelect } from "../store.ts";
+import { controlApp, openApp, setAppPinned, useAppSelect } from "../store.ts";
 import { Icon } from "../icons.tsx";
 import { AppIcon } from "./AppIcon.tsx";
 import { useContextBox, useHoldMenu } from "./hold-menu.ts";
@@ -13,16 +13,21 @@ export const pinnedApps = (apps: AppSummary[]): AppSummary[] => apps.filter((app
 
 /** 一个应用的右键 / 长按菜单：handlers 挂在它的按钮上，点击时先问 takeHeld（长按后补的那次点击不算）。 */
 export function useAppMenu(app: AppSummary) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; from?: HTMLElement } | null>(null);
   const box = useContextBox(at, () => setAt(null));
-  const hold = useHoldMenu((x, y) => setAt({ x, y }));
+  const hold = useHoldMenu((x, y, from) => setAt({ x, y, from }));
   const run = (go: () => void) => () => { setAt(null); go(); };
+  const running = app.status === "running";
+  // 缺配置启动不了时进详情，那里能填
+  const control = (action: "start" | "stop" | "restart") => void controlApp(app.id, action).then((result) => { if (!result.ok && result.missing?.length) openApp(app.id, false, true); });
   return {
     ...hold,
     menu: at ? createPortal(
       <div className="amenu" role="menu" aria-label={app.name} ref={box}>
-        <button role="menuitem" onClick={run(() => openApp(app.id, false, true))}>{t("详情")}</button>
-        <button role="menuitem" onClick={run(() => void setAppPinned(app.id, !app.pinnedAt))}>{app.pinnedAt ? t("取消常用") : t("设为常用")}</button>
+        {app.computer?.online === false ? null : <button role="menuitem" onClick={run(() => control(running ? "restart" : "start"))}><Icon name={running ? "retry" : "play"} size={18} />{running ? t("重启") : t("启动")}</button>}
+        {running && app.computer?.online !== false ? <button role="menuitem" onClick={run(() => control("stop"))}><Icon name="stop" size={18} />{t("停止")}</button> : null}
+        <button role="menuitem" onClick={run(() => void setAppPinned(app.id, !app.pinnedAt))}><Icon name="pin" size={18} />{app.pinnedAt ? t("取消常用") : t("设为常用")}</button>
+        <button role="menuitem" onClick={run(() => openApp(app.id, false, true))}><Icon name="info" size={18} />{t("详情")}</button>
       </div>, document.body) : null,
   };
 }

@@ -129,10 +129,10 @@ beforeEach(() => {
 });
 
 describe("右栏与命令面板导出入口", () => {
-  it("右栏在单聊、助手话题、群综合、群话题与手机端都显示导出 Markdown，成员详情页不显示", () => {
+  it("右栏在单聊、助手话题、群综合、群话题都显示导出 Markdown；成员详情页不显示，手机上在对话顶栏的「…」里", () => {
     // 助手主对话（桌面与手机）
     expect(renderToStaticMarkup(<Panel page={null} />)).toContain("<span>导出 Markdown</span>");
-    expect(renderToStaticMarkup(<Panel mobile page={null} />)).toContain("<span>导出 Markdown</span>");
+    expect(renderToStaticMarkup(<Panel mobile page={null} />)).not.toContain("<span>导出 Markdown</span>");
 
     // 助手话题
     state.tsel = "tp-1";

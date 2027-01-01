@@ -541,6 +541,8 @@ export const conversationEn: Record<string, TranslationEntry> = {
   "重新打开失败：{error}": "Couldn't reopen: {error}",
   "主对话": "Main conversation",
   "点击修改话题名": "Click to rename topic",
+  "重命名": "Rename",
+  "云桌面正在使用": "Cloud desktop in use",
   "结论（选填）": "Conclusion (optional)",
   "话题名（选填，不填按第一句话生成）": "Topic name (optional; generated from your first message)",
   "工作目录（选填，创建后不可修改）": "Working directory (optional; can't be changed later)",

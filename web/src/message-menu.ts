@@ -36,7 +36,7 @@ export function actionsFor(kind: string, options?: { hasTurn?: boolean }): Messa
 }
 
 export function menuPosition(bubble: Pick<DOMRect, "top" | "bottom" | "left" | "right">, area: Pick<DOMRect, "top" | "bottom" | "left" | "right">, right: boolean, count: number) {
-  const height = count * 48;
+  const height = count * 44 + 12;
   const available = area.bottom - area.top - height - 32;
   const clipped = bubble.bottom - bubble.top > available || (bubble.bottom > area.bottom && bubble.top < area.top + height + 16);
   const top = clipped ? Math.max(area.top + 8, Math.min(bubble.top, area.bottom - height - 24 - Math.min(available, bubble.bottom - bubble.top))) : bubble.top;

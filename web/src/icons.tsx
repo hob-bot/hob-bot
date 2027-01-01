@@ -70,6 +70,7 @@ const I = {
   textSelect: '<path d="M9 4h6M9 20h6M12 4v16"/><path d="M4 9v6M20 9v6"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 6.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1.5"/>',
   split: '<path d="M4 5h4l8 14h4M4 19h4l8-14h4"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.9h.01"/>',
   retry: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>',
