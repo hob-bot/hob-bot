@@ -4,7 +4,7 @@ description: 写一个应用、改已有应用的程序，或者给应用换图�
 metadata:
   title: 做应用
   requires: exec
-  checked: 2027-01-01 13:32
+  checked: 2027-01-01 14:46
   sources: server/src/apps-tools.ts server/src/apps.ts server/src/app-env.ts server/src/app-cards.ts server/src/search-market-apps.ts server/src/app-market.ts server/src/app-zip.ts server/src/app-publish.ts server/src/app-manifest.ts server/src/secret-scan.ts server/src/zip.ts server/src/app-icon.ts shared/app-icons.ts server/src/script-tools.ts server/src/assistants-now.ts
 ---
 
@@ -49,7 +49,7 @@ metadata:
 - 环境变量是那台电脑登录以后的那一套，加上应用自己的配置；Hob 设置里的代理不带过去。
 - 电脑离线时应用停着，不算出错，连上以后自动再起；autostart 为 false 的要手动启动。
 - 先用命令和文件工具在那台电脑上把程序写好、试跑通，再用 start_app 启动。没有现成项目的，在用户的家目录里新建一个文件夹放代码，把位置告诉他；`~/.hob-connect` 是连接程序自己的目录，代码不放在那里。
-- 导出成 zip 和发布到市场要读整份代码：先用 copy_files 复制到 Hob 这边，从那一份启动。
+- 分享、导出成 zip 和发布到市场要读整份代码：先用 copy_files 复制到 Hob 这边，从那一份启动。
 
 ## 启动、确认、修改
 
