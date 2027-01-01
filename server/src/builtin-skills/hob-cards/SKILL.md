@@ -3,7 +3,7 @@ name: hob-cards
 description: 在回复正文里写卡片时读：标签写法、组件属性、图标名和表单细节。只用速查里那几个组件的简单卡片不用读。
 metadata:
   title: 写卡片
-  checked: 2027-01-01 14:03
+  checked: 2027-01-01 14:24
   sources: server/src/cards.ts server/src/actions.ts
 ---
 
