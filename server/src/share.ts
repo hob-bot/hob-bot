@@ -136,7 +136,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
           const text = parts.map((part) => (part.image ? "[图片]" : part.card ? `[卡片] ${wordsOf(part).trim().replace(/\s+/g, " ")}` : part.text)).join("\n");
           lines.unshift(`#${n} ${parts[0]!.from === "user" ? "用户" : parts[0]!.name ?? "你"}：${text.length > LISTED_CHARS ? `${text.slice(0, LISTED_CHARS)}…` : text}`);
         }
-        return lines.length ? ok(`${lines.join("\n")}\n\n文件、提示和要填密码的卡片不能分享，没有列出来。`) : fail("这里没有能分享的消息。");
+        return lines.length ? ok(`${lines.join("\n")}\n\n编号只用来选消息，用户那边看不到。文件、提示和要填密码的卡片不能分享，没有列出来。`) : fail("这里没有能分享的消息。");
       }
       const title = params.title?.trim(), picked = parseRange(params.messages);
       if (!title) return fail("缺 title：给这个网页起个标题。");
@@ -170,10 +170,10 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
           t("共 {n} 条消息。", { n: messages.length }),
           ...(hidden.length ? [t("已隐去：{list}", { list: hidden.join(t("、")) })] : []),
           ...(kept.length ? [t("仍包含：{list}", { list: kept.join(t("、")) })] : []),
-          reach === "none" ? t("未开启远程访问，没有链接。请在 Hob 网页中保存网页文件后发送。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: days }),
+          reach === "none" ? t("未开启远程访问，没有链接。请在 Hob 网页中保存图片后发送。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: days }),
           ...(reach === "local" ? [t("该链接仅限同一网络内打开。")] : []),
         ].join("\n"),
-        options: [{ key: "A", label: reach === "none" ? t("生成网页文件") : t("分享") }, { key: "B", label: t("不分享") }],
+        options: [{ key: "A", label: reach === "none" ? t("保存为图片") : t("分享") }, { key: "B", label: t("不分享") }],
         source: "router",
         status: "pending",
         createdAt: new Date().toISOString(),
@@ -237,7 +237,7 @@ export async function answerShare(runtime: HobRuntime, approval: Approval, key: 
   const { store } = runtime, snapshot = store.share(approval.id), share = approval.share!;
   if (key !== "B" && !snapshot) return { status: 410, body: { error: t("分享的内容已不存在，请重新准备。") } };
   const secret = randomBytes(16).toString("base64url");
-  // C 是网页上「保存网页文件」：文件由网页自己生成，这里只记下来
+  // C 是网页上「保存图片」：图片由网页自己生成，这里只记下来
   const link = key === "A" ? runtime.channels.shareUrl(`${approval.id}.${secret}`) : undefined, url = link?.url;
   const answeredAt = new Date().toISOString();
   if (url) store.saveShare(approval.assistantId, { ...snapshot!, secret, until: new Date(Date.parse(answeredAt) + share.days * 86400000).toISOString() });
@@ -249,7 +249,7 @@ export async function answerShare(runtime: HobRuntime, approval: Approval, key: 
   runtime.bus.emit({ type: "approval", approval: answered });
   const reply = key === "B" ? `用户没有分享「${share.title}」，没有生成链接。`
     : url ? `用户分享了「${share.title}」。链接：${url}（${share.days} 天后失效；网页的卡片上可以复制和收回${link!.local ? "；这是内网地址，只有同一个网络里的人能打开，开启远程访问以后再分享就能在外面打开" : ""}）`
-    : `用户把「${share.title}」存成了网页文件。${share.reach ? "这台 Hob 没有开启远程访问，开启以后再分享，外面的人就能用链接打开。" : ""}`;
+    : `用户把「${share.title}」存成了图片，没有链接。${share.reach ? "这台 Hob 没有开启远程访问，开启以后再分享，外面的人就能用链接打开。" : ""}`;
   await deliverApprovalAnswer(runtime, approval, answered, reply, delegationId ? { delegationId } : {});
   return { status: 200, body: { approval: answered } };
 }

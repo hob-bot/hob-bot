@@ -7,8 +7,8 @@ import type { AppSummary, Approval, SharedConversation, SharedItem } from "../..
 import { splitTables } from "../markdown.ts";
 import { Icon } from "../icons.tsx";
 import { appUrl } from "../base-url.ts";
-import { saveWebPage } from "../save-web-page.ts";
-import { answer, loadShare, revokeShare } from "../store.ts";
+import { savePicture } from "../save-picture.ts";
+import { answer, loadShare, revokeShare, setNotice } from "../store.ts";
 import { copyText } from "../clipboard.ts";
 import { Avatar } from "../sprites.tsx";
 import { AppIcon } from "./AppIcon.tsx";
@@ -91,11 +91,11 @@ export function ShareCard({ approval, fresh }: { approval: Approval; fresh: bool
   const live = done && !expired;
   const copy = async () => { setCopied(await copyText(share.url!)); window.setTimeout(() => setCopied(false), 2000); };
   const load = async () => { const value = whole ?? ((share.count ?? 0) > share.messages.length ? await loadShare(approval.id) : share); if (value) flushSync(() => setWhole(value)); return value; };
-  const download = async () => { const value = await load(); if (value) await saveWebPage(value.title, page.current!); return Boolean(value); };
+  const download = async () => { const value = await load(); return Boolean(value) && await savePicture(value!.title, page.current!).catch(() => { setNotice(t("图片生成失败")); return false; }); };
   const save = () => void download().then((saved) => { if (saved && pending) void answer(approval.id, { key: share.reach === "none" ? "A" : "C" }); });
   const nearby = share.reach === "local" ? t("该链接仅限同一网络内打开。") : "";
-  const [state, note] = pending ? [share.hidden.length ? t("已隐去{list}。", { list: list(share.hidden) }) : "", share.reach === "none" ? t("未开启远程访问，将保存为网页文件，可直接发送给他人。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days }) + nearby]
-    : live ? (share.file ? [t("已保存为网页文件"), t("发送该文件即可分享。")] : [t("已分享"), t("{date}前，获得链接的人都可以查看。", { date: until.toLocaleDateString(currentLocale(), { month: "long", day: "numeric" }) }) + nearby])
+  const [state, note] = pending ? [share.hidden.length ? t("已隐去{list}。", { list: list(share.hidden) }) : "", share.reach === "none" ? t("未开启远程访问，将保存为图片，可直接发送给他人。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days }) + nearby]
+    : live ? (share.file ? [t("已保存为图片"), t("发送该图片即可分享。")] : [t("已分享"), t("{date}前，获得链接的人都可以查看。", { date: until.toLocaleDateString(currentLocale(), { month: "long", day: "numeric" }) }) + nearby])
     : share.revoked ? [t("已收回"), t("链接已不能打开。")] : expired ? [t("已到期"), t("链接已不能打开。")] : [t("未分享"), t("没有生成链接。")];
   const saveButton = (main: boolean, label: string) => <button className={`hob-btn${main ? " hob-btn-primary" : ""}`} onClick={save}>{label}</button>;
   return (
@@ -107,7 +107,7 @@ export function ShareCard({ approval, fresh }: { approval: Approval; fresh: bool
       {pending && share.kept?.length ? <div className="qhandoff-screen">{t("仍包含{list}。", { list: list(share.kept) })}</div> : null}
       <div className="qhandoff-screen">{note}</div>
       {pending ? <div className="share-acts">
-        {share.reach ? saveButton(share.reach === "none", t("保存网页文件")) : null}
+        {saveButton(share.reach === "none", t("保存图片"))}
         {share.reach !== "none" ? <button className="hob-btn hob-btn-primary" onClick={() => void answer(approval.id, { key: "A" })}>{t("分享")}</button> : null}
       </div> : live ? <div className="share-acts">
         {share.file ? saveButton(false, t("再次保存")) : <>

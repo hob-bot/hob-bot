@@ -2014,7 +2014,7 @@ export interface ShareApproval extends SharedConversation {
   kept?: string[];
   /** 链接在哪能打开：不填是哪里都能；local 只有同一个网络里能；none 是 Hob 只有本机地址，给不了链接 */
   reach?: "local" | "none";
-  /** 用户选了存成网页文件，没有链接 */
+  /** 用户选了存成图片，没有链接 */
   file?: true;
   /** 链接几天后失效 */
   days: number;
