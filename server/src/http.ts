@@ -37,7 +37,7 @@ import type {
   UsagePricePatch,
   UsageRange,
 } from "../../shared/types.ts";
-import { openShare, ownShare, receiveShared, revokeShare, SHARE_PATH, shareImage, sharePack } from "./share.ts";
+import { openShare, ownShare, previewConversation, receiveShared, shareConversation, type ConversationPick, revokeShare, SHARE_PATH, shareImage, sharePack } from "./share.ts";
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { connectProvider } from "./provider-connect.ts";
@@ -3357,6 +3357,13 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   const sharedPack = (pack: ReturnType<typeof sharePack>) => pack
     ? new Response(pack.zip as unknown as BodyInit, { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${pack.name}.zip`)}`, "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "cache-control": "no-store" } })
     : Response.json({ error: t("此链接已失效。") }, { status: 404 });
+  // 在网页上勾选消息分享：先看样子，看过再生成链接
+  const pickOf = async (c: Context): Promise<ConversationPick> => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>, text = (key: string) => (typeof body[key] === "string" && body[key] ? { [key]: body[key] as string } : {});
+    return { assistantId: "", ...text("assistantId"), ...text("topicId"), ...text("groupId"), ...text("title"), ids: Array.isArray(body.ids) ? body.ids.filter((one): one is string => typeof one === "string") : [] };
+  };
+  app.post("/api/share-conversation/preview", async (c) => { try { return c.json(previewConversation(runtime, await pickOf(c))); } catch (error) { return c.json({ error: userError(error instanceof Error ? error.message : String(error)) }, 400); } });
+  app.post("/api/share-conversation", async (c) => { try { return c.json({ approval: await shareConversation(runtime, await pickOf(c)) }); } catch (error) { return c.json({ error: userError(error instanceof Error ? error.message : String(error)) }, 400); } });
   app.get(`${SHARE_PATH}:token/pack`, (c) => sharedPack(sharePack(runtime, { token: c.req.param("token") })));
   app.get("/api/approvals/:id/share/pack", (c) => sharedPack(sharePack(runtime, { id: c.req.param("id") })));
   app.get(`${SHARE_PATH}:token`, (c) => sharedPage(c, openShare(runtime, c.req.param("token"))));

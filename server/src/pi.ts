@@ -280,7 +280,7 @@ const TURN_DISPATCH_TOOLS = new Set([
 ]);
 const TURN_META_TOOLS = new Set([
   ...TURN_DISPATCH_TOOLS,
-  "stop_job", "check_job", "ask_user", "share_conversation", "share_assistant", "share_app", "send_file", "send_to_channel", "react", "login",
+  "stop_job", "check_job", "ask_user", "share_assistant", "share_app", "send_file", "send_to_channel", "react", "login",
   "fill_new_password", "close_topic", "update_todos", "set_rule", "remove_rule", "create_routine",
   "update_routine", "delete_routine", "show_webhook", "create_webhook", "update_webhook", "delete_webhook", "save_skill", "delete_skill", "review_job", "show_assistant",
   "show_group", "create_assistant", "update_assistant", "create_group", "update_group", "manage_topic",

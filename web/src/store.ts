@@ -391,6 +391,7 @@ export interface State {
   mobile: MobilePage;
   mtab: MobileTab; // mobile 是 list 时显示哪一页
   sheet: boolean; // 手机上右栏内容的全屏页
+  sharePick: { key: string; ids: string[] } | null; // 正在勾选要分享的消息：哪段对话、勾了哪几条
   menu: { id: string; x: number; y: number } | null; // 助手右键 / 长按菜单（视口坐标）
   tick: number; // 定时刷新“进行中 · N 分钟”
   update: UpdateCheck | null; // 服务端 npm 版本检查结果
@@ -694,6 +695,7 @@ function initial(): State {
     mobile: initialTab() ? "list" : "chat",
     mtab: initialTab() ?? "feed",
     sheet: false,
+    sharePick: null,
     menu: null,
     tick: 0,
     update: null,
@@ -3809,9 +3811,29 @@ export async function stopAssistant(id: string) {
 /* ---------------- 审批 / 草稿 ---------------- */
 
 /** 点了「分享」：就是替用户说一句，眼前这个助手挑内容、隐去个人信息，准备好了在对话里发确认卡。 */
-export async function startShare(what: "conversation" | "assistant") {
+export async function startShare() {
   set({ sheet: false });
-  await send(what === "assistant" ? t("把这个助手分享给别人使用。") : t("把这段对话做成可以分享的网页。"));
+  await send(t("把这个助手分享给别人使用。"));
+}
+
+const talkKey = (s: State) => (s.gsel ? `group:${s.gsel}` : assistantSessionKey(s.sel ?? "", s.tsel));
+/** 正在这段对话里勾选要分享的消息时，勾了哪几条；换到别的对话就不算了。 */
+export const sharePicked = (s: State): string[] | null => (s.sharePick?.key === talkKey(s) ? s.sharePick.ids : null);
+
+/** 分享对话：先勾选，再看预览。从某条消息上点的，先勾上它。 */
+export function pickToShare(itemId?: string) {
+  set((s) => ({ sheet: false, sharePick: { key: talkKey(s), ids: itemId ? [itemId] : [] } }));
+}
+export function togglePick(itemId: string) {
+  set((s) => (s.sharePick ? { sharePick: { ...s.sharePick, ids: s.sharePick.ids.includes(itemId) ? s.sharePick.ids.filter((id) => id !== itemId) : [...s.sharePick.ids, itemId] } } : {}));
+}
+export const stopPicking = () => set({ sharePick: null });
+const sharePickBody = (s: State, title?: string) => ({ ...(s.gsel ? { groupId: s.gsel } : { assistantId: s.sel!, ...(s.tsel ? { topicId: s.tsel } : {}) }), ids: sharePicked(s) ?? [], ...(title ? { title } : {}) });
+export const previewPicked = () => api.previewConversation(sharePickBody(state));
+/** 生成链接；成了对话里会多一张卡，滚到最下面就看得到。 */
+export async function sharePickedMessages(title: string) {
+  const { approval } = await api.shareConversation(sharePickBody(state, title));
+  set((s) => ({ sharePick: null, nonce: s.nonce + 1, approvals: { ...s.approvals, [approval.id]: approval } }));
 }
 
 /** 在应用页点「分享」：回到做这个应用的助手那里，由它准备。 */

@@ -1076,9 +1076,9 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
 - **参数**：`theme=light|dark`、`lang=zh|en`，不写就跟系统。
 - **告诉外面的事**：内容高度变了 `{ type: "size", height }`，卡交了或失效了 `{ type: "done", state: "submitted" | "expired" }`。嵌在网页里走 `postMessage`（多带 `source: "hob-card"`），iOS 走 `webkit.messageHandlers.hobCard`。
 
-### 分享会话和助手（`server/src/share.ts`、`share-assistant.ts`、`web/share.html`）
+### 分享会话、助手和应用（`server/src/share.ts`、`share-assistant.ts`、`share-app.ts`、`web/share.html`）
 
-网页上的「分享」只是替用户说一句话，挑内容和隐去信息由眼前的助手用 `share_conversation` 做：先列出带编号的消息，再交编号、标题和要隐去的原文。文字一律从原消息里取，助手改不了；隐去的原文在选中的消息里找不到就报错。含密钥、密码库里的密码就不出卡，其余查得到的个人信息（手机号、邮箱、证件号、内网地址）写在卡上由用户决定。
+分享对话是纯页面功能：用户勾选消息（`State.sharePick`），`POST /api/share-conversation/preview` 返回别人会看到的样子，`POST /api/share-conversation` 生成链接，并在对话里留一张已分享的卡（`Approval.share`，用来复制和收回）；内容原样给出去，不经过助手，也不叫醒它。助手和应用由助手准备：交介绍和要隐去的原文，隐去的原文找不到就报错，含密钥、密码库里的密码就不出卡，其余查得到的个人信息写在卡上由用户决定。
 
 - **存**：内容单独存一份在 `assistants/<id>/shares.json`，`Approval.share` 只带开头几条给缩略图用，完整的从 `GET /api/approvals/:id/share` 取。图片存的是路径，给出去时换成编号。
 - **看**：用户点了分享才生成 16 字节的随机串，地址是 `/share.html?id=<审批 id>.<随机串>`，多用户时再带 `&u=<用户 id>`；标题不进地址。`GET /api/shares/*` 不看登录，到期、收回、对话或助手已删除的都是 404，响应带 `noindex`。

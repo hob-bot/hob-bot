@@ -1965,7 +1965,7 @@ export interface Approval {
   agentAsk?: true; // 电脑上的编程助手发起的批准卡：只能由用户答复，助手不能代答
   desktopScreenDelete?: DesktopScreenDeleteApproval; // 删除长期云桌面屏幕确认卡：选 A 确认删除，选 B 保留
   browserUi?: BrowserNativeUiApproval; // 浏览器原生界面批准卡（FedCM / 权限 / HTTP 认证）
-  share?: ShareApproval; // 分享会话的确认卡：助手挑好、隐去敏感内容的副本，用户点了分享才生成链接
+  share?: ShareApproval; // 分享卡。助手、应用：用户点了分享才生成链接；对话：用户在页面上分享好以后留下的
   browserHandoff?: BrowserHandoffApproval; // 通用「在浏览器打开」交接卡（过验证、选账号、点允许、确认付款页、原生弹窗自处理等）
   createdAt: Iso;
   answeredAt?: Iso;
@@ -2010,6 +2010,9 @@ export interface SharedItem {
   parts: { kind: "rules" | "skill" | "routine" | "plugin" | "config" | "data"; names: string[]; schedules?: string[] }[];
 }
 
+/** POST /api/share-conversation/preview：还没给出去的样子。 */
+export interface ConversationPreview { share: SharedConversation; reach?: "local" | "none" }
+
 export interface ShareApproval extends SharedConversation {
   /** 一共几条；messages 只带开头几条给卡片上的缩略图用，完整的从 GET /api/approvals/:id/share 取 */
   count?: number;
@@ -2019,7 +2022,7 @@ export interface ShareApproval extends SharedConversation {
   kept?: string[];
   /** 链接在哪能打开：不填是哪里都能；local 只有同一个网络里能；none 是 Hob 只有本机地址，给不了链接 */
   reach?: "local" | "none";
-  /** 用户选了存成图片，没有链接 */
+  /** 用户选了存成文件，没有链接 */
   file?: true;
   /** 链接几天后失效 */
   days: number;

@@ -62,6 +62,9 @@ import {
   switchLoginSelf,
   toggleStar,
   useAppSelect,
+  pickToShare,
+  sharePicked,
+  togglePick,
 } from "../store.ts";
 import { sendName, fmtDuration, fmtElapsed, fmtList, fmtWhen, isToday, needDivider } from "../util.ts";
 import { jobReason, jobRoundView } from "../steps.ts";
@@ -215,6 +218,7 @@ const Tools = memo(function Tools({
       >
         <Icon name={copied ? "check" : "copy"} size={16} />{menu ? t("复制") : null}
       </button>
+      <button title={t("分享")} aria-label={t("分享")} onClick={() => { pickToShare(itemId); close?.(); }}><Icon name="share" size={16} />{menu ? t("分享") : null}</button>
       {onOpenTurn ? (
         <button
           title={t("查看过程")}
@@ -303,6 +307,7 @@ function MessagePopup({ popup, close, selectText, closing }: { popup: Popup; clo
     if (action === "reply") { setQuote({ itemId: popup.item.id, text: plain(popup.text).slice(0, 60) }); focusComposer(); close(); }
     if (action === "copy") void copyText(popup.text).then((ok) => { if (!ok) setNotice(t("复制失败：浏览器不允许写入剪贴板")); close(); });
     if (action === "star") { void toggleStar(conversation, popup.item.id); close(); }
+    if (action === "share") { pickToShare(popup.item.id); close(); }
     if (action === "select") selectText();
     if (action === "job" && popup.item.kind === "job") { openJob(popup.item.jobId); close(); }
     if (action === "turn" && assistantId) {
@@ -316,8 +321,8 @@ function MessagePopup({ popup, close, selectText, closing }: { popup: Popup; clo
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close();
   }}>
     {actions.map((action) => <button key={action} onClick={() => run(action)}>
-      <span>{action === "reply" ? t("回复") : action === "copy" ? t("复制") : action === "select" ? t("选择文字") : action === "star" ? (starred ? t("取消收藏") : tIn("消息", "收藏")) : action === "turn" ? t("查看过程") : t("查看任务详情")}</span>
-      <Icon name={action === "reply" ? "reply" : action === "copy" ? "copy" : action === "select" ? "textSelect" : action === "star" ? (starred ? "starFilled" : "star") : action === "turn" ? "tasks" : "chev"} size={17} />
+      <span>{action === "reply" ? t("回复") : action === "copy" ? t("复制") : action === "select" ? t("选择文字") : action === "star" ? (starred ? t("取消收藏") : tIn("消息", "收藏")) : action === "share" ? t("分享") : action === "turn" ? t("查看过程") : t("查看任务详情")}</span>
+      <Icon name={action === "reply" ? "reply" : action === "copy" ? "copy" : action === "select" ? "textSelect" : action === "star" ? (starred ? "starFilled" : "star") : action === "share" ? "share" : action === "turn" ? "tasks" : "chev"} size={17} />
     </button>)}
   </div>, document.body);
 }
@@ -1461,6 +1466,22 @@ const ItemView = memo(function ItemView({
   return <FileAttachment path={item.path} name={item.name} meta={item.meta} fresh={fresh} itemId={item.id} />;
 });
 
+const SHARABLE = new Set(["user", "assistant", "card", "job", "question", "delegation"]);
+/** 勾选要分享的消息时，每条前面有个圈，点哪条都是勾选；里面的按钮和链接这时不动。 */
+function Pickable({ item, children }: { item: Item | GroupItem; children: ReactNode }) {
+  const on = useAppSelect((s) => sharePicked(s)?.includes(item.id));
+  const isShare = useAppSelect((s) => item.kind === "question" && Boolean(s.approvals[item.approvalId]?.share));
+  if (on === undefined) return children;
+  if (isShare || !SHARABLE.has(item.kind) && !(item.kind === "image" && item.status === "done")) return <div className="share-pick off" inert>{children}</div>;
+  const toggle = () => togglePick(item.id);
+  return (
+    <div className="share-pick" role="checkbox" aria-checked={on} tabIndex={0} onClick={toggle} onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); toggle(); } }}>
+      <span className="share-pick-dot">{on ? <Icon name="check" size={13} /> : null}</span>
+      <div className="share-pick-body" inert>{children}</div>
+    </div>
+  );
+}
+
 const GestureCard = memo(function GestureCard({ item, touch, onTouchStartItem, children }: { item: Item; touch: boolean; onTouchStartItem?: (item: Item | GroupItem, event: React.PointerEvent) => void; children: ReactNode }) {
   if (!touch || !["job", "question", "image", "file"].includes(item.kind)) return children;
   return <div className="message-row message-card-gesture" data-item-id={item.id} onPointerDown={onTouchStartItem ? (event) => onTouchStartItem(item, event) : undefined} onContextMenu={(event) => event.preventDefault()}>{children}</div>;
@@ -1738,7 +1759,7 @@ export const ItemList = memo(function ItemList({
           ) : opensGroup(prev, item) ? (
             <div className="g" />
           ) : null}
-          <GestureCard item={item} touch={touch} onTouchStartItem={onTouchStartItem}>
+          <Pickable item={item}><GestureCard item={item} touch={touch} onTouchStartItem={onTouchStartItem}>
             <ItemView
               item={item}
               join={isTask(item) ? joinOf(prev, item, next) : undefined}
@@ -1752,7 +1773,7 @@ export const ItemList = memo(function ItemList({
               onTouchStartItem={onTouchStartItem}
               forwarded={item.kind === "user" ? item.forwardedFrom : undefined}
             />
-          </GestureCard>
+          </GestureCard></Pickable>
         </>
       ),
     });
@@ -1828,7 +1849,7 @@ export const GroupItemList = memo(function GroupItemList({
           <>
             {firstDiv}
             {divider}
-            <GestureCard item={item} touch={touch} onTouchStartItem={onTouchStartItem}>
+            <Pickable item={item}><GestureCard item={item} touch={touch} onTouchStartItem={onTouchStartItem}>
               <ItemView
                 item={item}
                 fresh={fresh}
@@ -1842,7 +1863,7 @@ export const GroupItemList = memo(function GroupItemList({
                 quoteSenderName={quoteNames.get(item.id)}
                 forwarded={item.forwardedFrom}
               />
-            </GestureCard>
+            </GestureCard></Pickable>
           </>
         ),
       });
@@ -1873,7 +1894,7 @@ export const GroupItemList = memo(function GroupItemList({
               {run.map((entry, at) => {
                 const swiping = swipe?.id === entry.id;
                 return (
-                  <GestureCard key={entry.id} item={entry} touch={touch} onTouchStartItem={onTouchStartItem}>
+                  <Pickable key={entry.id} item={entry}><GestureCard item={entry} touch={touch} onTouchStartItem={onTouchStartItem}>
                     <ItemView
                       item={entry}
                       join={isTask(entry) ? joinOf(run[at - 1], entry, run[at + 1]) : undefined}
@@ -1887,7 +1908,7 @@ export const GroupItemList = memo(function GroupItemList({
                       mentions={names}
                       quoteSenderName={quoteNames.get(entry.id)}
                     />
-                  </GestureCard>
+                  </GestureCard></Pickable>
                 );
               })}
             </div>

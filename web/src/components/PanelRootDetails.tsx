@@ -14,7 +14,7 @@ import { jobStatusIcon } from "./status-meta.tsx";
 import { DetailRow } from "./DetailRow.tsx";
 import { appsInPlace, AssistantApps } from "./Apps.tsx";
 import { groupSidebarFiles, routineSummary, sidebarInfoValues } from "../sidebar-data.ts";
-import { assistantSessionKey, ensureFeedWatch, focusComposer, jumpToJob, loadAssistantSkills, loadAssistantTopicConfig, loadGroupProfile, loadSidebarCollections, loadSidebarFiles, loadSidebarJobs, openFilePreview, openKnowledge, openPlugins, openSidebarPage, startShare, useApp } from "../store.ts";
+import { assistantSessionKey, ensureFeedWatch, focusComposer, jumpToJob, loadAssistantSkills, loadAssistantTopicConfig, loadGroupProfile, loadSidebarCollections, loadSidebarFiles, loadSidebarJobs, openFilePreview, openKnowledge, openPlugins, openSidebarPage, pickToShare, startShare, useApp } from "../store.ts";
 import { exportConversationMarkdown } from "../download.ts";
 import { getSidebarTab, setSidebarTab, type SidebarTab } from "../ui-state.ts";
 import { fmtBytes, fmtDuration, fmtElapsed, fmtWhen } from "../util.ts";
@@ -118,8 +118,8 @@ export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow
       {modelsRow}
       {channelRow}
       {replyModeRow}
-      {exportable ? <button type="button" onClick={() => void startShare("conversation")}><Icon name="share" size={15} /><span>{t("分享对话")}</span><b>›</b></button> : null}
-      {exportable && a && !a.primary && !groupId && !isAssistantTopic ? <button type="button" onClick={() => void startShare("assistant")}><Icon name="share" size={15} /><span>{t("分享助手")}</span><b>›</b></button> : null}
+      {exportable ? <button type="button" onClick={() => pickToShare()}><Icon name="share" size={15} /><span>{t("分享对话")}</span><b>›</b></button> : null}
+      {exportable && a && !a.primary && !groupId && !isAssistantTopic ? <button type="button" onClick={() => void startShare()}><Icon name="share" size={15} /><span>{t("分享助手")}</span><b>›</b></button> : null}
       {exportable ? (
         <button
           type="button"

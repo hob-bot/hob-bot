@@ -1,4 +1,5 @@
 // 真实客户端：REST 路由见 docs/architecture.md，事件契约见 shared/types.ts。
+import type { ConversationPreview } from "../../shared/types.ts";
 import type { MultiUserPatch, MultiUserView } from "../../shared/accounts.ts";
 import type { AdoptedFolders, CodingAgentAccess, ComputerAgent, ComputerPairing, ComputersView, ComputerView } from "../../shared/computers.ts";
 import type { Me } from "../../shared/accounts.ts";
@@ -312,6 +313,7 @@ export interface EventHandlers {
 }
 
 /** 动态里的一条：哪个助手发的、正文，可以带一个链接块或一张图；unread 是用户还没看过。 */
+export interface SharePickBody { title?: string; assistantId?: string; topicId?: string; groupId?: string; ids: string[] }
 export type { FeedPost, FeedWatchView } from "../../shared/types.ts";
 
 export interface HobApi {
@@ -601,6 +603,9 @@ export interface HobApi {
   /** 收回分享：链接马上打不开 */
   /** 分享的助手打成的 zip */
   sharePack(approvalId: string): Promise<Blob>;
+  /** 勾选消息分享：先看样子，看过再生成链接 */
+  previewConversation(body: SharePickBody): Promise<ConversationPreview>;
+  shareConversation(body: SharePickBody): Promise<{ approval: Approval }>;
   /** 添加别人分享的助手：主对话里出一张草稿卡 */
   receiveShare(from: string): Promise<void>;
   revokeShare(approvalId: string): Promise<{ approval: Approval }>;
@@ -1136,6 +1141,8 @@ export const realApi: HobApi = {
   answerApproval: (approvalId, answer) =>
     req<{ ok?: boolean; approval?: Approval; message?: string } | void>(`api/approvals/${encodeURIComponent(approvalId)}`, json(answer)),
   share: (approvalId) => req<SharedConversation>(`api/approvals/${encodeURIComponent(approvalId)}/share`),
+  previewConversation: (body) => req<ConversationPreview>("api/share-conversation/preview", json(body)),
+  shareConversation: (body) => req<{ approval: Approval }>("api/share-conversation", json(body)),
   sharePack: async (approvalId) => {
     const response = await fetch(appUrl(`api/approvals/${encodeURIComponent(approvalId)}/share/pack`), { credentials: "same-origin" });
     if (!response.ok) throw new ApiError(response.status, t("导出失败"));

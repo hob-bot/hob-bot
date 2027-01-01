@@ -64,7 +64,9 @@ import {
   useAppSelect,
   type ScrollTarget,
   type State,
+  sharePicked,
 } from "../store.ts";
+import { SharePickBar } from "./Share.tsx";
 import { flashItem, useLeave } from "../motion.ts";
 import { isStreamingTail } from "../merge.ts";
 import { afterScroll, centerScrollTop, expectAfterResize, STICK_GAP } from "../stick.ts";
@@ -892,6 +894,7 @@ function useConversationView() {
 }
 
 export const Chat = memo(function Chat({ covered = false }: { covered?: boolean }) {
+  const picking = useAppSelect((s) => sharePicked(s) !== null);
   const view = useConversationView();
   const { g, a, topic, parent, isNewTopic, sessionKey, targetKey, items, loaded, loading, error, hasMoreAfter, empty, busy, thinking, gen, scrollTarget, sel, tsel } = view;
   const { sideCollapsed, collapsed } = useAppSelect((s) => ({ sideCollapsed: sideHiddenOf(s), collapsed: s.collapsed }), shallow);
@@ -946,7 +949,7 @@ export const Chat = memo(function Chat({ covered = false }: { covered?: boolean 
         think={think}
         stick={stick}
       />
-      {g?.closedAt || topic?.closedAt ? <ClosedTopic g={(g ?? topic)!} /> : <Composer todos={g ? g.todos : isNewTopic ? undefined : topic ? topic.todos : a?.todos} jobs={isNewTopic ? EMPTY_RUNNING_JOBS : undefined} />}
+      {g?.closedAt || topic?.closedAt ? <ClosedTopic g={(g ?? topic)!} /> : picking ? <SharePickBar /> : <Composer todos={g ? g.todos : isNewTopic ? undefined : topic ? topic.todos : a?.todos} jobs={isNewTopic ? EMPTY_RUNNING_JOBS : undefined} />}
     </main>
   );
 });
@@ -1262,6 +1265,7 @@ export const Composer = memo(function Composer({ variant = "desktop", todos, job
 
 /** 手机的「对话」标签。 */
 export const ChatPage = memo(function ChatPage() {
+  const picking = useAppSelect((s) => sharePicked(s) !== null);
   const view = useConversationView();
   const { g, a, topic, parent, isNewTopic, sessionKey, targetKey, items, loaded, loading, error, hasMoreAfter, empty, busy, thinking, gen, scrollTarget, sel, tsel } = view;
   const think = useLeave(thinking, 180);
@@ -1311,7 +1315,7 @@ export const ChatPage = memo(function ChatPage() {
         think={think}
         stick={stick}
       />
-      {g?.closedAt || topic?.closedAt ? <ClosedTopic g={(g ?? topic)!} /> : <Composer variant="mobile" todos={g ? g.todos : isNewTopic ? undefined : topic ? topic.todos : a?.todos} jobs={isNewTopic ? EMPTY_RUNNING_JOBS : undefined} />}
+      {g?.closedAt || topic?.closedAt ? <ClosedTopic g={(g ?? topic)!} /> : picking ? <SharePickBar mobile /> : <Composer variant="mobile" todos={g ? g.todos : isNewTopic ? undefined : topic ? topic.todos : a?.todos} jobs={isNewTopic ? EMPTY_RUNNING_JOBS : undefined} />}
     </>
   );
 });

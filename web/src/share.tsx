@@ -22,7 +22,7 @@ const home = params.get("u") ? `u/${encodeURIComponent(params.get("u")!)}/` : ""
 async function load(): Promise<SharedConversation> {
   const demo = params.get("mock");
   if (demo === "assistant" || demo === "app") return { title: "", at: "", messages: [], item: (await import("./mock.ts")).sharedItemDemo(demo) };
-  if (params.has("mock")) return (await (await import("./mock.ts")).createMock("share").bootstrap()).approvals.find((approval) => approval.share)!.share!;
+  if (params.has("mock")) return (await (await import("./mock.ts")).createMock("share-done").bootstrap()).approvals.find((approval) => approval.share)!.share!;
   return req<SharedConversation>(`${home}api/shares/${encodeURIComponent(params.get("id") ?? "")}`);
 }
 

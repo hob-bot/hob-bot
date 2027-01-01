@@ -1,4 +1,5 @@
-// 分享会话、助手和应用：助手挑内容、写清哪些要隐去，程序从原文取字、替换、查密钥，用户在卡上点了才有链接。
+// 分享会话是纯页面功能：用户勾选哪几条就分享哪几条，原样给出去，助手不参与。
+// 分享助手和应用由助手准备：写介绍、写清哪些要隐去，用户在卡上点了才有链接。
 // 内容单独存一份（shares.json），以后原对话再变，分享出去的不变；收回就删掉。
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { Type } from "typebox";
 import { itemsToExportMessages, type ExportItemContext } from "../../shared/export-markdown.ts";
 import { t } from "../../shared/i18n.ts";
 import { redactWebhookSecrets } from "../../shared/redact.ts";
-import type { Approval, ApprovalOption, GroupItem, Item, Place, SharedConversation, SharedItem, SharedMessage } from "../../shared/types.ts";
+import type { Approval, ApprovalOption, GroupItem, Item, Place, ConversationPreview, SharedConversation, SharedItem, SharedMessage } from "../../shared/types.ts";
 import { deliverApprovalAnswer, resumeApprovalDelegation } from "./approval-answer.ts";
 import { needsLogin } from "./card-page.ts";
 import { collectStoredDesktopProxySecrets, redactDesktopProxySecrets } from "./desktop-proxy.ts";
@@ -40,7 +41,7 @@ export interface ShareSnapshot extends Omit<SharedConversation, "item"> {
 }
 
 const MAX_BYTES = 20 * 1024 * 1024;
-const DAYS = 30, LISTED = 40, LISTED_CHARS = 300;
+const DAYS = 30;
 /** 隐去的地方画成一条黑块，哪种语言都看得懂。 */
 const BAR = "███";
 
@@ -87,27 +88,17 @@ function messagesOf(runtime: HobRuntime, item: Item | GroupItem): SharedMessage[
   return itemsToExportMessages([item], context).filter(({ text }) => text.trim()).map(({ text }) => ({ ...who, text }));
 }
 
-/** 「12-18, 20」→ 每一个编号；写得不对的返回 undefined。 */
-function parseRange(range: string): number[] | undefined {
-  const picked = new Set<number>();
-  for (const part of range.split(/[,，\s]+/).filter(Boolean)) {
-    const [, from, to = from] = /^#?(\d+)(?:-#?(\d+))?$/.exec(part) ?? [];
-    if (!from || Number(to) < Number(from) || Number(to) - Number(from) > 500) return undefined;
-    for (let n = Number(from); n <= Number(to!); n++) picked.add(n);
-  }
-  return picked.size ? [...picked].sort((a, b) => a - b) : undefined;
-}
-
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const PERSONAL: [RegExp, () => string][] = [
+  [EMAIL_RE, () => t("邮箱")],
+  [/(?<![\d.])(?:1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}|\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11})(?![\d.])/, () => t("手机号")],
+  [/(?<![\d.])\d{15,19}[\dXx]?(?![\d.])/, () => t("证件号或卡号")],
+  [PRIVATE_IP_RE, () => t("内网地址")],
+  [new RegExp(escapeRe(homedir())), () => t("本机路径")],
+];
 /** 还留在里面的个人信息：哪一种写在卡上，由用户决定要不要这样分享；原文告诉助手，它漏了可以补。 */
-function personalInfo(text: string): { kind: string; text: string }[] {
-  const kinds: [RegExp, string][] = [
-    [EMAIL_RE, t("邮箱")],
-    [/(?<![\d.])(?:1[3-9]\d{9}|\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11})(?![\d.])/, t("手机号")],
-    [/(?<![\d.])\d{15,19}[\dXx]?(?![\d.])/, t("证件号或卡号")],
-    [PRIVATE_IP_RE, t("内网地址")],
-  ];
-  return [...kinds.flatMap(([pattern, kind]) => { const found = pattern.exec(text)?.[0]; return found ? [{ kind, text: found }] : []; }), ...(text.includes(homedir()) ? [{ kind: t("本机路径"), text: homedir() }] : [])];
-}
+const personalInfo = (text: string): { kind: string; text: string }[] =>
+  PERSONAL.flatMap(([pattern, kind]) => { const found = pattern.exec(text)?.[0]; return found ? [{ kind: kind(), text: found }] : []; });
 
 /** 里面有没有密钥或存过的密码：有就不能分享。 */
 async function findSecret(home: string, text: string): Promise<string | undefined> {
@@ -151,8 +142,8 @@ function leftWords(hide: Hide[] | undefined, shown: string): string[] {
 async function offer(runtime: HobRuntime, assistantId: string, place: Place, original: Omit<ShareSnapshot, "id">, params: { hide?: Hide[]; days?: number }) {
   const proxies = collectStoredDesktopProxySecrets(runtime.home);
   const change = <T extends Omit<ShareSnapshot, "id">>(content: T, by: (text: string) => string): T =>
-    ({ ...content, title: by(content.title), messages: content.messages.map((message) => mapMessage(message, by)), ...(content.pack ? { pack: mapText(content.pack, by) } : {}) });
-  const allWords = ({ title, messages, pack }: Omit<ShareSnapshot, "id">) => [title, ...messages.map(wordsOf), ...wordList(pack)].join("\n");
+    ({ ...content, title: by(content.title), ...(content.pack ? { pack: mapText(content.pack, by) } : {}) });
+  const allWords = ({ title, pack }: Omit<ShareSnapshot, "id">) => [title, ...wordList(pack)].join("\n");
   const cleaned = change(original, (text) => redactDesktopProxySecrets(redactWebhookSecrets(text), proxies));
   const hiding = hider(params, allWords(cleaned));
   if ("error" in hiding) return fail(hiding.error);
@@ -165,7 +156,7 @@ async function offer(runtime: HobRuntime, assistantId: string, place: Place, ori
   const left = personalInfo(shown);
   await present(runtime, assistantId, place, { ...content, id: newId("q-") }, { hidden, left, days: params.days });
   return ok([
-    `确认卡已发给用户${pack ? "" : `，${content.messages.length} 条消息`}${hidden.length ? `，已隐去${hidden.join("、")}` : ""}。用户选完会告诉你结果。`,
+    `确认卡已发给用户${hidden.length ? `，已隐去${hidden.join("、")}` : ""}。用户选完会告诉你结果。`,
     ...(left.length ? [`内容里还有${left.map(({ kind, text }) => `${kind}（${text}）`).join("、")}，卡上写明了。漏了的话加进 hide 再调一次，新卡会换掉这张。`] : []),
     ...leftWords(params.hide, shown),
   ].join("\n"));
@@ -173,8 +164,8 @@ async function offer(runtime: HobRuntime, assistantId: string, place: Place, ori
 
 /** 存下这一份，给用户发确认卡。 */
 async function present(runtime: HobRuntime, assistantId: string, place: Place, snapshot: ShareSnapshot, { hidden, left, days = DAYS }: { hidden: string[]; left: { kind: string }[]; days?: number | undefined }) {
-  const { messages } = snapshot, item = Boolean(snapshot.pack || snapshot.app), kept = [...new Set(left.map(({ kind }) => kind))];
-  const link = runtime.channels.shareUrl("x"), reach = link ? link.local ? "local" as const : undefined : "none" as const;
+  const kept = [...new Set(left.map(({ kind }) => kind))];
+  const reach = reachOf(runtime);
   runtime.store.saveShare(assistantId, snapshot);
   await runtime.router.presentApproval({
     id: snapshot.id,
@@ -182,55 +173,58 @@ async function present(runtime: HobRuntime, assistantId: string, place: Place, s
     title: t("分享「{title}」", { title: snapshot.title }),
     // 聊天软件和旧版应用按普通选择卡显示，靠这几句说明
     detail: [
-      ...(item ? [] : [t("共 {n} 条消息。", { n: messages.length })]),
       ...(hidden.length ? [t("已隐去：{list}", { list: hidden.join(t("、")) })] : []),
       ...(kept.length ? [t("仍包含：{list}", { list: kept.join(t("、")) })] : []),
-      reach !== "none" ? item ? t("获得链接的人都可以添加，{n} 天后失效。", { n: days }) : t("获得链接的人都可以查看，{n} 天后失效。", { n: days })
-        : item ? t("未开启远程访问，没有链接。请在 Hob 网页中保存文件后发送。") : t("未开启远程访问，没有链接。请在 Hob 网页中保存图片后发送。"),
+      reach !== "none" ? t("获得链接的人都可以添加，{n} 天后失效。", { n: days }) : t("未开启远程访问，没有链接。请在 Hob 网页中保存文件后发送。"),
       ...(reach === "local" ? [t("该链接仅限同一网络内打开。")] : []),
     ].join("\n"),
-    options: [{ key: "A", label: reach !== "none" ? t("分享") : item ? t("保存为文件") : t("保存为图片") }, { key: "B", label: t("不分享") }],
+    options: [{ key: "A", label: reach !== "none" ? t("分享") : t("保存为文件") }, { key: "B", label: t("不分享") }],
     source: "router",
     status: "pending",
     createdAt: new Date().toISOString(),
-    share: { ...publicShare({ ...snapshot, messages: previewOf(messages) }, `api/approvals/${snapshot.id}/share`), count: messages.length, hidden, days, ...(kept.length ? { kept } : {}), ...(reach ? { reach } : {}) },
+    share: { ...publicShare(snapshot, ""), hidden, days, ...(kept.length ? { kept } : {}), ...(reach ? { reach } : {}) },
     ...place,
   });
 }
 
-export function shareTool(runtime: HobRuntime, assistantId: string, place: Place = {}): ToolDefinition<any, any> {
-  return {
-    name: "share_conversation",
-    label: "准备分享",
-    description: "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
-    parameters: Type.Object({
-      messages: Type.Optional(Type.String({ description: "要分享的消息编号，如「12-18,20」。一个网页讲一件事：把讲这件事的消息选全，别人不看前后文也能看懂；中途聊到的别的事不选，看网页的人用不上，也往往是用户自己的私事。" })),
-      title: Type.Optional(Type.String({ description: "网页的标题，说这段对话做成了什么。" })),
-      hide: hideParam,
-      days: daysParam,
-      before: Type.Optional(Type.Integer({ description: "看更早的消息时填：只列这个编号之前的" })),
-    }),
-    execute: async (_id, params: { messages?: string; title?: string; hide?: Hide[]; days?: number; before?: number }) => {
-      const items: readonly (Item | GroupItem)[] = place.groupId ? runtime.groups.timeline(place.groupId) : runtime.router.allItems(assistantId, place.topicId ? place : undefined);
-      if (!params.messages?.trim()) {
-        const lines: string[] = [];
-        for (let n = Math.min(items.length, params.before || items.length) - 1; n >= 0 && lines.length < LISTED; n--) {
-          const parts = messagesOf(runtime, items[n]!);
-          if (!parts.length) continue;
-          const text = parts.map((part) => (part.image ? "[图片]" : part.card ? `[卡片] ${wordsOf(part).trim().replace(/\s+/g, " ")}` : part.text)).join("\n");
-          lines.unshift(`#${n} ${parts[0]!.from === "user" ? "用户" : parts[0]!.name ?? "你"}：${text.length > LISTED_CHARS ? `${text.slice(0, LISTED_CHARS)}…` : text}`);
-        }
-        return lines.length ? ok(`${lines.join("\n")}\n\n编号只用来选消息，用户那边看不到。文件、提示和要填密码的卡片不能分享，没有列出来。`) : fail("这里没有能分享的消息。");
-      }
-      const title = params.title?.trim(), picked = parseRange(params.messages);
-      if (!title) return fail("缺 title：给这个网页起个标题。");
-      if (!picked) return fail("messages 写成「12-18,20」这样的编号。");
-      const chosen = picked.flatMap((n) => items[n] ?? []);
-      const messages = chosen.flatMap((item) => messagesOf(runtime, item));
-      if (!messages.length) return fail("这些编号里没有能分享的消息。不填 messages 再调一次看编号。");
-      return offer(runtime, assistantId, place, { title, at: chosen.at(-1)!.at, messages }, params);
-    },
+/** 在哪段对话里勾的、勾了哪几条。 */
+export interface ConversationPick { assistantId: string; topicId?: string; groupId?: string; ids: string[]; title?: string }
+
+/** 勾选的消息做成分享页的样子，先不给出去。 */
+function pickedConversation(runtime: HobRuntime, pick: ConversationPick): { content: Omit<ShareSnapshot, "id">; place: Place } {
+  const { store } = runtime, group = pick.groupId ? store.group(pick.groupId) : undefined, topic = pick.topicId ? store.assistantTopicById(pick.topicId) : undefined, assistant = store.assistant(pick.assistantId);
+  if (pick.groupId ? !group : !assistant || (pick.topicId && topic?.assistantId !== assistant.id)) throw new Error(t("该对话已不存在。"));
+  const place: Place = group ? { groupId: group.id } : topic ? { topicId: topic.id } : {};
+  const items: readonly (Item | GroupItem)[] = group ? runtime.groups.timeline(group.id) : runtime.router.allItems(assistant!.id, topic ? place : undefined);
+  const chosen = items.filter(({ id }) => pick.ids.includes(id)), messages = chosen.flatMap((item) => messagesOf(runtime, item));
+  if (!messages.length) throw new Error(t("所选消息中没有可以分享的内容。"));
+  const title = pick.title?.trim().slice(0, 80) || group?.name || topic?.name || t("与 {name} 的对话", { name: assistant!.name });
+  return { content: { title, at: chosen.at(-1)!.at, messages }, place };
+}
+
+const reachOf = (runtime: HobRuntime) => { const link = runtime.channels.shareUrl("x"); return link ? link.local ? "local" as const : undefined : "none" as const; };
+
+export function previewConversation(runtime: HobRuntime, pick: ConversationPick): ConversationPreview {
+  const { content } = pickedConversation(runtime, pick), reach = reachOf(runtime);
+  // 图片还没有分享地址，用主人自己看文件的地址
+  return { share: { ...content, messages: content.messages.map((message) => (message.image ? { ...message, image: `api/files?path=${encodeURIComponent(message.image)}&inline=1` } : message)) }, ...(reach ? { reach } : {}) };
+}
+
+/** 用户看过预览点了分享：生成链接，对话里留一张卡，用来复制和收回。不叫醒助手。 */
+export async function shareConversation(runtime: HobRuntime, pick: ConversationPick): Promise<Approval> {
+  const { content, place } = pickedConversation(runtime, pick), { store } = runtime, id = newId("q-"), secret = randomBytes(16).toString("base64url"), link = runtime.channels.shareUrl(`${id}.${secret}`);
+  if (!link) throw new Error(t("未开启远程访问，无法生成链接。"));
+  const assistantId = place.groupId ? store.group(place.groupId)!.ownerId : pick.assistantId, now = new Date().toISOString();
+  store.saveShare(assistantId, { ...content, id, secret, until: new Date(Date.parse(now) + DAYS * 86400000).toISOString() });
+  const approval: Approval = {
+    id, assistantId, title: t("分享「{title}」", { title: content.title }), options: [{ key: "A", label: t("分享") }], source: "router", status: "answered", chosen: "A", createdAt: now, answeredAt: now,
+    share: { ...publicShare({ ...content, messages: previewOf(content.messages) }, `api/approvals/${id}/share`), count: content.messages.length, hidden: [], days: DAYS, url: link.url, ...(link.local ? { reach: "local" as const } : {}) },
+    ...place,
   };
+  store.saveApproval(approval);
+  runtime.bus.emit({ type: "approval", approval });
+  await runtime.router.addItem(assistantId, { kind: "question", approvalId: id }, place);
+  return approval;
 }
 
 export function shareAssistantTool(runtime: HobRuntime, assistantId: string, place: Place = {}): ToolDefinition<any, any> {
@@ -251,7 +245,7 @@ export function shareAssistantTool(runtime: HobRuntime, assistantId: string, pla
     execute: async (_id, params: { assistantId?: string; summary?: string; asks?: string[]; hide?: Hide[]; leave_out?: string[]; include?: string[]; days?: number }) => {
       const target = runtime.store.assistant(primary ? String(params.assistantId ?? "").trim() : assistantId);
       if (!target) return fail("没有这个助手，用 show_assistant 看有哪些。");
-      if (target.primary) return fail("主助手每个 Hob 都有，不能分享。能分享的是专属助手；想把这里聊的内容给别人看，用 share_conversation。");
+      if (target.primary) return fail("主助手每个 Hob 都有，不能分享。能分享的是专属助手；想把这里聊的内容给别人看，用户自己在消息上点「分享」。");
       const parts = packParts(runtime, target), summary = params.summary?.trim();
       if (!summary) return ok(packListing(target, parts));
       const leaveOut = params.leave_out ?? [], include = params.include ?? [];
@@ -414,8 +408,7 @@ export async function answerShare(runtime: HobRuntime, approval: Approval, key: 
   const { store } = runtime, snapshot = store.share(approval.id), share = approval.share!;
   if (key !== "B" && !snapshot) return { status: 410, body: { error: t("分享的内容已不存在，请重新准备。") } };
   const secret = randomBytes(16).toString("base64url");
-  const item = Boolean(snapshot?.pack || snapshot?.app);
-  // C 是网页上「保存图片」「保存文件」：内容网页已经存下了，这里只记下来
+  // C 是网页上「保存文件」：内容网页已经存下了，这里只记下来
   const link = key === "A" ? runtime.channels.shareUrl(`${approval.id}.${secret}`) : undefined, url = link?.url;
   const answeredAt = new Date().toISOString();
   if (url) store.saveShare(approval.assistantId, { ...snapshot!, secret, until: new Date(Date.parse(answeredAt) + share.days * 86400000).toISOString() });
@@ -427,7 +420,7 @@ export async function answerShare(runtime: HobRuntime, approval: Approval, key: 
   runtime.bus.emit({ type: "approval", approval: answered });
   const reply = key === "B" ? `用户没有分享「${share.title}」，没有生成链接。`
     : url ? `用户分享了「${share.title}」。链接：${url}（${share.days} 天后失效；网页的卡片上可以复制和收回${link!.local ? "；这是内网地址，只有同一个网络里的人能打开，开启远程访问以后再分享就能在外面打开" : ""}）`
-    : `用户把「${share.title}」存成了${item ? " zip 文件，发给别人就能添加" : "图片"}，没有链接。${share.reach ? "这台 Hob 没有开启远程访问，开启以后再分享，外面的人就能用链接打开。" : ""}`;
+    : `用户把「${share.title}」存成了 zip 文件，发给别人就能添加，没有链接。${share.reach ? "这台 Hob 没有开启远程访问，开启以后再分享，外面的人就能用链接打开。" : ""}`;
   await deliverApprovalAnswer(runtime, approval, answered, reply, delegationId ? { delegationId } : {});
   return { status: 200, body: { approval: answered } };
 }

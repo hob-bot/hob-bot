@@ -16,6 +16,7 @@ vi.mock("../store.ts", () => {
     useAppSelect: <T,>(fn: (s: ReturnType<typeof get>) => T) => fn(get()),
     shallow: Object.is,
     getState: get,
+    sharePicked: () => null,
     pendingOf: () => undefined,
     pendingKeyOf: () => null,
     photoUrl: (path: string) => path, fileUrl: (path: string) => path,
