@@ -2,11 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser, Page } from "playwright-core";
-import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { inspectLocalMemory } from "../../server/src/memory/providers/kioku-client.ts";
 import type { LocalMemorySummary } from "../../shared/types.ts";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 let server: ViteDevServer;
 let browser: Browser;

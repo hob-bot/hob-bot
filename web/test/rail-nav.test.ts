@@ -1,27 +1,20 @@
 // 350：电脑导航。竖栏（首页 / 动态 / 应用，底下「我」）在整页上还在，
 // 353 B 版：首页这一栏里是对话列表 + 首页（或选中的对话），动态、应用各自是整页；「我」菜单的四项各自进对应页面。
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 const VIEW = { width: 1440, height: 900 };
 const TIMEOUT = 90_000;
 
 let server: ViteDevServer;
-let cacheDir: string;
 let browser: Browser;
 let page: Page;
 let base: string;
 
 beforeAll(async () => {
-  cacheDir = mkdtempSync(join(tmpdir(), "hob-rail-nav-vite-"));
-  server = await createServer({ cacheDir, server: { port: 0, host: "127.0.0.1" } });
+  server = await createServer();
   await server.listen();
-  await server.transformRequest("/src/main.tsx");
   const address = server.httpServer!.address();
   if (!address || typeof address === "string") throw new Error("测试服务器没有端口");
   base = `http://127.0.0.1:${address.port}`;
@@ -36,7 +29,6 @@ afterAll(async () => {
   await page?.close();
   await browser?.close();
   await server?.close();
-  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 async function open(query = ""): Promise<void> {

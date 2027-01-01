@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser, startTestVite, type TestViteServer } from "./chrome.ts";
+import { launchTestBrowser, startSourceVite, type TestViteServer } from "./chrome.ts";
 
 let server: TestViteServer;
 let browser: Browser;
@@ -9,7 +9,7 @@ let base: string;
 const BROWSER_TEST_TIMEOUT = 90_000;
 
 beforeAll(async () => {
-  server = await startTestVite("hob-cleanup-vite-", {
+  server = await startSourceVite("hob-cleanup-vite-", {
     server: { proxy: {} },
     plugins: [{ name: "cleanup-test-exports", enforce: "pre", transform(code, id) {
       if (id.endsWith("/components/Items.tsx")) return `${code}\nexport { QuestionCard, JobCard };`;

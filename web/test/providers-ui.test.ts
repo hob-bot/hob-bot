@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser, startTestVite, type TestViteServer } from "./chrome.ts";
+import { launchTestBrowser, startSourceVite, type TestViteServer } from "./chrome.ts";
 
 let server: TestViteServer;
 let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
-  server = await startTestVite("hob-providers-ui-vite-");
+  server = await startSourceVite("hob-providers-ui-vite-");
   browser = await launchTestBrowser();
   page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
   page.setDefaultTimeout(30_000);

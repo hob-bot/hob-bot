@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { findChromeExecutable, launchTestBrowser, startTestVite, type TestViteServer } from "./chrome.ts";
+import { findChromeExecutable, launchTestBrowser, startSourceVite, type TestViteServer } from "./chrome.ts";
 
 let vite: TestViteServer;
 let browser: Browser;
@@ -24,7 +24,7 @@ window.agent.mount();
 
 beforeAll(async () => {
   if (!findChromeExecutable()) return;
-  vite = await startTestVite("hob-agent-glow-", { plugins: [{ name: "agent-glow-fixture", configureServer(server) {
+  vite = await startSourceVite("hob-agent-glow-", { plugins: [{ name: "agent-glow-fixture", configureServer(server) {
     server.middlewares.use("/__agent-glow", async (_req, res) => {
       res.setHeader("Content-Type", "text/html");
       res.end(await server.transformIndexHtml("/__agent-glow", fixture));

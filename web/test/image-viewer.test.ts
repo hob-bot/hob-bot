@@ -28,7 +28,7 @@ it("折叠相册定位到同一对话里的第 5 张，按钮和键盘翻到头�
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".iv-preload")].filter(img => img.naturalWidth).length === 2);
     await next.click();
     expect(await count.innerText()).toBe("6 / 8");
-    expect(await page.locator(".iv-img").getAttribute("src")).toBe("/mock/photo2.jpg");
+    expect(await page.locator(".iv-img").getAttribute("src")).toMatch(/\/mock\/photo2\.jpg$/);
     await prev.click();
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
     expect(await count.innerText()).toBe("1 / 8");

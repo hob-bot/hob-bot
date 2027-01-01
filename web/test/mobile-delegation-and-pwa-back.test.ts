@@ -1,27 +1,22 @@
 // 手机端两个线上修复的真实浏览器验收测试：
 // 1. DelegationCard（单聊 / 群聊、浅深色、390×844 与 1440×900）不再因 container-type: inline-size 塌缩成 ~32px 细竖条；
 // 2. 从通知冷启动进入群话题后，返回话题列表与首页的历史栈、层叠 z-index、pointer-events 与命中层保持严格隔离，点击话题行不会穿透命中首页任务。
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, BrowserContext } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 const SHOTS_DIR = process.env.HOB_MOBILE_FIX_SHOTS ? resolve(process.env.HOB_MOBILE_FIX_SHOTS) : null;
 
 describe("手机端委派卡宽度与通知返回穿透修复", () => {
   let server: ViteDevServer;
-  let cacheDir: string;
   let base: string;
   let browser: Browser;
 
   beforeAll(async () => {
-    cacheDir = mkdtempSync(join(tmpdir(), "hob-mobile-fixes-"));
-    server = await createServer({ cacheDir, server: { port: 0, host: "127.0.0.1" } });
+    server = await createServer();
     await server.listen();
-    await server.transformRequest("/src/main.tsx");
     const addr = server.httpServer!.address();
     if (!addr || typeof addr === "string") throw new Error("no vite port");
     base = `http://127.0.0.1:${addr.port}`;
@@ -32,7 +27,6 @@ describe("手机端委派卡宽度与通知返回穿透修复", () => {
   afterAll(async () => {
     await browser?.close();
     await server?.close();
-    if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
   });
 
   async function withPage(

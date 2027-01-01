@@ -1,9 +1,8 @@
 // 421：卡片展示集（票 418）里看到的显示问题，一条一条量 DOM 几何。
 // 用的是四个真实模型写的原始回复（?mock=1&scene=card-showcase-*），不是另做的演示卡。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, BrowserContext, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 import { trendLabelIndices } from "simple-intelligent-ui";
 
 const PHONE = { width: 390, height: 844 };
@@ -41,22 +40,30 @@ async function openScene(scene: string, size: { width: number; height: number })
 async function scrollToCard(page: Page, selector: string, titleText: string) {
   const scroller = page.locator(selector).first();
   await scroller.waitFor();
-  // 没滚到的条目高度是估的，滚过去量出来会变长，总高每次重新读
-  for (let y = 0, height = 0; y <= height + 600; y += 300) {
-    height = await scroller.evaluate((el, top) => { el.scrollTop = top; return el.scrollHeight; }, y);
-    await page.waitForTimeout(70);
-    const placed = await page.evaluate(({ selector, titleText }) => {
-      const box = document.querySelector<HTMLElement>(selector);
-      const card = [...(box?.querySelectorAll<HTMLElement>(".hc") ?? [])].find((el) => (el.textContent ?? "").includes(titleText));
-      if (!box || !card) return false;
-      box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 120;
-      return true;
-    }, { selector, titleText });
-    if (!placed) continue;
-    await page.waitForTimeout(120);
-    const hit = page.locator(".hc", { hasText: titleText }).first();
-    if (await hit.count()) return hit;
-  }
+  // 在页面里滚，等两帧就够列表补上新条目；没滚到的条目高度是估的，总高每次重新读
+  const found = await scroller.evaluate(async (box, titleText) => {
+    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const card = () => [...box.querySelectorAll<HTMLElement>(".hc")].find((el) => (el.textContent ?? "").includes(titleText));
+    for (let y = 0; y <= box.scrollHeight + 600; y += box.clientHeight / 2) {
+      box.scrollTop = y;
+      await frames();
+      if (!card()) continue;
+      // 前后的条目量出真实高度后位置还会动，停稳为止
+      for (let last = NaN; ;) {
+        const at = card();
+        if (!at) break;
+        const top = at.getBoundingClientRect().top - box.getBoundingClientRect().top - 120;
+        if (top === last) return true;
+        box.scrollTop += top;
+        await frames();
+        const now = card();
+        last = now ? now.getBoundingClientRect().top - box.getBoundingClientRect().top - 120 : NaN;
+        if (now && Math.abs(last) < 1) return true;
+      }
+    }
+    return false;
+  }, titleText);
+  if (found) return page.locator(".hc", { hasText: titleText }).first();
   throw new Error(`找不到卡片「${titleText}」`);
 }
 

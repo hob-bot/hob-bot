@@ -1,21 +1,15 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 let server: ViteDevServer;
-let cacheDir: string;
 let browser: Browser;
 let page: Page;
 let baseUrl: string;
 const TIMEOUT = 90_000;
 
 beforeAll(async () => {
-  cacheDir = mkdtempSync(join(tmpdir(), "hob-api-prompts-vite-"));
-  server = await createServer({ cacheDir, server: { port: 0, host: "127.0.0.1" } });
+  server = await createServer();
   await server.listen();
   const address = server.httpServer?.address();
   if (!address || typeof address === "string") throw new Error("测试服务器没有端口");
@@ -29,7 +23,6 @@ afterAll(async () => {
   await page?.close().catch(() => undefined);
   await browser?.close();
   await server?.close();
-  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 async function openScenario(scenario: string) {

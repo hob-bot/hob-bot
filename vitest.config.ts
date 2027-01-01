@@ -90,7 +90,8 @@ export default defineConfig({
     hookTimeout: 30_000,
     // expect.poll 默认只等 1 秒，机器一忙就会误报
     expect: { poll: { timeout: 10_000 } },
-    maxWorkers: 2,
+    // GitHub 的机器 4 核 16 GB；开 4 个最多用掉 6 GB 内存
+    maxWorkers: 4,
     projects: [
       {
         extends: true,

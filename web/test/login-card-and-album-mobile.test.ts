@@ -1,8 +1,7 @@
 // 428：手机上的登录批准卡和多图展开按钮，量 DOM 几何核对对齐、单行高度、按钮收起与候选区分。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, BrowserContext, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 const PHONE = { width: 390, height: 844 };
 const NARROW_PHONE = { width: 320, height: 667 };

@@ -1,10 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 type Frame = { id: string; y: number }[];
 type Scenario = "unread" | "replied" | "replying" | "visibility";
@@ -13,15 +10,12 @@ interface Probe {
 }
 
 let server: ViteDevServer;
-let cacheDir: string;
 let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
-  cacheDir = mkdtempSync(join(tmpdir(), "hob-home-return-vite-"));
-  server = await createServer({ cacheDir, server: { port: 0, host: "127.0.0.1" } });
+  server = await createServer();
   await server.listen();
-  await server.transformRequest("/test/home-return-fixture.tsx");
   browser = await launchTestBrowser();
   page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "zh-CN" });
   page.setDefaultTimeout(90_000);
@@ -30,7 +24,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   await server?.close();
-  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 async function fixture(): Promise<void> {

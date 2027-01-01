@@ -5,12 +5,11 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, Page } from "playwright-core";
 import { applyEngineEnv } from "../../server/src/boot.ts";
 import { startHob, type HobServer } from "../../server/src/main.ts";
 import { hashPassword } from "../../server/src/password.ts";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 const TIMEOUT = 120_000;
 
@@ -83,7 +82,6 @@ function startFakeOpenAi(): Promise<{ url: string; close: () => Promise<void> }>
 }
 
 let home: string;
-let cacheDir: string;
 let savedMemory: string | undefined;
 let fakeOpenAi: { url: string; close: () => Promise<void> };
 let hobServer: HobServer;
@@ -93,7 +91,6 @@ let base: string;
 
 beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "hob-onboarding-e2e-"));
-  cacheDir = mkdtempSync(join(tmpdir(), "hob-onboarding-vite-"));
   savedMemory = process.env.PI_MEMORY_DIR;
   applyEngineEnv(process.env, home);
   mkdirSync(join(home, "system"), { recursive: true });
@@ -104,7 +101,6 @@ beforeAll(async () => {
   fakeOpenAi = await startFakeOpenAi();
   hobServer = await startHob({ home, port: 0 });
   vite = await createServer({
-    cacheDir,
     server: {
       port: 0,
       host: "127.0.0.1",
@@ -125,7 +121,6 @@ beforeAll(async () => {
     },
   });
   await vite.listen();
-  await vite.transformRequest("/src/main.tsx");
   const address = vite.httpServer!.address() as AddressInfo;
   base = `http://127.0.0.1:${address.port}`;
   browser = await launchTestBrowser();
@@ -139,7 +134,6 @@ afterAll(async () => {
   if (savedMemory === undefined) delete process.env.PI_MEMORY_DIR;
   else process.env.PI_MEMORY_DIR = savedMemory;
   if (home) rmSync(home, { recursive: true, force: true });
-  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 }, TIMEOUT);
 
 async function installPushMock(page: Page) {
@@ -239,9 +233,7 @@ describe("全新安装首次配模型端到端", () => {
       JSON.stringify({ passwordHash: hashPassword("testpass"), cookieSecret: "test-secret", host: "127.0.0.1", port: 0, apps: { port: false } }),
     );
     const mobileHob = await startHob({ home: mobileHome, port: 0 });
-    const mobileCache = mkdtempSync(join(tmpdir(), "hob-onboarding-mobile-vite-"));
     const mobileVite = await createServer({
-      cacheDir: mobileCache,
       server: {
         port: 0,
         host: "127.0.0.1",
@@ -262,7 +254,6 @@ describe("全新安装首次配模型端到端", () => {
       },
     });
     await mobileVite.listen();
-    await mobileVite.transformRequest("/src/main.tsx");
     const mobileBase = `http://127.0.0.1:${(mobileVite.httpServer!.address() as AddressInfo).port}`;
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "zh-CN" });
     const page = await context.newPage();
@@ -323,7 +314,6 @@ describe("全新安装首次配模型端到端", () => {
       if (prevMemory === undefined) delete process.env.PI_MEMORY_DIR;
       else process.env.PI_MEMORY_DIR = prevMemory;
       rmSync(mobileHome, { recursive: true, force: true });
-      rmSync(mobileCache, { recursive: true, force: true });
     }
   }, TIMEOUT);
 });

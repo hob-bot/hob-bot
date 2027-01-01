@@ -155,7 +155,7 @@ describe("505 T8 防误操作与失败恢复", () => {
       { viewport: { width: 390, height: 844 }, locale: "zh-CN", isMobile: true, hasTouch: true },
     );
     try {
-      await page.locator(".mhead button[aria-label='详情'], .mhead button[title='详情'], .chead .hob-icon-btn").last().click();
+      await page.locator(".chead button[title='助手信息']").click();
       await page.locator(".now-screen").waitFor();
 
       // 缩略图不再渲染灰框打断提示条

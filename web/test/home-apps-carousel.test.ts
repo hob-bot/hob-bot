@@ -1,10 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
 import type { Browser, Page } from "playwright-core";
-import { launchTestBrowser } from "./chrome.ts";
+import { createServer, launchTestBrowser, type ViteDevServer } from "./chrome.ts";
 
 interface Probe {
   ms: number;
@@ -17,21 +13,17 @@ interface Probe {
 }
 
 let server: ViteDevServer;
-let cacheDir: string;
 let browser: Browser;
 
 beforeAll(async () => {
-  cacheDir = mkdtempSync(join(tmpdir(), "hob-apps-carousel-vite-"));
-  server = await createServer({ cacheDir, server: { port: 0, host: "127.0.0.1" } });
+  server = await createServer();
   await server.listen();
-  await server.transformRequest("/test/home-apps-carousel-fixture.tsx");
   browser = await launchTestBrowser();
 });
 
 afterAll(async () => {
   await browser?.close();
   await server?.close();
-  if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
 });
 
 async function openFixture(opts: { reducedMotion?: boolean; viewport?: { width: number; height: number } } = {}): Promise<Page> {

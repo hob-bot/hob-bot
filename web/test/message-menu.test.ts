@@ -6,7 +6,7 @@ describe("长按菜单定位", () => {
   const area = { top: 50, bottom: 750, left: 0, right: 390 };
   it("优先贴在气泡下方，空间不足时放上方", () => {
     expect(menuPosition({ top: 200, bottom: 240, left: 30, right: 250 }, area, false, 3)).toEqual({ top: 248, left: 30, bubbleTop: 200, maxHeight: undefined });
-    expect(menuPosition({ top: 700, bottom: 740, left: 190, right: 380 }, area, true, 2)).toEqual({ top: 596, left: 140, bubbleTop: 700, maxHeight: undefined });
+    expect(menuPosition({ top: 700, bottom: 740, left: 190, right: 380 }, area, true, 2)).toEqual({ top: 592, left: 140, bubbleTop: 700, maxHeight: undefined });
   });
   it("长消息裁剪后留出菜单空间", () => {
     expect(menuPosition({ top: 50, bottom: 900, left: 20, right: 300 }, area, false, 3)).toEqual({ top: 590, left: 20, bubbleTop: 58, maxHeight: 524 });

@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { createServer, type InlineConfig, type ViteDevServer } from "vite";
+import { build, createServer as createViteServer, preview, type InlineConfig, type PreviewServer, type ViteDevServer as SourceServer } from "vite";
 
 const CANDIDATES = [
   "/usr/bin/google-chrome",
@@ -31,33 +32,78 @@ export function launchTestBrowser(extraArgs: string[] = [], options?: { ignoreDe
   });
 }
 
+/** 构建好的网页放在哪：按源文件的路径、大小和修改时间取名，没改过就接着用，改过就重新构建（约 5 秒）。 */
+let built: Promise<string> | undefined;
+function builtWeb(): Promise<string> {
+  return built ??= (async () => {
+    const hash = createHash("sha1").update(process.cwd());
+    for (const root of ["web", "shared", "vite.config.ts", "package-lock.json"]) {
+      const files = statSync(root).isDirectory() ? readdirSync(root, { recursive: true }).map((name) => join(root, String(name))).filter((name) => !/\.test\.tsx?$|__screenshots__/.test(name)).sort() : [root];
+      for (const file of files) { const at = statSync(file); if (at.isFile()) hash.update(`${file}|${at.size}|${at.mtimeMs}\n`); }
+    }
+    const name = `hob-test-web-${hash.digest("hex").slice(0, 16)}`, dir = join(tmpdir(), name);
+    if (existsSync(dir)) return dir;
+    const draft = mkdtempSync(join(tmpdir(), "hob-test-web-draft-"));
+    // 不压缩，出错时看得懂；NODE_ENV 是 test，所以和开发时一样不注册 service worker
+    const fixtures = readdirSync(join("web", "test")).filter((file) => file.endsWith(".html")).map((file) => join("web", "test", file));
+    await build({ logLevel: "error", build: { outDir: draft, emptyOutDir: true, minify: false, reportCompressedSize: false, rollupOptions: { input: ["web/index.html", "web/card.html", "web/share.html", ...fixtures] } } });
+    // 几个进程同时构建时，先改好名的那份算数
+    try { renameSync(draft, dir); } catch { rmSync(draft, { recursive: true, force: true }); }
+    for (const other of readdirSync(tmpdir())) {
+      if (!other.startsWith("hob-test-web-") || other === name) continue;
+      try { if (Date.now() - statSync(join(tmpdir(), other)).mtimeMs > 86_400_000) rmSync(join(tmpdir(), other), { recursive: true, force: true }); } catch { /* 别的进程刚删掉 */ }
+    }
+    return dir;
+  })();
+}
+
+/**
+ * 测试用的网页服务。所有文件共用一份构建好的网页：开发服务器每开一次页面要重新取几百个源文件，
+ * 每个测试文件还要从头预打包一遍依赖，浏览器测试的时间大半花在这上面。
+ * 页面里要直接 import 源文件的用 startSourceVite。
+ */
+export type ViteDevServer = PreviewServer & { listen: () => Promise<void> };
+export async function createServer(config: InlineConfig = {}): Promise<ViteDevServer> {
+  const { port = 0, host = "127.0.0.1", strictPort, proxy } = config.server ?? {};
+  // 转发写在 server 里：preview 默认照它来，还会和 vite.config.ts 里的合在一起（带上同源校验要的 x-forwarded-host）
+  const server = await preview({ logLevel: config.logLevel ?? "error", build: { outDir: await builtWeb() }, server: proxy ? { proxy } : {}, preview: { port, host, strictPort } });
+  return Object.assign(server, { listen: async () => {} });
+}
+
 export interface TestViteServer {
-  server: ViteDevServer;
+  server: { httpServer: PreviewServer["httpServer"] | SourceServer["httpServer"] };
   url: string;
   close: () => Promise<void>;
+}
+
+const urlOf = (server: TestViteServer["server"]): string => {
+  const address = server.httpServer?.address();
+  if (!address || typeof address === "string") throw new Error("测试服务器没有端口");
+  return `http://127.0.0.1:${address.port}`;
+};
+
+export async function startTestVite(prefix?: string, config: InlineConfig = {}): Promise<TestViteServer> {
+  // 换模块、挂插件这些只有现编译才做得到
+  if (Object.keys(config).some((key) => key !== "server" && key !== "logLevel")) return startSourceVite(prefix, config);
+  const server = await createServer(config);
+  return { server, url: urlOf(server), close: () => server.close() };
 }
 
 /**
  * 启动带独立依赖预构建缓存（cacheDir）的 Vite 开发服务器。
  * 多 worker 并发跑浏览器测试时共用 node_modules/.vite 会互相顶掉预构建结果（504 Outdated Optimize Dep），导致页面白屏超时。
  */
-export async function startTestVite(prefix = "hob-web-vite-", config: InlineConfig = {}): Promise<TestViteServer> {
+export async function startSourceVite(prefix = "hob-web-vite-", config: InlineConfig = {}): Promise<TestViteServer & { server: SourceServer }> {
   const cacheDir = mkdtempSync(join(tmpdir(), prefix));
-  const server = await createServer({
+  const server = await createViteServer({
     ...config,
     cacheDir,
     server: { port: 0, host: "127.0.0.1", ...config.server },
   });
   await server.listen();
-  const address = server.httpServer?.address();
-  if (!address || typeof address === "string") {
-    await server.close();
-    rmSync(cacheDir, { recursive: true, force: true });
-    throw new Error("测试服务器没有端口");
-  }
   return {
     server,
-    url: `http://127.0.0.1:${address.port}`,
+    url: urlOf(server),
     close: async () => {
       await server.close();
       rmSync(cacheDir, { recursive: true, force: true });
