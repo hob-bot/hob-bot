@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { isOsMetadataFile, listFiles, listSubdirs } from "./fs-scan.ts";
 
 const ASSISTANT = [
-  "profile.json", "rules.json", "state.json", "todos.json", "apps.json", "approvals.json", "cards.json", "routines.json",
+  "profile.json", "rules.json", "state.json", "todos.json", "apps.json", "approvals.json", "cards.json", "shares.json", "routines.json",
   "drafts.json", "delegations.json", "worklog.jsonl", "router.jsonl",
 ];
 const ASSISTANT_TOPIC = ["topic.json", "state.json", "rule-overrides.json", "todos.json", "router.jsonl"];
@@ -39,7 +39,7 @@ const DATA_FILES: { dir: string; names: string[] }[] = [
 ];
 
 /** 会越攒越多、每次只改一条的数组：一条一行，不整份重写。 */
-const ITEM_FILES = new Set(["approvals.json", "cards.json", "routines.json", "drafts.json", "delegations.json", "entries.json", "file-index.json", "channel-posts.json"]);
+const ITEM_FILES = new Set(["approvals.json", "cards.json", "shares.json", "routines.json", "drafts.json", "delegations.json", "entries.json", "file-index.json", "channel-posts.json"]);
 /** 装着密钥的：在数据库里是密文。 */
 const SEALED_FILES = new Set(["system/secrets.json", "system/passwords.json", "system/push.json", "system/channels.json"]);
 

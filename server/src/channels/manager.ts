@@ -20,6 +20,7 @@ import { ChannelMirror } from "./mirror.ts";
 import { childTopics, delegationNode, groupIdOf, handoverNode, isTopic, nodeOfTarget, nodeState, placeOf, publishNode } from "./nodes.ts";
 import { ChannelOutbox } from "./outbox.ts";
 import { channelDeclaration, pluginChannel } from "./plugin.ts";
+import { classifyHobAddress } from "../hob-address.ts";
 import { qrSvg } from "./qr.ts";
 import { ChannelStore, type ChannelLine, type Destination } from "./store.ts";
 import { TempFileStore } from "./temp-files.ts";
@@ -336,6 +337,12 @@ export class ChannelManager {
   cardUrl(ticket: string): string | undefined {
     const base = this.baseUrl(), user = this.runtime.config.multiUser && this.openUrl()?.split("/u/")[1];
     return base && `${base}/card.html?t=${ticket}${user ? `&u=${user}` : ""}`;
+  }
+
+  /** 分享页的网址，用这台 Hob 自己的地址；local 是只有同一个网络里能打开。只有本机地址时没有。 */
+  shareUrl(token: string): { url: string; local: boolean } | undefined {
+    const base = this.baseUrl(), user = this.runtime.config.multiUser && this.openUrl()?.split("/u/")[1];
+    return base ? { url: `${base}/share.html?id=${token}${user ? `&u=${user}` : ""}`, local: classifyHobAddress(base, this.runtime) !== "public" } : undefined;
   }
 
   setPublicUrl(url: string): void {

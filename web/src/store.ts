@@ -3801,13 +3801,19 @@ export async function stopAssistant(id: string) {
 
 /* ---------------- 审批 / 草稿 ---------------- */
 
-/** 点了「分享」：交给眼前这个助手准备，准备好了它在对话里发确认卡。 */
+/** 点了「分享」：就是替用户说一句，眼前这个助手挑内容、隐去个人信息，准备好了在对话里发确认卡。 */
 export async function startShare() {
   set({ sheet: false });
+  await send(t("把这段对话做成可以分享的网页。"));
+}
+
+/** 卡片上的缩略图只有开头几条，点开才取完整的。 */
+export async function loadShare(approvalId: string) {
   try {
-    await api.startShare({ assistantId: state.sel ?? undefined, topicId: state.tsel ?? undefined, groupId: state.gsel ?? undefined });
+    return await api.share(approvalId);
   } catch (e) {
-    set({ notice: t("暂时不能分享：{error}", { error: errText(e) }) });
+    set({ notice: t("加载失败：{error}", { error: errText(e) }) });
+    return undefined;
   }
 }
 

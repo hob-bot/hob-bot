@@ -36,6 +36,7 @@ import { credentialUriText } from "./uri-match.ts";
 import { generateSaveAndFill, newPasswordModeText, passwordCharactersText, NewPasswordError } from "./new-password.ts";
 import { CWD_IMMUTABLE, PRIMARY_CWD_FORBIDDEN, isWorkspaceCwdChanged, normalizeWorkspaceCwdInput, validateWorkspaceCwd } from "./workspace.ts";
 import { answerAppReleaseApproval } from "./app-publish.ts";
+import { answerShare } from "./share.ts";
 import { deliverApprovalAnswer, resumeApprovalDelegation } from "./approval-answer.ts";
 import { setTopicRule } from "./topic-config.ts";
 import { redactDesktopProxySecrets } from "./desktop-proxy.ts";
@@ -1799,6 +1800,7 @@ export async function answerApproval(runtime: HobRuntime, approvalId: string, in
     }
     if (approval.app) return await runtime.apps.answerAccess(approval, input.key);
     if (approval.appRelease) return await answerAppReleaseApproval(runtime, approval, input.key);
+    if (approval.share) return await answerShare(runtime, approval, input.key);
     if (approval.agentAsk) {
       const chosen = input.key ? approval.options.find((item) => item.key === input.key) : undefined;
       if (!chosen) return { status: 400, body: { error: "没有这个选项" } };

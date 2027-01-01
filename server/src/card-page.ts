@@ -22,7 +22,7 @@ export interface CardPageData {
 const sign = (secret: string, body: string): Buffer => createHmac("sha256", secret).update(`card-page:${body}`).digest();
 
 /** 有密码、密钥，会装东西或接电脑的卡：不发票，只有登录后才能打开。 */
-const needsLogin = ({ record, card = record?.card }: CardPageData): boolean =>
+export const needsLogin = ({ record, card = record?.card }: CardPageData): boolean =>
   Boolean(record?.secret || record?.appInstall || record?.appEnv || record?.setup || /"input_type":"password"|"secret":true/.test(JSON.stringify(card)));
 
 /** 给一张卡签票；找不到的、不能在外面打开的返回 undefined。签名用登录 Cookie 的密钥，改密码以后旧票一起失效。 */

@@ -37,6 +37,7 @@ import type {
   UsagePricePatch,
   UsageRange,
 } from "../../shared/types.ts";
+import { openShare, ownShare, revokeShare, SHARE_PATH, shareImage } from "./share.ts";
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { connectProvider } from "./provider-connect.ts";
@@ -413,7 +414,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       c.req.path !== `${WEBHOOK_PATH_PREFIX}/rotate` &&
       c.req.path !== `${WEBHOOK_PATH_PREFIX}/test`
     ) return next();
-    if (c.req.path.startsWith(CARD_TICKET_PATH) || c.req.path.startsWith(CHANNEL_HOOK_PATH)) return next();
+    if (c.req.path.startsWith(CARD_TICKET_PATH) || c.req.path.startsWith(CHANNEL_HOOK_PATH) || (c.req.method === "GET" && c.req.path.startsWith(SHARE_PATH))) return next();
     if (c.req.method === "POST" && c.req.path === COMPUTER_PAIR_PATH) return next();
     const origin = requestOrigin(c.req.raw)?.origin;
     const client = pluginOAuthClient(c.req.raw, origin && origin + forwardedPrefix(c.req.header("x-forwarded-prefix")));
@@ -3342,6 +3343,24 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
       ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
     });
     return c.json(result.body as Record<string, unknown>, result.status as 200);
+  });
+
+  // 分享出去的对话：链接不用登录，只读；卡片的主人用审批的 id 看完整内容、收回
+  const sharedPage = (c: Context, share: ReturnType<typeof openShare>) => {
+    c.header("cache-control", "no-store");
+    c.header("x-robots-tag", "noindex");
+    return share ? c.json(share) : c.json({ error: t("此链接已失效。") }, 404);
+  };
+  const sharedImage = (c: Context, file: ReturnType<typeof shareImage>) => file
+    ? new Response(streamChecked(file.path).body, { headers: { "content-type": file.mime, "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "cache-control": "private, max-age=3600" } })
+    : c.json({ error: "图片不存在" }, 404);
+  app.get(`${SHARE_PATH}:token`, (c) => sharedPage(c, openShare(runtime, c.req.param("token"))));
+  app.get(`${SHARE_PATH}:token/images/:n`, (c) => sharedImage(c, shareImage(runtime, { token: c.req.param("token") }, Number(c.req.param("n")))));
+  app.get("/api/approvals/:id/share", (c) => sharedPage(c, ownShare(runtime, c.req.param("id"))));
+  app.get("/api/approvals/:id/share/images/:n", (c) => sharedImage(c, shareImage(runtime, { id: c.req.param("id") }, Number(c.req.param("n")))));
+  app.delete("/api/approvals/:id/share", (c) => {
+    const approval = revokeShare(runtime, c.req.param("id"));
+    return approval ? c.json({ approval }) : c.json({ error: t("此链接已失效。") }, 404);
   });
 
   const postCard = async (c: Context, cardId: string) => {

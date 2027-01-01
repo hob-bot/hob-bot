@@ -2,7 +2,7 @@
 import type { SearchSettings } from "./search.ts";
 import type { LocalMemoryIssueInfo } from "./local-memory.ts";
 import type { Locale } from "./i18n.ts";
-import type { CardRecord } from "./cards.ts";
+import type { Card, CardRecord } from "./cards.ts";
 import type { AvatarSeries, GeneratedAvatarCharacter } from "./avatar-series.ts";
 import type { AvatarRole } from "./avatar-roles.ts";
 import type { AppIconPresetName, AppIconTint } from "./app-icons.ts";
@@ -1975,7 +1975,18 @@ export interface Approval {
 export interface SharedConversation {
   title: string;
   at: Iso;
-  messages: { from: "user" | "assistant"; text: string }[];
+  messages: SharedMessage[];
+}
+
+/** 分享出去的一条：文字、一张卡片或一张图，三样里有一样。 */
+export interface SharedMessage {
+  from: "user" | "assistant";
+  /** 群里说话的是哪个助手 */
+  name?: string;
+  text?: string;
+  card?: Card;
+  /** 图片地址，相对 Hob 的网址 */
+  image?: string;
 }
 
 /** 分享出去的助手或应用：别人打开先看到介绍，点了才装进自己的 Hob。 */
@@ -1995,8 +2006,16 @@ export interface SharedItem {
 }
 
 export interface ShareApproval extends SharedConversation {
+  /** 一共几条；messages 只带开头几条给卡片上的缩略图用，完整的从 GET /api/approvals/:id/share 取 */
+  count?: number;
   /** 隐去了什么，如「家庭住址」 */
   hidden: string[];
+  /** 程序查到、还留在内容里的个人信息种类，如「手机号」 */
+  kept?: string[];
+  /** 链接在哪能打开：不填是哪里都能；local 只有同一个网络里能；none 是 Hob 只有本机地址，给不了链接 */
+  reach?: "local" | "none";
+  /** 用户选了存成网页文件，没有链接 */
+  file?: true;
   /** 链接几天后失效 */
   days: number;
   /** 分享以后的地址；收回以后没有 */

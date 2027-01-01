@@ -175,6 +175,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "request_app_secrets",
       "use_secret",
       "save_secret",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -380,6 +381,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "message_assistant",
       "close_topic",
       "open_topic",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -617,6 +619,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "close_topic",
       "rename_topic",
       "open_topic",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -824,6 +827,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "message_group",
       "hand_back",
       "report_back",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -1006,6 +1010,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "request_app_secrets",
       "use_secret",
       "save_secret",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -1212,6 +1217,7 @@ You are powered by the model faux-1 (provider: hob-faux).
       "close_topic",
       "open_topic",
       "report_back",
+      "share_conversation",
       "update_todos",
       "find_knowledge",
       "read_tool_output",
@@ -1654,6 +1660,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       "params": [
         "text",
         "reason",
+      ],
+    },
+    {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
       ],
     },
     {
@@ -2156,6 +2173,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
         "note",
         "files",
         "cwd",
+      ],
+    },
+    {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
       ],
     },
     {
@@ -2739,6 +2767,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
+      ],
+    },
+    {
       "description": "列出或更新手上这件事的待办，用户在界面上看得到每一项做到哪儿。每次传完整的一份，替换原来的；传空列表就是清掉。都做完以后界面会自动收起。",
       "name": "update_todos",
       "params": [
@@ -3205,6 +3244,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       ],
     },
     {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
+      ],
+    },
+    {
       "description": "列出或更新手上这件事的待办，用户在界面上看得到每一项做到哪儿。每次传完整的一份，替换原来的；传空列表就是清掉。都做完以后界面会自动收起。",
       "name": "update_todos",
       "params": [
@@ -3663,6 +3713,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       "params": [
         "text",
         "reason",
+      ],
+    },
+    {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
       ],
     },
     {
@@ -4175,6 +4236,17 @@ exports[`单聊与群的系统提示词和工具名单快照（Place 重构基�
       "params": [
         "text",
         "files",
+      ],
+    },
+    {
+      "description": "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
+      "name": "share_conversation",
+      "params": [
+        "messages",
+        "title",
+        "hide",
+        "days",
+        "before",
       ],
     },
     {

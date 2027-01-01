@@ -5,6 +5,7 @@ import type { Me } from "../../shared/accounts.ts";
 import { t } from "../../shared/i18n.ts";
 import { appUrl, wsUrl } from "./base-url.ts";
 import type {
+  SharedConversation,
   ConversationRef,
   StarRequest,
   StarredMessage,
@@ -597,7 +598,7 @@ export interface HobApi {
   deleteRule(assistantId: string, ruleId: string): Promise<void>;
   retryDelegation(id: string): Promise<void>;
   /** 让助手准备一份可以分享的副本 */
-  startShare(place: { assistantId?: string; topicId?: string; groupId?: string }): Promise<void>;
+  share(approvalId: string): Promise<SharedConversation>;
   /** 收回分享：链接马上打不开 */
   revokeShare(approvalId: string): Promise<{ approval: Approval }>;
   answerApproval(approvalId: string, answer: AnswerApprovalBody): Promise<{ ok?: boolean; approval?: Approval; message?: string } | void>;
@@ -1133,7 +1134,7 @@ export const realApi: HobApi = {
   retryDelegation: (id) => req<void>(`api/delegations/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   answerApproval: (approvalId, answer) =>
     req<{ ok?: boolean; approval?: Approval; message?: string } | void>(`api/approvals/${encodeURIComponent(approvalId)}`, json(answer)),
-  startShare: (place) => req<void>("api/shares", json(place)),
+  share: (approvalId) => req<SharedConversation>(`api/approvals/${encodeURIComponent(approvalId)}/share`),
   revokeShare: (approvalId) => req<{ approval: Approval }>(`api/approvals/${encodeURIComponent(approvalId)}/share`, { method: "DELETE" }),
   cardPassword: (cardId) => req<{ password: string }>(`api/cards/${encodeURIComponent(cardId)}/password`, { method: "POST" }),
   answerCard: (cardId, action) =>

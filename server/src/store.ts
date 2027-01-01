@@ -20,6 +20,7 @@ import {
 } from "./topic-config.ts";
 import { readGroupDefaultModel, readGroupMemberModel } from "../../shared/group-models.ts";
 import type { Locale } from "../../shared/i18n.ts";
+import type { ShareSnapshot } from "./share.ts";
 import { t } from "../../shared/i18n.ts";
 import type {
   Approval,
@@ -809,6 +810,19 @@ export class Store {
       if (approval.status === "pending") this.pendingApprovalMap.set(approval.id, approval);
       else this.pendingApprovalMap.delete(approval.id);
     }
+  }
+
+  // ---------- 分享出去的内容 ----------
+  share(id: string): ShareSnapshot | undefined {
+    return latest<ShareSnapshot>(this.db.itemsById<StoredRecord<ShareSnapshot>>("shares.json", id)).map(withoutRevision<ShareSnapshot>)[0];
+  }
+
+  saveShare(assistantId: string, share: ShareSnapshot): void {
+    this.putOwned(this.ownerDir(assistantId), "shares.json", share);
+  }
+
+  deleteShare(id: string): void {
+    for (const { dir } of this.db.itemsById("shares.json", id)) this.db.removeItem(`${dir}/shares.json`, id);
   }
 
   // ---------- 委派 ----------

@@ -127,10 +127,11 @@ export function appHostUser(template: string | undefined, host: string): string 
   return new RegExp(`^${pattern}$`).exec(host.toLowerCase().replace(/:\d+$/, ""))?.[1];
 }
 
-/** 不看登录、靠地址认人的路，验票和验签由收的那边自己做：Webhook、聊天软件里打开的单张卡、聊天平台推来的消息。 */
+/** 不看登录、靠地址认人的路，验票和验签由收的那边自己做：Webhook、聊天软件里打开的单张卡、分享出去的对话、聊天平台推来的消息。 */
 const PUBLIC_ROUTES: { path: RegExp; methods?: string[] }[] = [
   { path: /^\/api\/webhooks\/in\/[^/]+$/, methods: ["POST"] },
   { path: /^\/api\/card-view\/[^/]+$/, methods: ["GET", "POST", "PATCH"] },
+  { path: /^\/api\/shares\/[^/]+(\/images\/\d+)?$/, methods: ["GET"] },
   { path: /^\/api\/channels\/hook\/[^/]+(\/.*)?$/ },
   { path: /^\/api\/computers\/pair$/, methods: ["POST"] },
   { path: /^\/api\/computers\/link$/, methods: ["UPGRADE"] },
