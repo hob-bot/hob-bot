@@ -431,7 +431,7 @@ const JobCard = memo(function JobCard({ job: current, round, fresh, itemId, join
 });
 
 const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false), [showRules, setShowRules] = useState(false);
   const [topics, setTopics] = useState(Boolean(draft.topics));
   useEffect(() => setTopics(Boolean(draft.topics)), [draft.topics]);
   const created = Boolean(draft.status === "created" && draft.createdAssistantId);
@@ -451,7 +451,7 @@ const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
           <Avatar assistantId={made?.id} sprite={made?.sprite ?? draft.sprite} size={46} />
           <div>
             <div className="dn">{draft.name}</div>
-            <div className="ds">{draft.status === "created" ? t("新助手 · 已创建") : t("新助手 · 草稿")}</div>
+            <div className="ds">{draft.status === "created" ? t("新助手 · 已创建") : draft.shared ? t("新助手 · 由他人分享") : t("新助手 · 草稿")}</div>
           </div>
         </div>
         <div className="kv">
@@ -476,24 +476,34 @@ const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
           )}
         </div>
         {draft.instructions ? <Disclosure className="draft-instructions-disclosure" label={t("补充提示词")} count={draft.instructions.split("\n").length} open={showInstructions} onToggle={() => setShowInstructions(value => !value)}><div className="draft-instructions">{draft.instructions}</div></Disclosure> : null}
+        {draft.shared?.rules.length ? <Disclosure className="draft-instructions-disclosure" label={t("规则")} count={draft.shared.rules.length} open={showRules} onToggle={() => setShowRules(value => !value)}><div className="draft-instructions">{draft.shared.rules.join("\n")}</div></Disclosure> : null}
         <div className={`expand${created ? "" : " open"}`} inert={Boolean(created)}>
           <div>
             <div className="kv">
               <span className="k">{t("定时任务")}</span>
               <span className={draft.routinesText ? undefined : "none"}>{draft.routinesText || t("没有")}</span>
             </div>
-            <div className="kv">
+            {draft.shared ? <>
+              <div className="kv">
+                <span className="k">{t("技能")}</span>
+                <span className={draft.shared.skills.length ? undefined : "none"}>{draft.shared.skills.join("、") || t("没有")}</span>
+              </div>
+              {draft.shared.plugins.length ? <div className="kv">
+                <span className="k">{t("需要插件")}</span>
+                <span>{draft.shared.plugins.join("、")}</span>
+              </div> : null}
+            </> : <div className="kv">
               <span className="k">{t("执行前确认")}</span>
               <span className={draft.askFirst.length ? undefined : "none"}>{draft.askFirst.join(" · ") || t("没有")}</span>
-            </div>
+            </div>}
           </div>
         </div>
         <div className="acts swap" style={{ marginTop: 12 }}>
           <div className={created ? "off" : undefined}>
-            <button className="hob-btn hob-btn-primary" onClick={() => void createDraft(draft.id, { topics })}>
+            <button className="hob-btn hob-btn-primary" onClick={() => { if (!draft.shared?.scripts || window.confirm(t("该助手包含会自动运行的脚本，请确认来源可信。继续创建？"))) void createDraft(draft.id, { topics }); }}>
               {t("创建")}
             </button>
-            <button
+            {draft.shared ? null : <button
               className="hob-btn"
               onClick={() => {
                 setText(t("请修改草稿："));
@@ -501,7 +511,7 @@ const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
               }}
             >
               {t("修改草稿")}
-            </button>
+            </button>}
           </div>
           <div className={created ? undefined : "off"}>
             <button className="hob-btn hob-btn-primary" disabled={archived} onClick={() => void select(draft.createdAssistantId!)}>

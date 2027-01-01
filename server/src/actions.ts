@@ -37,6 +37,7 @@ import { generateSaveAndFill, newPasswordModeText, passwordCharactersText, NewPa
 import { CWD_IMMUTABLE, PRIMARY_CWD_FORBIDDEN, isWorkspaceCwdChanged, normalizeWorkspaceCwdInput, validateWorkspaceCwd } from "./workspace.ts";
 import { answerAppReleaseApproval } from "./app-publish.ts";
 import { answerShare } from "./share.ts";
+import { installPack } from "./share-assistant.ts";
 import { deliverApprovalAnswer, resumeApprovalDelegation } from "./approval-answer.ts";
 import { setTopicRule } from "./topic-config.ts";
 import { redactDesktopProxySecrets } from "./desktop-proxy.ts";
@@ -2222,14 +2223,15 @@ export async function createFromDraft(runtime: HobRuntime, draftId: string, opti
       changedAt: now,
     })),
   );
+  const packFailed = draft.shared ? installPack(runtime, draft, assistant.id) : [];
   const createdRoutines: string[] = [];
   const savedRoutines: Draft["routines"] = [];
   const failedRoutines: string[] = [];
   for (const item of draft.routines) {
     try {
-      routines.create({ assistantId: assistant.id, name: item.name, instruction: item.instruction, schedules: [item.schedule] });
+      routines.create({ assistantId: assistant.id, name: item.name, instruction: item.instruction, schedules: item.schedules ?? [item.schedule], ...(item.check ? { check: item.check } : {}) });
       savedRoutines.push(item);
-      createdRoutines.push(`${item.name} · ${cronToChinese(item.schedule)}`);
+      createdRoutines.push(`${item.name} · ${(item.schedules ?? [item.schedule]).map((at) => cronToChinese(at)).join("、")}`);
     } catch (error) {
       failedRoutines.push(`${item.name}未建成：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -2237,9 +2239,10 @@ export async function createFromDraft(runtime: HobRuntime, draftId: string, opti
   const routineReport = [
     ...(createdRoutines.length ? [t("定时任务：{items}", { items: createdRoutines.join("、") })] : []),
     ...(failedRoutines.length ? [t("定时处理失败：{items}", { items: failedRoutines.join("、") })] : []),
+    ...packFailed,
   ];
 
-  const splitNote = `${monthDayText(runtime.settings.settings.general.timezone)} ${t("由 Hob 创建")}`;
+  const splitNote = `${monthDayText(runtime.settings.settings.general.timezone)} ${draft.shared ? t("由他人分享") : t("由 Hob 创建")}`;
   await router.addItem(assistant.id, { kind: "note", icon: "split", text: splitNote });
   // 新助手自己的开场：固定模板，不过模型
   await router.addItem(assistant.id, {
@@ -2273,6 +2276,7 @@ export function dismissDraft(runtime: HobRuntime, draftId: string): ActionResult
   if (!draft) return { status: 404, body: { error: "草稿不存在" } };
   if (draft.status !== "pending") return { status: 409, body: { error: "这个草稿已处理" } };
   const next: Draft = { ...draft, status: "dismissed" };
+  if (draft.shared) runtime.store.deleteShare(draft.id);
   runtime.store.saveDraft(next);
   runtime.bus.emit({ type: "draft", draft: next });
   return { status: 200, body: { draft: next } };

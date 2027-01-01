@@ -600,6 +600,10 @@ export interface HobApi {
   /** 让助手准备一份可以分享的副本 */
   share(approvalId: string): Promise<SharedConversation>;
   /** 收回分享：链接马上打不开 */
+  /** 分享的助手打成的 zip */
+  sharePack(approvalId: string): Promise<Blob>;
+  /** 添加别人分享的助手：主对话里出一张草稿卡 */
+  receiveShare(from: string): Promise<void>;
   revokeShare(approvalId: string): Promise<{ approval: Approval }>;
   answerApproval(approvalId: string, answer: AnswerApprovalBody): Promise<{ ok?: boolean; approval?: Approval; message?: string } | void>;
   answerCard(cardId: string, action: import("../../shared/cards.ts").CardActionRequest): Promise<{ card?: import("../../shared/cards.ts").CardRecord }>;
@@ -1135,6 +1139,12 @@ export const realApi: HobApi = {
   answerApproval: (approvalId, answer) =>
     req<{ ok?: boolean; approval?: Approval; message?: string } | void>(`api/approvals/${encodeURIComponent(approvalId)}`, json(answer)),
   share: (approvalId) => req<SharedConversation>(`api/approvals/${encodeURIComponent(approvalId)}/share`),
+  sharePack: async (approvalId) => {
+    const response = await fetch(appUrl(`api/approvals/${encodeURIComponent(approvalId)}/share/pack`), { credentials: "same-origin" });
+    if (!response.ok) throw new ApiError(response.status, t("导出失败"));
+    return response.blob();
+  },
+  receiveShare: async (from) => { await req("api/drafts/receive", json({ from })); },
   revokeShare: (approvalId) => req<{ approval: Approval }>(`api/approvals/${encodeURIComponent(approvalId)}/share`, { method: "DELETE" }),
   cardPassword: (cardId) => req<{ password: string }>(`api/cards/${encodeURIComponent(cardId)}/password`, { method: "POST" }),
   answerCard: (cardId, action) =>

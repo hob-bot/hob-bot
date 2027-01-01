@@ -118,7 +118,8 @@ export function PanelRootDetails({ groupId, topicId, part, desktopRow, modelsRow
       {modelsRow}
       {channelRow}
       {replyModeRow}
-      {exportable ? <button type="button" onClick={() => void startShare()}><Icon name="share" size={15} /><span>{t("分享")}</span><b>›</b></button> : null}
+      {exportable ? <button type="button" onClick={() => void startShare("conversation")}><Icon name="share" size={15} /><span>{t("分享对话")}</span><b>›</b></button> : null}
+      {exportable && a && !a.primary && !groupId && !isAssistantTopic ? <button type="button" onClick={() => void startShare("assistant")}><Icon name="share" size={15} /><span>{t("分享助手")}</span><b>›</b></button> : null}
       {exportable ? (
         <button
           type="button"

@@ -67,8 +67,8 @@ async function draw(source: HTMLElement): Promise<Blob> {
 }
 
 /** 手机上交给系统分享（能存相册、能直接发给别人），电脑上下载。返回有没有存成。 */
-export async function savePicture(title: string, source: HTMLElement): Promise<boolean> {
-  const file = new File([await draw(source)], `${title.replace(/[/\\:*?"<>|\n]+/g, "-").slice(0, 60)}.png`, { type: "image/png" });
+export async function saveFile(blob: Blob, title: string, ext: string): Promise<boolean> {
+  const file = new File([blob], `${title.replace(/[/\\:*?"<>|\n]+/g, "-").slice(0, 60)}.${ext}`, { type: blob.type });
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return true; }
     catch (error) { if ((error as Error).name === "AbortError") return false; }
@@ -78,3 +78,5 @@ export async function savePicture(title: string, source: HTMLElement): Promise<b
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return true;
 }
+
+export const savePicture = async (title: string, source: HTMLElement): Promise<boolean> => saveFile(await draw(source), title, "png");

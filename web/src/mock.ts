@@ -213,7 +213,7 @@ const CAST_ROLES: AvatarRole[] = [
 /** 302 选角角色的英文名（README 英文版的全家福截图用）。 */
 const CAST_ROLE_NAMES_EN = ["Tin Captain", "Paper-roll Typewriter", "Rack Keeper", "Antenna Scout"];
 
-export type SceneId = "share" | "share-done" | "share-file" | "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "assistant-topics-hob" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
+export type SceneId = "share" | "share-done" | "share-file" | "share-assistant" | "share-received" | "receipts" | "file-peek" | "file-peek-dark" | "job-agent" | "job-agent-ask" | "job-agent-dark" | "cards-demo" | "cards-gallery" | "cards-gallery-dark" | "cards-doc" | "cards-doc-dark" | "ask-cards-single" | "ask-cards-multi" | "ask-cards-multi-answered" | "ask-cards-job" | "ask-cards-mobile" | "ask-cards-dark" | "login-cards" | "login-cards-screens" | "desktop-delete-card" | "plugin-demo" | "tool-login-signed-out" | "tool-login-device" | "tool-login-signed-in" | "tool-login-optional" | "provider-demo" | "provider-install-progress" | "provider-install-done" | "provider-errors" | "provider-login-device" | "provider-login-web" | "provider-login-paste" | "provider-login-apikey" | "provider-login-cli" | "provider-update-confirm" | "vault" | "vault-empty" | "g-owns" | "g-owns-dark" | "topic-panel" | "readme-chat" | "readme-cards" | "readme-plugins" | "readme-apps" | "readme-knowledge" | "readme-profile" | "readme-group-now" | "readme-mobile-list" | "readme-mobile-chat" | "readme-mobile-todos" | (typeof SITE_SCENES)[number] | "image" | "image-viewer" | "act-demo" | "act-think" | "act-tool" | "act-dark" | "act-home" | "boot" | "bubbles" | "bubbles-dark" | "code-highlight" | "code-highlight-dark" | "card-130" | "card-130-dark" | "job-after" | "job-after-dark" | "routine-check-dark" | "routine-once" | "routine-once-dark" | "routine-once-list" | "ask-rounds" | "ask-rounds-answered" | "ask-rounds-group" | "ask-rounds-dark" | "ask-rounds-mobile" | "s1" | "home-attention" | "s2" | "s3" | "s4" | "s6" | "mlist" | "mchat" | "d-running" | "d-waiting" | "d-done" | "d-dark" | "d-source" | "d-mobile" | "h-hob" | "h-dark" | "h-source" | "h-settings" | "h-mobile" | "g-chat" | "g-mention" | "g-mobile" | "g-dark" | "g-team" | "todo-chat" | "todo-topic" | "todo-job" | "topics" | "topics-plain" | "read-receipt" | "read-receipt-hub" | "read-receipt-chat" | "workspace-cwd" | "workspace-cwd-dark" | "group-reply-all" | "group-reply-all-dark" | "assistant-topics" | "assistant-topics-dark" | "assistant-topics-main" | "assistant-topics-new" | "assistant-topics-closed" | "assistant-topics-home" | "assistant-topics-rules" | "assistant-topics-models" | "assistant-topics-settings" | "assistant-topics-single-settings" | "assistant-topics-draft" | "assistant-topics-hob" | "avatar-gallery" | "avatar-gallery-dark" | "avatar-home" | "avatar-home-dark" | "avatar-group" | "avatar-group-dark" | "avatar-mobile" | "avatar-clay" | "avatar-pixel" | "avatar-nogen" | "model-retry" | "model-retry-failed" | RunSceneId
   // 302：新的头像设计流程，停在第一步、看选角、定基准、全家福
   // 321：主动联系（主对话里一条主动消息、定时列表里的跟进标记）
   | "cast-new" | "cast-review" | "cast-base" | "cast-lineup"
@@ -391,6 +391,8 @@ export const SCENE_UI: Record<
   receipts: { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   share: { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "share-file": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-assistant": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
+  "share-received": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "share-done": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "file-peek": { sel: "hob", panel: "now", collapsed: false, dark: false, mobile: "chat" },
   "file-peek-dark": { sel: "hob", panel: "now", collapsed: false, dark: true, mobile: "chat" },
@@ -2647,6 +2649,37 @@ cp now.txt "$seen"`,
         ],
         ...(scene === "share-file" ? { reach: "local" as const, kept: [L("邮箱", "an email address")] } : scene === "share" ? {} : { url: "https://hob.example.com/s/k7Qm2xVd9TzR4nWb" }),
       },
+    };
+  }
+
+  const sharedDrafts: Record<string, Draft> = {};
+  if (scene === "share-assistant") {
+    assistants.find((a) => a.id === "hob")!.busy = false;
+    const item = sharedItemDemo("assistant");
+    items.hob = [
+      { kind: "user", id: "sa-1", at: minsAgo(2), text: L("把旅行管家分享给别人使用。", "Share Trip Planner so others can use it.") },
+      { kind: "question", id: "sa-2", at: minsAgo(1), approvalId: "ap-share" },
+    ];
+    approvals["ap-share"] = {
+      id: "ap-share", assistantId: "hob", title: item.name, options: [{ key: "A", label: L("分享", "Share") }], source: "router", createdAt: minsAgo(1), status: "pending",
+      share: {
+        title: item.name, at: minsAgo(1), days: 30, messages: [], item, hidden: [L("家庭住址", "a home address")],
+        full: [
+          { title: L("职责", "Role"), text: item.summary },
+          { title: L("规则", "Rules"), text: item.parts[0]!.names.join("\n") },
+          { title: L("行程表", "Itinerary"), text: L("按天列出地点、交通和用餐，每段写明步行距离。从███出发时，先查当天的列车。", "List places, transport and meals by day, with walking distance for each leg. When leaving from ███, check the day's trains first.") },
+        ],
+      },
+    };
+  }
+  if (scene === "share-received") {
+    assistants.find((a) => a.id === "hob")!.busy = false;
+    const item = sharedItemDemo("assistant");
+    items.hob = [{ kind: "user", id: "sr-1", at: minsAgo(2), text: L("朋友发来一个助手，帮我装上。", "A friend sent me an assistant. Add it for me.") }, { kind: "draft", id: "sr-2", at: minsAgo(1), draftId: "d-shared" }];
+    sharedDrafts["d-shared"] = {
+      id: "d-shared", assistantId: "hob", status: "pending", name: item.name, sprite: "bird", duty: L("行程和行李", "Trips"), dutyLong: item.summary, routines: [], askFirst: [], createdAt: minsAgo(1),
+      routinesText: L("周末去哪玩 · 每周四 20:00", "Weekend ideas · Thursdays at 20:00"),
+      shared: { rules: item.parts[0]!.names, skills: item.parts[1]!.names, plugins: item.parts[3]!.names },
     };
   }
 
@@ -5223,7 +5256,7 @@ cp now.txt "$seen"`,
     turns,
     delegations,
     approvals,
-    drafts: { "d-bird": draft },
+    drafts: { "d-bird": draft, ...sharedDrafts },
     avatars: mockAvatarGen(avatarSeries, scene, assistants),
     faces: clone(MOCK_FACES),
     routines: scene.startsWith("readme-") ? routines.filter((r) => r.id === "r-weekly-draft" || r.id === "r-daily") : routines,
@@ -10884,6 +10917,8 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       emit({ type: "profile", assistantId });
     },
     share: async (approvalId) => clone(db.approvals[approvalId]!.share!),
+    sharePack: async () => new Blob(["demo"], { type: "application/zip" }),
+    receiveShare: async () => {},
     revokeShare: async (approvalId) => {
       const ap = db.approvals[approvalId]!;
       if (ap.share) Object.assign(ap.share, { revoked: true, url: undefined });
@@ -11673,18 +11708,18 @@ export function sharedItemDemo(kind: SharedItem["kind"]): SharedItem {
     kind, name: L("旅行管家", "Trip Planner"), sprite: "bird", summary: L("按人数和预算安排行程，出发前提醒行李。", "Plans trips around your group, pace and budget, and reminds you what to pack."),
     asks: [L("周末带爸妈去杭州玩两天，他们走不了太多路", "Two easy days in Hangzhou with my parents"), L("五月去京都，预算一万，帮我排四天", "Four days in Kyoto in May on a $1,500 budget"), L("明天出发，帮我检查还缺什么", "We leave tomorrow. What are we missing?")],
     parts: [
-      { kind: "rules", title: L("工作规则", "How it works"), note: L("每天最多三个地点，每段之间留出休息时间", "No more than three places a day, with breaks in between") },
-      { kind: "skill", title: L("行程表、行李清单", "Itinerary, packing list"), note: L("2 个技能", "2 skills") },
-      { kind: "routine", title: L("出发提醒", "Departure reminder"), note: L("出发前一天 20:00", "8 PM the day before") },
-      { kind: "plugin", title: L("高德地图", "Google Maps"), note: L("添加后需连接自己的账号", "Connect your own account after adding") },
+      { kind: "rules", names: [L("每天最多三个地点，每段之间留出休息时间。", "No more than three places a day, with breaks in between.")] },
+      { kind: "skill", names: [L("行程表", "Itinerary"), L("行李清单", "Packing list")] },
+      { kind: "routine", names: [L("周末去哪玩", "Weekend ideas")], schedules: ["0 20 * * 4"] },
+      { kind: "plugin", names: [L("高德地图", "Google Maps")] },
     ],
   } : {
     kind, name: L("家庭账本", "Home Ledger"), icon: { kind: "preset", name: "money", color: "green" } as SharedItem["icon"], summary: L("两人共同记账，按月统计支出。", "Track spending together and see where the money goes."),
     shots: ["mock/share-app-1.jpg", "mock/share-app-2.jpg"],
     asks: [L("记一笔，买菜 86.5", "Add groceries, 86.50"), L("这个月比上个月多花在哪里", "Where did we spend more than last month?")],
     parts: [
-      { kind: "data", title: L("账目仅保存在自己的 Hob 中", "Your entries stay in your Hob"), note: L("不包含分享者的数据", "The sharer's data is not included") },
-      { kind: "reminder", title: L("每月 1 日发送上月小结", "Monthly summary on the 1st"), note: L("可在应用中关闭", "Can be turned off in the app") },
+      { kind: "data", names: [] },
+      { kind: "reminder", names: [L("每月 1 日发送上月小结", "Monthly summary on the 1st")] },
     ],
   };
 }

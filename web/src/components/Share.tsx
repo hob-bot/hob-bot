@@ -1,14 +1,15 @@
-// 分享会话：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
+// 分享会话和助手：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Card, CardRecord } from "../../../shared/cards.ts";
+import { cronToChinese } from "../../../shared/cron-text.ts";
 import { currentLocale, t } from "../../../shared/i18n.ts";
 import type { AppSummary, Approval, SharedConversation, SharedItem } from "../../../shared/types.ts";
 import { splitTables } from "../markdown.ts";
 import { Icon } from "../icons.tsx";
 import { appUrl } from "../base-url.ts";
-import { savePicture } from "../save-picture.ts";
-import { answer, loadShare, revokeShare, setNotice } from "../store.ts";
+import { saveFile, savePicture } from "../save-picture.ts";
+import { answer, loadShare, revokeShare, setNotice, sharePack } from "../store.ts";
 import { copyText } from "../clipboard.ts";
 import { Avatar } from "../sprites.tsx";
 import { AppIcon } from "./AppIcon.tsx";
@@ -39,32 +40,62 @@ export function SharePage({ share, footer, image = appUrl }: { share: SharedConv
 
 const PART_ICON = { rules: "rule", skill: "book", routine: "clock", plugin: "plugin", reminder: "bell", data: "lock" } as const;
 
-/** 别人打开助手、应用的链接看到的介绍页：是什么、能怎么用、装进去有哪些东西，点一下装进自己的 Hob。 */
-export function SharedItemPage({ item, onAdd, footer }: { item: SharedItem; onAdd: (hob?: string) => void; footer?: ReactNode }) {
-  const app = item.kind === "app", [own, setOwn] = useState(false), [hob, setHob] = useState(""), [copied, setCopied] = useState(false);
+const list = (names: string[]) => new Intl.ListFormat(currentLocale()).format(names);
+/** 每一行的标题和说明：名字是用户起的，其余按看的人的语言写。 */
+function partText({ kind, names, schedules = [] }: SharedItem["parts"][number]): [string, string] {
+  if (kind === "rules") return [t("工作规则"), names.join(currentLocale() === "en" ? " " : "")];
+  if (kind === "skill") return [list(names), t("{n} 个技能", { n: names.length })];
+  if (kind === "routine") return [names[0]!, list(schedules.map((at) => cronToChinese(at, currentLocale())))];
+  if (kind === "plugin") return [list(names), t("添加后需连接自己的账号")];
+  if (kind === "reminder") return [names[0]!, t("可在应用中关闭")];
+  return [t("数据仅保存在自己的 Hob 中"), t("不包含分享者的数据")];
+}
+
+const OWN_KEY = "hob.own-address";
+/** 分享的人用的是内网地址：官方服务取不到，只能装到同一个网络里的 Hob。 */
+const nearby = () => /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)|\.(local|lan|ts\.net)$/.test(location.hostname);
+
+/** 添加到哪里：直接装，或者填自己部署的那台的地址，或者把链接发给它。 */
+function AddTo({ app, onAdd }: { app: boolean; onAdd: (hob?: string) => void }) {
+  const [lan] = useState(nearby), [own, setOwn] = useState(lan), [hob, setHob] = useState(() => localStorage.getItem(OWN_KEY) ?? ""), [copied, setCopied] = useState(false);
+  const open = () => {
+    const url = URL.parse(/^https?:\/\//i.test(hob.trim()) ? hob.trim() : `https://${hob.trim()}`);
+    if (!url) return;
+    const address = `${url.origin}${url.pathname.replace(/\/+$/, "")}/`;
+    localStorage.setItem(OWN_KEY, address);
+    onAdd(address);
+  };
+  return (
+    <div className="share-add">
+      {lan ? null : <button className="hob-btn hob-btn-primary" onClick={() => onAdd()}>{app ? t("安装到我的 Hob") : t("添加到我的 Hob")}</button>}
+      {own ? <form className="share-own-form" onSubmit={(e) => { e.preventDefault(); open(); }}>
+        <div><input inputMode="url" autoCapitalize="none" autoCorrect="off" required autoFocus={!lan} placeholder="https://hob.example.com" aria-label={t("Hob 的地址")} value={hob} onChange={(e) => setHob(e.target.value)} /><button className="hob-btn">{t("打开")}</button></div>
+        <button type="button" className="share-own" onClick={() => void copyText(location.href).then(setCopied)}>{copied ? t("已复制") : t("或复制链接，发送给自己的 Hob")}</button>
+      </form> : <button className="share-own" onClick={() => setOwn(true)}>{t("使用自部署的 Hob")}</button>}
+    </div>
+  );
+}
+
+/** 别人打开助手、应用的链接看到的介绍页：是什么、能怎么用、装进去有哪些东西，点一下装进自己的 Hob。onAdd 不给就是分享的人自己在看。 */
+export function SharedItemPage({ item, onAdd, footer }: { item: SharedItem; onAdd?: (hob?: string) => void; footer?: ReactNode }) {
+  const app = item.kind === "app";
   return (
     <article className="share-page share-item">
       <header>
         {app ? <AppIcon app={{ id: item.name, icon: item.icon } as AppSummary} size={72} /> : <Avatar assistantId="shared" sprite={item.sprite ?? "hob"} size={80} />}
         <h1>{item.name}</h1>
         <p>{item.summary}</p>
-        <div className="share-add">
-          <button className="hob-btn hob-btn-primary" onClick={() => onAdd()}>{app ? t("安装到我的 Hob") : t("添加到我的 Hob")}</button>
-          {own ? <form className="share-own-form" onSubmit={(e) => { e.preventDefault(); onAdd(hob.trim()); }}>
-            <div><input type="url" required autoFocus placeholder="https://hob.example.com" aria-label={t("Hob 的地址")} value={hob} onChange={(e) => setHob(e.target.value)} /><button className="hob-btn">{t("打开")}</button></div>
-            <button type="button" className="share-own" onClick={() => void copyText(location.href).then(setCopied)}>{copied ? t("已复制") : t("或复制链接，发送给自己的 Hob")}</button>
-          </form> : <button className="share-own" onClick={() => setOwn(true)}>{t("使用自部署的 Hob")}</button>}
-        </div>
+        {onAdd ? <AddTo app={app} onAdd={onAdd} /> : null}
       </header>
       {item.shots?.length ? <div className="share-shots">{item.shots.map((src) => <img key={src} src={src} alt="" />)}</div> : null}
       {item.asks?.length ? <section>
         <h2>{t("使用示例")}</h2>
         <ul className="share-asks">{item.asks.map((ask) => <li key={ask}><Icon name="follow" size={14} /><span>{ask}</span></li>)}</ul>
       </section> : null}
-      <section>
+      {item.parts.length ? <section>
         <h2>{app ? t("安装后") : t("包含内容")}</h2>
-        <ul className="share-parts">{item.parts.map((part) => <li key={part.title}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{part.title}</strong><small>{part.note}</small></span></li>)}</ul>
-      </section>
+        <ul className="share-parts">{item.parts.map((part, i) => { const [title, note] = partText(part); return <li key={i}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{title}</strong><small>{note}</small></span></li>; })}</ul>
+      </section> : null}
       {footer}
     </article>
   );
@@ -83,32 +114,35 @@ export function ShareFooter({ item }: { item?: boolean }) {
 
 /** 分享卡：看一眼要发出去的样子、隐去了什么，点一下才生成链接。分享以后还是这张卡，换成链接到什么时候、复制和收回。 */
 export function ShareCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
-  const share = approval.share!, full = useRef<HTMLDialogElement>(null), page = useRef<HTMLDivElement>(null);
+  const share = approval.share!, item = share.item, full = useRef<HTMLDialogElement>(null), page = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false), [whole, setWhole] = useState<SharedConversation>();
   const pending = approval.status === "pending", done = approval.status === "answered" && Boolean(share.url || share.file) && !share.revoked;
-  const list = (items: string[]) => new Intl.ListFormat(currentLocale()).format(items);
   const until = new Date(Date.parse(approval.answeredAt ?? share.at) + share.days * 86400000), expired = Boolean(share.url) && until.getTime() < Date.now();
-  const live = done && !expired;
+  const live = done && !expired, date = until.toLocaleDateString(currentLocale(), { month: "long", day: "numeric" });
   const copy = async () => { setCopied(await copyText(share.url!)); window.setTimeout(() => setCopied(false), 2000); };
-  const load = async () => { const value = whole ?? ((share.count ?? 0) > share.messages.length ? await loadShare(approval.id) : share); if (value) flushSync(() => setWhole(value)); return value; };
-  const download = async () => { const value = await load(); return Boolean(value) && await savePicture(value!.title, page.current!).catch(() => { setNotice(t("图片生成失败")); return false; }); };
+  const load = async () => { const value = whole ?? (item || (share.count ?? 0) > share.messages.length ? await loadShare(approval.id) : share); if (value) flushSync(() => setWhole(value)); return value; };
+  const download = async () => {
+    if (item) return sharePack(approval.id).then((zip) => saveFile(zip, item.name, "zip")).catch(() => { setNotice(t("文件保存失败")); return false; });
+    const value = await load(); return Boolean(value) && await savePicture(value!.title, page.current!).catch(() => { setNotice(t("图片生成失败")); return false; });
+  };
   const save = () => void download().then((saved) => { if (saved && pending) void answer(approval.id, { key: share.reach === "none" ? "A" : "C" }); });
-  const nearby = share.reach === "local" ? t("该链接仅限同一网络内打开。") : "";
-  const [state, note] = pending ? [t("隐私信息可能有遗漏，分享前请查看完整内容。"), [share.hidden.length && t("已隐去{list}。", { list: list(share.hidden) }), share.kept?.length && t("仍包含{list}。", { list: list(share.kept) }), (share.reach === "none" ? t("未开启远程访问，将保存为图片，可直接发送给他人。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days })) + nearby].filter(Boolean).join(currentLocale() === "en" ? " " : "")]
-    : live ? (share.file ? [t("已保存为图片"), t("发送该图片即可分享。")] : [t("已分享"), t("{date}前，获得链接的人都可以查看。", { date: until.toLocaleDateString(currentLocale(), { month: "long", day: "numeric" }) }) + nearby])
+  const lanOnly = share.reach === "local" ? t("该链接仅限同一网络内打开。") : "";
+  const [state, note] = pending ? [share.hidden.length ? t("已隐去{list}。", { list: list(share.hidden) }) : "", (share.reach === "none" ? item ? t("未开启远程访问，将保存为文件，可直接发送给他人。") : t("未开启远程访问，将保存为图片，可直接发送给他人。") : item ? t("获得链接的人都可以添加，{n} 天后失效。", { n: share.days }) : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days })) + lanOnly]
+    : live ? (share.file ? item ? [t("已保存为文件"), t("对方将文件发送给自己的 Hob 即可添加。")] : [t("已保存为图片"), t("发送该图片即可分享。")] : [t("已分享"), (item ? t("{date}前，获得链接的人都可以添加。", { date }) : t("{date}前，获得链接的人都可以查看。", { date })) + lanOnly])
     : share.revoked ? [t("已收回"), t("链接已不能打开。")] : expired ? [t("已到期"), t("链接已不能打开。")] : [t("未分享"), t("没有生成链接。")];
+  const view = () => { full.current?.showModal(); void load(); };
   const saveButton = (main: boolean, label: string) => <button className={`hob-btn${main ? " hob-btn-primary" : ""}`} onClick={save}>{label}</button>;
   return (
     <div className={`b q qhandoff share-card${fresh ? " enter" : ""}${pending || live ? "" : " off"}`}>
-      <button className="share-thumb" title={t("查看完整内容")} aria-label={t("查看完整内容")} onClick={() => { full.current?.showModal(); void load(); }}>
-        <span inert><SharePage share={share} /></span>
-        <em>{t("查看完整内容")}</em>
-      </button>
-      <div className="qhandoff-task">{state}</div>
+      <button className="share-thumb" title={t("查看完整内容")} aria-label={t("查看完整内容")} onClick={view}>
+        <span inert>{item ? <SharedItemPage item={item} /> : <SharePage share={share} />}</span>
+              </button>
+      {state ? <div className="qhandoff-task">{state}</div> : null}
+      {pending && share.kept?.length ? <div className="qhandoff-screen">{t("仍包含{list}。", { list: list(share.kept) })}</div> : null}
       <div className="qhandoff-screen">{note}</div>
       {pending ? <div className="share-acts">
-        {saveButton(share.reach === "none", t("保存图片"))}
-        {share.reach !== "none" ? <button className="hob-btn hob-btn-primary" onClick={() => void answer(approval.id, { key: "A" })}>{t("分享")}</button> : null}
+        {saveButton(share.reach === "none", item ? t("保存文件") : t("保存图片"))}
+        {share.reach !== "none" ? <button className="hob-btn hob-btn-primary" onClick={view}>{t("分享")}</button> : null}
       </div> : live ? <div className="share-acts">
         {share.file ? saveButton(false, t("再次保存")) : <>
           <button className="hob-btn" onClick={() => void revokeShare(approval.id)}>{t("收回")}</button>
@@ -117,7 +151,17 @@ export function ShareCard({ approval, fresh }: { approval: Approval; fresh: bool
       </div> : null}
       <dialog className="share-full" ref={full} onClick={(e) => { if (e.target === e.currentTarget) full.current?.close(); }}>
         <button className="hob-icon-btn hob-icon-btn-lg share-close" title={t("关闭")} aria-label={t("关闭")} onClick={() => full.current?.close()}><Icon name="close" size={18} /></button>
-        <div ref={page}><SharePage share={whole ?? share} footer={<ShareFooter />} /></div>
+        {item ? <>
+          <SharedItemPage item={item} />
+          {whole?.full ? <section className="share-texts">
+            <h2>{t("全部内容")}</h2>
+            {whole.full.map((part, i) => <details key={i} open={part.text.length < 600}><summary>{part.title}</summary><p>{part.text}</p></details>)}
+          </section> : null}
+        </> : <div ref={page}><SharePage share={whole ?? share} footer={<ShareFooter />} /></div>}
+        {pending ? <div className="share-check">
+          <span>{t("请检查是否仍有隐私信息。")}</span>
+          {share.reach === "none" ? saveButton(true, item ? t("保存文件") : t("保存图片")) : <button className="hob-btn hob-btn-primary" onClick={() => { full.current?.close(); void answer(approval.id, { key: "A" }); }}>{t("确认分享")}</button>}
+        </div> : null}
       </dialog>
     </div>
   );

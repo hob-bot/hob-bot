@@ -37,7 +37,8 @@ import type {
   UsagePricePatch,
   UsageRange,
 } from "../../shared/types.ts";
-import { openShare, ownShare, revokeShare, SHARE_PATH, shareImage } from "./share.ts";
+import { openShare, ownShare, revokeShare, SHARE_PATH, shareImage, sharePack } from "./share.ts";
+import { receiveAssistant } from "./share-assistant.ts";
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { connectProvider } from "./provider-connect.ts";
@@ -3354,6 +3355,11 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   const sharedImage = (c: Context, file: ReturnType<typeof shareImage>) => file
     ? new Response(streamChecked(file.path).body, { headers: { "content-type": file.mime, "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "cache-control": "private, max-age=3600" } })
     : c.json({ error: "图片不存在" }, 404);
+  const sharedPack = (pack: ReturnType<typeof sharePack>) => pack
+    ? new Response(pack.zip as unknown as BodyInit, { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${pack.name}.zip`)}`, "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "cache-control": "no-store" } })
+    : Response.json({ error: t("此链接已失效。") }, { status: 404 });
+  app.get(`${SHARE_PATH}:token/pack`, (c) => sharedPack(sharePack(runtime, { token: c.req.param("token") })));
+  app.get("/api/approvals/:id/share/pack", (c) => sharedPack(sharePack(runtime, { id: c.req.param("id") })));
   app.get(`${SHARE_PATH}:token`, (c) => sharedPage(c, openShare(runtime, c.req.param("token"))));
   app.get(`${SHARE_PATH}:token/images/:n`, (c) => sharedImage(c, shareImage(runtime, { token: c.req.param("token") }, Number(c.req.param("n")))));
   app.get("/api/approvals/:id/share", (c) => sharedPage(c, ownShare(runtime, c.req.param("id"))));
@@ -3441,6 +3447,15 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   });
   app.post(`${CARD_TICKET_PATH}:ticket`, ticketed(postCard));
   app.patch(`${CARD_TICKET_PATH}:ticket`, ticketed(patchCard));
+
+  // 在分享页点了「添加到我的 Hob」：主对话里出一张草稿卡，确认了才装
+  app.post("/api/drafts/receive", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { from?: unknown };
+    const primary = store.assistants().find((one) => one.primary);
+    if (!primary || typeof body.from !== "string") return c.json({ error: t("缺少分享链接。") }, 400);
+    try { return c.json({ draft: await receiveAssistant(runtime, primary.id, body.from) }); }
+    catch (error) { return c.json({ error: userError(error instanceof Error ? error.message : String(error)) }, 400); }
+  });
 
   app.post("/api/drafts/:id/create", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { topics?: unknown };

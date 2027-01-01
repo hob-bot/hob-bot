@@ -15044,9 +15044,8 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-sui { max-width: min(100%, 560px); }
 .share-img { display: block; max-width: min(100%, 420px); max-height: 560px; border-radius: 20px; }
 .share-name { margin: var(--sp-6) 0 calc(-1 * var(--sp-2)) 14px; color: var(--text2); font-size: var(--fs-sm); }
-.share-thumb { position: relative; display: block; width: 100%; height: 232px; overflow: hidden; border-radius: 16px; background: var(--bg); }
+.share-thumb { display: block; width: 100%; height: 232px; overflow: hidden; border-radius: 16px; background: var(--bg); mask-image: linear-gradient(#000 78%, transparent); }
 .share-thumb > span { display: block; zoom: .6; pointer-events: none; }
-.share-thumb > em { position: absolute; inset: auto 0 0; padding: 48px 0 12px; background: linear-gradient(transparent, var(--bg) 66%); color: var(--text2); font-size: var(--fs-sm); font-style: normal; text-align: center; }
 .share-thumb .share-page { padding: 22px 22px 0; }
 .share-card .qhandoff-task { margin-top: var(--sp-5); }
 .share-full { width: min(720px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 24px 80px rgba(0, 0, 0, .28); }
@@ -15076,6 +15075,8 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-item section { margin-top: 32px; }
 .share-item h2 { margin-bottom: var(--sp-4); font-size: var(--fs-base); font-weight: 600; }
 .share-asks, .share-parts { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.share-item ul > li { margin: 0; padding: 0; }
+.share-item ul > li::before { content: none; }
 .share-asks { gap: var(--sp-4); }
 .share-asks li { display: flex; gap: var(--sp-3); line-height: 1.5; }
 .share-asks .i { flex: none; margin-top: .3em; color: var(--text3); }
@@ -15088,5 +15089,14 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-shots { display: flex; gap: 12px; margin: 32px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 20px; }
 .share-shots img { flex: none; width: min(62%, 248px); border-radius: 20px; scroll-snap-align: start; outline: 1px solid color-mix(in srgb, var(--text) 6%, transparent); outline-offset: -1px; }
 @media (min-width: 768px) { .share-shots { justify-content: safe center; } }
+.share-parts small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.share-texts { max-width: 680px; margin: 0 auto; padding: 0 20px 28px; box-sizing: border-box; text-align: left; }
+.share-texts h2 { margin-bottom: var(--sp-4); font-size: var(--fs-base); font-weight: 600; }
+.share-texts details { margin-top: var(--sp-3); padding: 14px 18px; border-radius: 20px; background: var(--bubble); }
+.share-texts summary { font-weight: 500; overflow-wrap: anywhere; cursor: pointer; }
+.share-texts p { margin-top: var(--sp-3); color: var(--text2); font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-check { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--sp-5); padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -12px 24px var(--bg); }
+.share-check span { flex: 1; color: var(--text2); font-size: var(--fs-sm); text-align: left; }
+.share-check .hob-btn { flex: none; min-height: 40px; padding-inline: 20px; }
 .share-gone { padding: 30vh 24px; text-align: center; color: var(--text2); }
 @media (max-width: 767px) { .share-full { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; } }

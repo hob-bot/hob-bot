@@ -531,6 +531,12 @@ function initialTab(): MobileTab | undefined {
 }
 
 /** 打开页面时地址里的 hash；读一次，后面 history 会改写地址。 */
+// 从分享页点「添加到我的 Hob」过来：#/add?from=<分享链接>。先记下再进首页，登录、注册绕一圈回来还在
+const ADD_KEY = "hob.add";
+if (typeof location !== "undefined" && location.hash.startsWith("#/add?")) {
+  localStorage.setItem(ADD_KEY, new URLSearchParams(location.hash.slice("#/add?".length)).get("from") ?? "");
+  history.replaceState(history.state, "", location.pathname + location.search);
+}
 const bootRoute = parseRoute(authEntry.linked ? "#/settings/account" : location.hash);
 
 /** 地址里的系列 id：自带的、user-…、<插件 id>/<系列 id>（编码后的 / 也认）。 */
@@ -2045,6 +2051,7 @@ async function loadBootstrap(reconnect = false) {
       set({ gsel: null });
     }
     if (!reconnect) set({ bootSettled: true });
+    if (!reconnect) void addShared();
     if (state.page === "knowledge") void loadKnowledge();
     if (state.page === "apps") { void loadApps(); if (state.openAppId) { void loadAppLog(state.openAppId); void loadAppStats(state.openAppId); void loadAppConfig(state.openAppId); } }
     // 断线期间漏掉的 channels 事件（比如切到聊天软件里配对，页面被挂起）：回来补拉一次
@@ -3802,9 +3809,22 @@ export async function stopAssistant(id: string) {
 /* ---------------- 审批 / 草稿 ---------------- */
 
 /** 点了「分享」：就是替用户说一句，眼前这个助手挑内容、隐去个人信息，准备好了在对话里发确认卡。 */
-export async function startShare() {
+export async function startShare(what: "conversation" | "assistant") {
   set({ sheet: false });
-  await send(t("把这段对话做成可以分享的网页。"));
+  await send(what === "assistant" ? t("把这个助手分享给别人使用。") : t("把这段对话做成可以分享的网页。"));
+}
+
+/** 添加刚才在分享页选的那个助手：主对话里出一张草稿卡，点了「创建」才装。 */
+async function addShared() {
+  const from = localStorage.getItem(ADD_KEY), primary = state.assistants.find((a) => a.primary);
+  if (!from || !primary) return;
+  localStorage.removeItem(ADD_KEY);
+  await select(primary.id);
+  try {
+    await api.receiveShare(from);
+  } catch (e) {
+    set({ notice: t("添加失败：{error}", { error: errText(e) }) });
+  }
 }
 
 /** 卡片上的缩略图只有开头几条，点开才取完整的。 */
@@ -3816,6 +3836,8 @@ export async function loadShare(approvalId: string) {
     return undefined;
   }
 }
+
+export const sharePack = (approvalId: string) => api.sharePack(approvalId);
 
 export async function revokeShare(approvalId: string) {
   try {

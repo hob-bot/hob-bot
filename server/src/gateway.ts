@@ -131,7 +131,7 @@ export function appHostUser(template: string | undefined, host: string): string 
 const PUBLIC_ROUTES: { path: RegExp; methods?: string[] }[] = [
   { path: /^\/api\/webhooks\/in\/[^/]+$/, methods: ["POST"] },
   { path: /^\/api\/card-view\/[^/]+$/, methods: ["GET", "POST", "PATCH"] },
-  { path: /^\/api\/shares\/[^/]+(\/images\/\d+)?$/, methods: ["GET"] },
+  { path: /^\/api\/shares\/[^/]+(\/images\/\d+|\/pack)?$/, methods: ["GET"] },
   { path: /^\/api\/channels\/hook\/[^/]+(\/.*)?$/ },
   { path: /^\/api\/computers\/pair$/, methods: ["POST"] },
   { path: /^\/api\/computers\/link$/, methods: ["UPGRADE"] },

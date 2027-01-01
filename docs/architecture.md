@@ -1076,13 +1076,15 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
 - **参数**：`theme=light|dark`、`lang=zh|en`，不写就跟系统。
 - **告诉外面的事**：内容高度变了 `{ type: "size", height }`，卡交了或失效了 `{ type: "done", state: "submitted" | "expired" }`。嵌在网页里走 `postMessage`（多带 `source: "hob-card"`），iOS 走 `webkit.messageHandlers.hobCard`。
 
-### 分享会话（`server/src/share.ts`、`web/share.html`）
+### 分享会话和助手（`server/src/share.ts`、`share-assistant.ts`、`web/share.html`）
 
 网页上的「分享」只是替用户说一句话，挑内容和隐去信息由眼前的助手用 `share_conversation` 做：先列出带编号的消息，再交编号、标题和要隐去的原文。文字一律从原消息里取，助手改不了；隐去的原文在选中的消息里找不到就报错。含密钥、密码库里的密码就不出卡，其余查得到的个人信息（手机号、邮箱、证件号、内网地址）写在卡上由用户决定。
 
 - **存**：内容单独存一份在 `assistants/<id>/shares.json`，`Approval.share` 只带开头几条给缩略图用，完整的从 `GET /api/approvals/:id/share` 取。图片存的是路径，给出去时换成编号。
 - **看**：用户点了分享才生成 16 字节的随机串，地址是 `/share.html?id=<审批 id>.<随机串>`，多用户时再带 `&u=<用户 id>`；标题不进地址。`GET /api/shares/*` 不看登录，到期、收回、对话或助手已删除的都是 404，响应带 `noindex`。
 - **地址**：和聊天渠道一样用 `ChannelManager.baseUrl()`。内网地址照样给链接并写明（`reach: "local"`），只有本机地址时只能存图片（`reach: "none"`）。
+- **助手**：`share_assistant` 先列出职责、补充提示词、规则、定时任务和技能的全文，助手看过以后交介绍、要隐去的原文和不带的编号，其余和会话走同一条路（隐去、查密钥、确认卡、链接）。给出去的是 `assistant.json`（`AssistantPack`，`format: 1`），放在 zip 里，链接和文件是同一份：`GET /api/shares/:token/pack`。记忆、对话、文件、账号、电脑和线路不带；技能里不是文字的附件、只跑一次或要在某台电脑上检查的定时任务也不带。看的人只看到介绍（`SharedItem`），全文只给分享的人在确认前检查（`full`）。
+- **收助手**：链接从 `#/add?from=`（先记在浏览器里，登录注册回来还在）或助手的 `add_shared` 进来，zip 只走后者。按结构核对后出一张助手草稿卡（`Draft.shared`），全文暂存在 `shares.json`（id 是草稿的），点了「创建」才写规则、技能和定时任务。取链接时只用里面的域名和编号拼地址，别的路径不认。
 - **图片**（`web/src/save-picture.ts`）：在网页里把分享页连同用得到的样式放进一个手机宽的空白窗口排好，再画成 PNG，服务端不参与。
 
 ## 聊天渠道（`server/src/channels/`）

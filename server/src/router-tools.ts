@@ -41,7 +41,7 @@ import { updateAssistant } from "./actions.ts";
 import { ensureFacePicture } from "./avatar-auto.ts";
 import { assistantForPlace, defaultWorkRef, jobModel, noteOf, thinkingLevelsOf, usableRefs } from "./models.ts";
 import { overviewTool } from "./overview.ts";
-import { shareTool } from "./share.ts";
+import { addSharedTool, shareAssistantTool, shareTool } from "./share.ts";
 import { appTools } from "./apps-tools.ts";
 import { secretTools } from "./secret-use.ts";
 import { searchTools } from "./search.ts";
@@ -2396,7 +2396,7 @@ export function buildRouterTools(
     });
   }
 
-  tools.push(shareTool(runtime, assistantId, place), updateTodosTool(runtime, { assistantId, ...(place ? { place } : {}) }), findKnowledgeTool(runtime), searchKnowledgeTool(runtime, assistantId), ...searchTools(runtime.home, () => runtime.settings.settings.search, () => runtime.settings.settings.providers, () => runtime.settings.settings.general));
+  tools.push(shareTool(runtime, assistantId, place), shareAssistantTool(runtime, assistantId, place), addSharedTool(runtime, assistantId, place), updateTodosTool(runtime, { assistantId, ...(place ? { place } : {}) }), findKnowledgeTool(runtime), searchKnowledgeTool(runtime, assistantId), ...searchTools(runtime.home, () => runtime.settings.settings.search, () => runtime.settings.settings.providers, () => runtime.settings.settings.general));
   return tools;
 }
 

@@ -1976,6 +1976,10 @@ export interface SharedConversation {
   title: string;
   at: Iso;
   messages: SharedMessage[];
+  /** 分享的是助手或应用：页面画介绍，不画对话，messages 是空的 */
+  item?: SharedItem;
+  /** 只给分享的人自己看：助手里每一份文字的全文，确认前好检查 */
+  full?: { title: string; text: string }[];
 }
 
 /** 分享出去的一条：文字、一张卡片或一张图，三样里有一样。 */
@@ -1994,15 +1998,16 @@ export interface SharedItem {
   kind: "assistant" | "app";
   name: string;
   summary: string;
-  /** 助手的头像 */
+  /** 助手的头像；face 是自己画的那一个，别人的 Hob 里没有 */
   sprite?: SpriteId;
+  face?: Face;
   /** 应用的图标和截图 */
   icon?: AppIcon;
   shots?: string[];
   /** 可以怎么说、怎么用 */
   asks?: string[];
-  /** 装进去的有哪些 */
-  parts: { kind: "rules" | "skill" | "routine" | "plugin" | "reminder" | "data"; title: string; note: string }[];
+  /** 装进去的有哪些；names 是用户自己起的名字或规则原文，其余的话由看的人那边按自己的语言写 */
+  parts: { kind: "rules" | "skill" | "routine" | "plugin" | "reminder" | "data"; names: string[]; schedules?: string[] }[];
 }
 
 export interface ShareApproval extends SharedConversation {
@@ -2036,9 +2041,11 @@ export interface Draft {
   cwd?: string;
   /** 草稿要建成多话题助手 */
   topics?: boolean;
-  routines: { name: string; instruction: string; schedule: string }[]; // 草稿卡 "定时任务" 行
+  routines: { name: string; instruction: string; schedule: string; schedules?: string[]; check?: RoutineCheck }[]; // 草稿卡 "定时任务" 行；schedules、check 只有别人分享来的才有
   routinesText: string; // 草稿卡 "定时任务" 行的展示文字
   askFirst: string[]; // 执行前确认的事项
+  /** 别人分享来的：一起装进去的有哪些；scripts 是里面有会运行的脚本 */
+  shared?: { rules: string[]; skills: string[]; plugins: string[]; scripts?: true };
   readonly carry?: { readonly conversations?: number }; // 仅供读取旧数据，未实际迁移对话
   createdAssistantId?: string;
   createdAt: Iso;
