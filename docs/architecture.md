@@ -235,12 +235,12 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
   assistants/<id>/
     profile.json             Assistant（名字、职责、头像、置顶、通知、topics 模式开关…）
     instructions.archived.md  旧补充说明的存档（有内容时才有）
-    rules.json               Rule[]   要先问你 / 规矩（多话题助手作为各话题的默认规则）
+    rules.json               Rule[]   要先问你 / 规矩（作为各话题的默认规则）
     worklog.jsonl            WorklogEntry 每行一条
-    router.jsonl             该助手的主对话（单会话助手即唯一的对话；pi 的会话格式）
+    router.jsonl             该助手的主对话（pi 的会话格式）
     state.json               主对话/单聊的未读位置
     todos.json               主对话/单聊的待办 TodoItem[]，按做的先后
-    topics/<tid>/            多话题助手的独立话题（一个话题一个目录）
+    topics/<tid>/            助手的话题（一个话题一个目录）
       topic.json             AssistantTopic（名字、自动起名标记、cwd、overrides、创建与关闭信息）
       router.jsonl           这个话题的独立对话（pi 的会话格式）
       state.json             这个话题的未读位置
@@ -324,9 +324,9 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 
 ## 核心对象（契约在 `shared/types.ts`，前后端共用，改它要两边一起改）
 
-- **`Place`（会话地址，`server/src/place.ts`）**：`{ groupId?: string; topicId?: string }`，统一表达一件事属于哪个会话——都不填是助手的主对话（单会话助手即单聊），`groupId` 是群的综合或群话题，`topicId` 是助手自己的话题；两者不同时存在。`Job`、`Approval`、`CardRecord`、`Routine`、`DesktopScreenUser` 和相关实时事件都据此定位会话和回流；`Delegation` 另记 `fromTopicId` / `toTopicId`，`TopicHandover` 记 `fromTopicId`。
+- **`Place`（会话地址，`server/src/place.ts`）**：`{ groupId?: string; topicId?: string }`，统一表达一件事属于哪个会话——都不填是助手的主对话，`groupId` 是群的综合或群话题，`topicId` 是助手自己的话题；两者不同时存在。`Job`、`Approval`、`CardRecord`、`Routine`、`DesktopScreenUser` 和相关实时事件都据此定位会话和回流；`Delegation` 另记 `fromTopicId` / `toTopicId`，`TopicHandover` 记 `fromTopicId`。
 - **归属树（`server/src/ownership.ts`）**：统一表达「全局 → 助手 / 群 → 话题」的归属关系与配置继承。
-  - **节点**：树根 `"global"`，以及四种可序列化对话节点 `OwnerNode`（带稳定字符串键）：助手（`assistant`，`a:<aid>`，单会话助手单聊或多话题助手主对话）、助手话题（`assistantTopic`，`at:<aid>:<tid>`，父节点为助手）、群（`group`，`g:<gid>`，群的综合）、群话题（`groupTopic`，`gt:<tid>`，父节点为群）。
+  - **节点**：树根 `"global"`，以及四种可序列化对话节点 `OwnerNode`（带稳定字符串键）：助手（`assistant`，`a:<aid>`，助手的主对话）、助手话题（`assistantTopic`，`at:<aid>:<tid>`，父节点为助手）、群（`group`，`g:<gid>`，群的综合）、群话题（`groupTopic`，`gt:<tid>`，父节点为群）。
   - **属性分类与生效规则**：
 
     | 类 | 规则 | 属性 |
@@ -339,7 +339,7 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 
   - **接口**：`nodeKey` / `parseNodeKey` / `sameNode` 做节点键互转；`nodeOf(assistantId, place, store)` 与 `placeOfNode(node)`（及 `groupNodeOf`）在会话地址与节点间互转（群节点不依赖助手）；`parentOf(node, store)`、`chainOf(node, store)` 从当前节点一路遍历到 `"global"`；解析结果统一为 `ResolvedValue<T>`（`{ value, source, inherited? }`，`source` 为生效节点或 `"global"` / `"default"`，`inherited` 为不算当前层时的值与来源），通用求值走 `resolveChain`；锁住类属性用 `lockedBy(node, prop, store)`（及建下级前的 `lockedByParent(parent, prop, store)`）返回锁住它的上级节点。工作目录（`workspace.ts`、建话题时的锁定检查）和群话题回应方式经此求值。模型的几层候选各自带成员维度和可用性过滤，仍在 `models.ts`（`groupModelPick`、`groupDefaultModelPick`、`assistantTopicModelPick`），返回同样的 `{ source, pick, inherited }`，层次照上表。
 - **Assistant（助手）**：主助手 `id = "hob"` 唯一内置，首次启动自动创建；其余都是用户数据。首次启动另外带上「敏捷团队」：5 个收起的助手（产品负责人、架构师、开发、测试、发布）和一个默认群，只建一次，标记写在 `system/seeded.json`，用户删了、归档了都不补回来；多人服务器上只有主人带，其他账号只从主助手开始；这 5 个是 `hidden`（收起的助手），老用户已经占了同名 id（`po`、`dev`…）就换一个不冲突的，不覆盖原来的助手。`duty` 是职责简介，`dutyLong` 是详细职责；创建助手时从草稿复制，旧助手启动时从对应的已创建草稿幂等回填。`topics?: { enabledAt: Iso }` 是多话题模式的单向开关：存在即为多话题模式，缺失为单会话；只能开启不能关回。主助手一直能开话题，不存这个字段：判断用 `place.ts` 的 `hasTopics()`，给界面的摘要里由 `router.summary()` 补上（时间取创建时间）。`look?: { emblem?, error? }` 是头像特征（标志物），只在画头像时用、不进任何给模型的上下文（见下文“助手的头像特征”）。长期记忆不属于某个助手（见下文“记忆”）。
-- **AssistantTopic（助手话题）**：多话题助手名下的独立会话（id 为 `tp-` + 6 位），记录 `id`、`assistantId`、`name`（最多 40 字）、`nameAuto`（未指定标题时自动生成，改名后去掉）、`cwd`（助手未绑定目录时可在创建时绑定）、`overrides`、`createdAt`、`createdBy`、`closedAt`、`closeNote`；主对话仍是原 `router.jsonl`。摘要类型 `AssistantTopicSummary` 附带 `last`、`unread`、`readAt`、`busy`、`activity`、`todos`、`suggestions`。
+- **AssistantTopic（助手话题）**：助手名下的独立会话（id 为 `tp-` + 6 位），记录 `id`、`assistantId`、`name`（最多 40 字）、`nameAuto`（未指定标题时自动生成，改名后去掉）、`cwd`（助手未绑定目录时可在创建时绑定）、`overrides`、`createdAt`、`createdBy`、`closedAt`、`closeNote`；主对话仍是原 `router.jsonl`。摘要类型 `AssistantTopicSummary` 附带 `last`、`unread`、`readAt`、`busy`、`activity`、`todos`、`suggestions`。
 - **话题覆盖层（`TopicOverrides` / `RuleOverrides`）**：群话题和助手话题共用。`TopicOverrides` 存话题自己改过的配置：助手话题用 `models?: { conversation?: ModelPick; work?: ModelPick }`，群话题用 `models?: { default?: ModelPick }`、`memberModels?: Record<string, { model?: ModelPick }>`（每位成员单设一个模型，对话和任务共用）和 `replyMode?: GroupReplyMode`；未写的项跟随上级。`RuleOverrides`（存 `rule-overrides.json`）记录 `own: Rule[]`（仅本话题规则）、`changed`（对上级某条规则文字的覆盖）和 `hidden`（本话题停用的上级规则）。每条 `Rule` 只含 `id`、`text`、`changedAt`，是一行完整的话；读旧数据时把残留的 `mode` 就地拼成「执行前确认：…」或「直接执行：…」，下次保存写回新格式。
 - **Group（群与群话题）**：群记录成员、群主、职责、`replyMode`、默认 `models`（`{ default?: ModelPick }`）、`memberModels`（`{ model?: ModelPick }`，每位成员对话和任务共用同一个模型）、`cwd`；读取老数据的 `conversation` / `work` 字段（`readGroupDefaultModel`、`readGroupMemberModel`），下次保存写回新格式；群话题是带 `parentId` 的 `Group`，文件只存话题自身字段及 `overrides` 原值，另带 `pinnedAt?: Iso`（进行中话题置顶时间，关闭与重开时清除）、`closedAt`、`closeNote`、`handover`。群自己也用 `pinnedAt` 置顶，在置顶区里的位置存 `pinOrder`，和助手的 `pinOrder` 同一条数轴。
 - **助手的补充提示词**：`Assistant.instructions` 存在助手的 `profile.json`，用户通过资料面板或 PATCH 修改，主助手可用 `update_assistant` 修改任何助手，普通助手可修改自己；创建助手时草稿 `Draft.instructions` 原样带入。只去首尾空白，空字符串视为没有。原文紧接身份那几句、原样进入单聊、群和话题的系统提示词，不加标题和别的话；任务提示词也带所属助手的补充提示词；其他助手的名单不包含它。助手和草稿的补充提示词在重启时保留，旧群说明仍归档。
@@ -349,7 +349,7 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 - **Approval（审批）**：选择题卡片，带 `groupId` / `topicId` 记明提卡的会话。来源可以是 Router（不阻塞，答案作为下一条用户消息回到提卡的会话）或旧数据中的 Worker 提问（新任务只向助手提问，不生成用户审批卡）。带 `always` 的选项（"以后这类直接…"）选中后自动写一条 `mode: "allow"` 的 Rule 到提卡的那一层（群话题或助手话题写话题覆盖层，群综合写群规则，单聊或主对话写助手规则），并在当前会话出一行"已记入 X 的规则 · …"。审批仍属于提问的助手；转交回合中助手提出的审批，也在主助手的委派卡内展示同一条审批，两处调用同一答复接口。
 - **审批答完的答复去向**（`approval-answer.ts`）：交给发起它的地方。任务里问的叫醒等着的任务；任务已经不在了（Hob 重启后任务不会自己接着跑）就交回助手在的那个会话，答复不丢。其余回到提卡的会话（单聊、助手话题、群或群话题；转交回合里提的回到发起转交的助手）。两类系统审批（应用访问方式 `apps.ts` 的 `answerAccess`、应用发布 `app-publish.ts` 的 `answerAppReleaseApproval`）同样把用户选了什么、Hob 实际做了什么（访问方式改成什么、导出到哪、为什么作废）写进这条答复，后者的任务还在等时直接叫醒任务。同一张审批的答复按审批 id 生成 deliveryId 去重，重复点击、重启后重投都只进会话一次；应用访问密钥本身不进这条答复，只说在应用页复制带密钥的链接。
 - **Routine（定时）**：cron 表达式或具体时间（`croner` 库），带 `groupId`（群综合或群话题）、`topicId`（助手话题）和 `pausedBy?: "topicClosed"`（见下文“定时”）。定时任务保存「要做的事」是谁写的（`instructionBy`：`"user"` 或助手 id）；到点时区分标明。
-- **Draft（新助手草稿）**：提议创建助手时生成，可带 `cwd` 与 `topics?: boolean`（建成多话题助手）。点"创建"才真正建助手，在新助手对话开头写一行"X月X日 由 X 创建"。
+- **Draft（新助手草稿）**：提议创建助手时生成，可带 `cwd`。点"创建"才真正建助手，在新助手对话开头写一行"X月X日 由 X 创建"。
 
 ## 应用（`apps.ts`、`app-env.ts`、`app-cards.ts`、`search-market-apps.ts`、`apps-serve.ts`、`apps-tools.ts`）
 
@@ -426,8 +426,8 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 
 所有会话归属统一用 `Place { groupId?: string; topicId?: string }` 表达，会话键由 `sessionKey(assistantId, place)` 生成：单聊/主对话为 `<assistantId>`，群或群话题为 `<assistantId>@<gid>`，助手话题为 `<assistantId>@<tid>`。每个会话各有一个懒加载的 pi 会话句柄（空闲 30 分钟释放内存，下次用再从对应的 `.jsonl` 打开）。
 
-- **多话题助手会话隔离与生命周期（`server/src/assistant-topics.ts`）**：
-  - 单会话助手在设置里调用 `POST /api/assistants/:id/topic-mode` 单向转为多话题（无损、幂等；主助手一直能开话题，原样返回）：原 `router.jsonl` 直接成为主对话并在末尾追加分隔提示「已开启多话题，这里是主对话」后释放会话句柄；`PATCH /api/assistants/:id` 忽略 `topics` 字段。
+- **助手话题会话隔离与生命周期（`server/src/assistant-topics.ts`）**：
+  - 每个助手都能开话题，没有开关。存的档案里 `topics` 只说明聊天渠道要不要带话题：以前没打开过多话题的助手没有它，连着的线路照旧只发主对话，新连线路时补上；接口给界面的 `topics` 总是有。`POST /api/assistants/:id/topic-mode` 只为旧版手机应用留着，原样返回。
   - 主助手的话题：设置工具、交回主对话都有；`notify_user`、灵感和主动联系只在主对话。聊天渠道仍按存下来的 `topics` 字段判断，主助手接的线路只管主对话，它的话题不跟随，免得已经接好的私聊变成分话题的群。电脑网页上主助手还没有话题时左栏留在首页，从对话顶部的「#」开第一个。
   - 每个助手话题使用独立的 `assistants/<id>/topics/<tid>/router.jsonl`、`state.json`、`todos.json`、`rule-overrides.json` 和 `spill/`，上下文、未读、待办和流式与主对话及其他话题互不干扰。
   - 创建话题未填标题时，首句生成临时标题并标 `nameAuto: true`，发第一条消息后后台用轻量模型生成不超过 12 字的标题（仅当仍为 `nameAuto` 时替换，用户或助手改名后清除 `nameAuto`）；开关是 设置 → 后台功能 → 话题自动起名，关着时不调模型。
@@ -455,8 +455,8 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 | `ask_user(title, detail?, options[]?, questions[])` | 出选择题卡片（不阻塞）；`options` 最多 3 个，可标 `always`；一张卡问几个问题用 `questions`（每个问题 2 到 3 个选项，可标推荐哪个），用户提交后答案一起回来，可以只答一部分，没答的写「（没填）」 |
 | `set_rule(text, scope?)` / `remove_rule(ruleId, scope?)` | 记下或删除一条一行文字规则；在群话题和助手话题里 `scope` 为必填二选一（`"topic"` 写或停用本话题规则覆盖层，`"group"` 或 `"assistant"` 写回或删自上级，仅当用户明确要求整个群或助手以后都这样时选）；综合、主对话和单聊没有 `scope`。主助手单聊多一个可选 `assistantId`，改那个助手的 |
 | `create_routine` / `update_routine` / `delete_routine` | 改定时；`around: true` 表示大概时候就行，由代码挑时刻；在群话题或助手话题里创建的归该话题（记 `groupId` 或 `topicId`），修改/删除和列表返回写明所在会话。主助手单聊多一个可选 `assistantId` |
-| `create_assistant(...)` | 所有助手都能用：存草稿、落助手卡，然后立刻按草稿建好（卡片直接是「已创建」）；建失败把原因返回，草稿留着让用户在卡上点。可选 `cwd`、`topics`（是否建成多话题助手）；助手管什么、不管什么写在 `dutyLong`（sprite 可填 custom + prop_art 自画一件道具） |
-| `show_assistant(assistantId?, topic?, query?, page?)` | 所有助手都能用：不填 id 且不填 `topic` 列出全部助手（含收起的、按左栏顺序）；填 `assistantId` 看完整资料（多话题助手另列进行中的全部话题与最近关闭的 5 个话题）以及单聊/主对话消息；填 `topic` 查看指定话题的状态、工作目录与分页消息（只读；第 1 页是最近 20 条，省略 `assistantId` 时默认查当前助手自己的话题） |
+| `create_assistant(...)` | 所有助手都能用：存草稿、落助手卡，然后立刻按草稿建好（卡片直接是「已创建」）；建失败把原因返回，草稿留着让用户在卡上点。可选 `cwd`；助手管什么、不管什么写在 `dutyLong`（sprite 可填 custom + prop_art 自画一件道具） |
+| `show_assistant(assistantId?, topic?, query?, page?)` | 所有助手都能用：不填 id 且不填 `topic` 列出全部助手（含收起的、按左栏顺序）；填 `assistantId` 看完整资料（另列进行中的全部话题与最近关闭的 5 个话题）以及单聊/主对话消息；填 `topic` 查看指定话题的状态、工作目录与分页消息（只读；第 1 页是最近 20 条，省略 `assistantId` 时默认查当前助手自己的话题） |
 | `update_assistant(...)` | 主助手可改别的助手资料（名字、职责、详细职责、模型、知识库、置顶、收起、通知），不改能力；普通助手只有不带 assistantId 的自我修改工具，只能改自己的名字、职责和详细职责；和 `PATCH /api/assistants/:id` 共用 `updateAssistant()`。换头像不在这里，用 `set_avatar` |
 | `show_group(groupId?, query?, page?)` | 所有助手都能用：不填 id 列出全部群（群主、成员、进行中的话题数），填了看群或话题的详情和消息，带 query 在消息里找。每页 20 条 |
 | `create_group(name, purpose, members, ownerId)` | 所有助手都能用：创建群 |
@@ -466,9 +466,9 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
 | `overview(sinceHours = 24)` | 只读，各助手这段时间的工作日志、结束的任务、在跑的任务、未答审批（写早报/汇总用） |
 | `message_assistant(assistantId, note, files?)` | 所有助手都能用：只把助手写的交接说明和显式文件交给另一个助手（默认落到对方主对话），创建持久化委派卡并在发起方会话显示转交记录，目标回合及关联任务结束后只向发起方原会话（含助手话题）回流一次结果；发起方这一轮接着走；转交回合中不能再转交；普通助手不能转给主助手（主助手没法再往下转），要交给它用 `hand_back` |
 | `message_group(groupId, title? / topic?, note, files?, cwd?)` | 所有助手都能用：只把助手写的交接说明和显式文件交给一个群。`title` 与 `topic` 二选一：填 `title` 在群里开新话题并由群主接手；填 `topic` 转到自己交给过这个群的已有话题（已关闭则重开且不恢复定时任务，并清空上次的 `handover.result` / `resultFiles` / `deliveredAt` 并刷新 `handover.at`，下次关闭再次送回结论与已交付文件），结论回到发起方原会话（含助手话题） |
-| `open_topic(title? / topic?, note, files?, cwd?)` | 群主在综合里、或多话题助手在主对话里（话题内不注册，不嵌套）开新话题或转到已有话题（`title` 与 `topic` 二选一；已关闭则先重开）；只把交接说明和显式文件放进话题，新话题落话题卡、已有话题落提示行，本轮结束。上级未绑 `cwd` 且新建话题时可传 `cwd` |
-| `close_topic(topic?, note)` | 群主在群里、或多话题助手在主对话/话题里关闭话题；`note` 必填。在话题里不填 `topic` 关自己并结束本轮，在综合/主对话里必须填 `topic` |
-| `rename_topic(topic?, title)` | 多话题助手在主对话或话题里修改话题名（最多 40 字，清除 `nameAuto`）；在话题里不填 `topic` 改自己 |
+| `open_topic(title? / topic?, note, files?, cwd?)` | 群主在综合里、或助手在主对话里（话题内不注册，不嵌套）开新话题或转到已有话题（`title` 与 `topic` 二选一；已关闭则先重开）；只把交接说明和显式文件放进话题，新话题落话题卡、已有话题落提示行，本轮结束。上级未绑 `cwd` 且新建话题时可传 `cwd` |
+| `close_topic(topic?, note)` | 群主在群里、或助手在主对话/话题里关闭话题；`note` 必填。在话题里不填 `topic` 关自己并结束本轮，在综合/主对话里必须填 `topic` |
+| `rename_topic(topic?, title)` | 助手在主对话或话题里修改话题名（最多 40 字，清除 `nameAuto`）；在话题里不填 `topic` 改自己 |
 | `hand_back(text, reason)` | 仅非主助手：别人转来的事交回发起方；用户直接找你的事交回 Hob，由它转给合适的助手；本轮结束 |
 | `report_back(text, files?)` | 仅群话题会话里的群主、非主助手的单聊和所有助手的话题（综合、群普通成员、主助手的主对话无此工具）：把进展、结果或要上一层定的事交回代码确定的上一层（主助手交来的群话题回 `handover.by` 原会话，其他群话题回综合并叫醒群主，助手话题回主对话，非主助手单聊回最近一次把事转来的助手），在上一层时间线落可见条目并叫醒上一层（已关闭的上游话题自动重开），不关当前话题也不结束本轮 |
 | `send_file(path)` | 把文件作为文件卡片发到对话；相对路径以当前工作目录为准。页面只读得到 Hob 自己的目录和任务工作目录，范围外的文件先复制到 `assistants/<id>/files/sent/` 再发；密钥类文件照样拒绝 |
@@ -542,7 +542,7 @@ Hob 在服务器上时，用户可以把自己的电脑接进来，让命令和�
     | `start_job` | 必填 `note` | 只有 `files` 参数 |
     | `message_assistant` | 必填 `note` | 只有 `files` 参数 |
     | `message_group` | 必填 `note` | 只有 `files` 参数 |
-    | 群主 / 多话题助手主对话 `open_topic` | 必填 `note` | 只有 `files` 参数 |
+    | 群主 / 助手主对话 `open_topic` | 必填 `note` | 只有 `files` 参数 |
     | `report_back` | 必填 `text` | 只有 `files` 参数 |
 
     以后新加的交接点照这一节办。
@@ -1056,7 +1056,7 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
   - `GET /api/push`（publicKey + 已订阅设备）、`POST /api/push/subscribe {subscription, label}`、`DELETE /api/push/subscribe {endpoint}`、`POST /api/push/test {endpoint?}`、`PUT /api/push/live {endpoint, start?, update?}`（推送，见下文“PWA 与推送”）
   - `POST /api/visibility {clientId, visible, target?}`（页面是否在前台及当前查看的会话 `"assistant:<id>"` / `"group:<id>"` / `"topic:<tid>"` / `null`，只存内存；实时连接断开即视为不可见）
   - `POST /api/delegations/:id/retry`（重新转交已中断的委派）
-  - `POST /api/approvals/:id {key}` 或 `{text}`（用户没选选项、自己写的一段，空白和超长都是 400）、`POST /api/drafts/:id/create {topics?}`（可选覆盖草稿的多话题开关）、`POST /api/drafts/:id/dismiss`
+  - `POST /api/approvals/:id {key}` 或 `{text}`（用户没选选项、自己写的一段，空白和超长都是 400）、`POST /api/drafts/:id/create `、`POST /api/drafts/:id/dismiss`
   - `POST /api/routines`（支持 `groupId` / `topicId` 指定归属会话）、`PATCH /api/routines/:id`、`DELETE /api/routines/:id`、`POST /api/routines/:id/run`
   - `POST /api/jobs/:id/reply {text}`、`POST /api/jobs/:id/stop`
   - `GET /api/feed` → 动态（新的在前，带反应、收藏和未读）；`GET /api/feed/:id/cover` → 链接的封面（取不到 404）；`GET /api/feed/watch` → 只读的关注清单（动态页和右栏共用）；`POST /api/feed/:id/reaction {reaction: "less" | null}`、`POST /api/feed/:id/seen {chat?}`（见上文“首页动态”）
@@ -1167,7 +1167,7 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
   - 设置 → 外观的「头像」分两行（`web/src/components/AvatarPicker.tsx`）：第一行每个形象一张卡（摆主助手和两三个别的在用头像、形象名、有几种画风），点一下只是切到这个形象看它的画风，不立刻换；第二行是这个形象已经有的画风，每张卡摆主助手在这个画风下的图（按 face 取），点一下就把 `general.avatarSeries` 换成那一套（所有助手一起换），正在用的那张有选中标记。下面两个入口：「看这一套的全部头像」进当前形象的系列详情页，「设计一套新的」进设计页（一句话 → 选角 → 定基准 → 画其余的，见「自己设计一整套系列」）。草稿照样标「设计中」，点了进设计页接着做；没加载的系列在下面说清哪里不对。详情页（`#/settings/appearance/series/<系列 id>`）网格列的是这一套里的头像，不是助手：有助手在用的排前面（主助手的第一），格下写用它的助手名（几个用顿号连、放不下截断）；没人用的排后面不写字；有助手在用、这一套里还没有图的画淡一些的火苗占位，算缺图。点一格弹出 128 的大图：有图的「重画」、缺图的「生成」；这套不能生成就没有按钮，图像生成没配置时换成说明和去设置的链接。底部是「使用」/「正在使用」，有缺图且能生成时加「生成 n 个」。生成过程在对应位置展开进度卡（角色 → 出图 → 规整 → 检查，每步带产物，重画追加一组原因）。
 - 桌面导航与话题：最左边一条竖栏（照 Slack 电脑版），上面首页、发现、应用、收藏、知识库、插件，最底下设置（插件有可更新、Hob 有新版本时各自带一个绿点）；多用户时最底下是登录的账号的头像，点开最上面是名字和邮箱（点了进账号），下面是设置和退出登录，绿点也在头像上。竖栏的「首页」管对话列表这一栏：左栏是对话列表，右边没打开对话时是首页（`Home`），在列表里点一个对话就换成对话，点竖栏「首页」回到首页，两种情况竖栏都选中「首页」。动态（`FeedPage`，宽屏两列错落排，`Masonry` 按先后放进较矮的那列，读起来从左到右；这一趟打开时没看过的一直带绿点，划进画面就记成看过、竖栏的数马上减）、应用、收藏、知识库、插件、设置都是整页，不带对话列表，竖栏固定在最左边。左栏只放对话列表（置顶大头像可按住拖动换位置，先后存助手和群的 `pinOrder`，下面是分组列表、收起的助手），中间对话，右栏（正在做 + 定时 / 定时编辑 / 规则 / 模型 / 助手与群设置，可收起）。话题：左栏下半段（`SideTopics`）列出眼前这个助手或群的主对话/综合、没关的话题（群话题置顶的排前）和折着的已关闭话题，上半段的对话列表一直在，换助手、换话题都不换页；手机侧边栏（`Drawer`）是同样的上下两段，行由同一份 `AssistantTopicRows` / `GroupTopicRows` 画；多话题助手新建话题先进入空白输入页、发出首句才真正创建。对话列表不展开话题行，由 `web/src/home.ts` 把主对话与各话题的未读数、忙闲、待答审批和最近一条汇总到首页助手行（单会话助手行为不变）。助手设置页提供单向「对话方式」切换及确认框，草稿卡显示对话方式。
 - 路由（`web/src/route.ts`）：`#/chat/<aid>[/<右栏页>]`、`#/chat/<aid>/topic/<tid>[/<右栏页>]`、`#/group/<gid>[/<右栏页>]`、`#/settings[/<分栏>]`、`#/plugins[/<id|market|new>]`、`#/knowledge`、`#/stars`；右栏子页支持 `topicRules`、`topicModels` 等。
-- 右栏按当前会话呈现：群综合与多话题助手主对话汇总全部话题（标注话题名），在这里改设置改的是上级；群话题与助手话题右栏仅显示本话题的任务、定时、知识库产出（`exact` / `topicId`）、规则页（`topicRules`，展示跟随/改过/本话题及停用的上级规则并支持恢复跟随）、模型页（`topicModels`）和云桌面状态（`panelDesk`）。群右栏成员行显示头像忙闲圆点与生效的模型下拉框；成员详情页（`GroupMemberModels`）只展示/编辑单条「模型」行及当前生效来源。
+- 右栏按当前会话呈现：群综合与助手主对话汇总全部话题（标注话题名），在这里改设置改的是上级；群话题与助手话题右栏仅显示本话题的任务、定时、知识库产出（`exact` / `topicId`）、规则页（`topicRules`，展示跟随/改过/本话题及停用的上级规则并支持恢复跟随）、模型页（`topicModels`）和云桌面状态（`panelDesk`）。群右栏成员行显示头像忙闲圆点与生效的模型下拉框；成员详情页（`GroupMemberModels`）只展示/编辑单条「模型」行及当前生效来源。
 - 设置页：通用、服务商、模型、记忆、图像生成、联网搜索、技能、任务、消耗、后台功能、通知、关于都是真页面；旧地址 `#/settings/push`（动态、主动联系原来在这里）仍打开通知页，页上写一句已移到后台功能；MCP 服务从插件页管理，旧的 `#/settings/mcp` 地址跳到 `#/plugins`。
 - 手机（宽 < 768px）：打开就是对话（默认主助手的主对话），对话是最底下那一层，底部一颗悬浮的玻璃胶囊标签栏——对话、发现、应用、我（多用户时最上面是自己的账号，下面是收藏、知识库、插件、设置），打字时收起。侧边栏（`Drawer`）压在对话下面，点左上角或往右滑把整块画面推开露出来：上面是助手和群（`briefRows` 平时只列五个，等你处理、受阻和选中的一定在），下面是选中那一位的话题，最下面是搜索。左上角按钮（`DrawerButton`）用 `elsewhere()` 挑出别处最要紧的一位，画它的头像和状态。侧边栏顶上的件数点进去是「今天」（`PhoneHome`：问候、数字方块、等你处理、进行中、今天）。切走的那页只是藏起来，回来时滚动位置还在。`store.mobile` 是 `chat | drawer | list`，侧边栏和「今天」在浏览历史里各占一层，返回键先退它们。
 - 浅色为主，深色按系统或设置切换（index.html 里的 `.dark` 变量）。
@@ -1232,7 +1232,7 @@ Hob 首次启动会安装自带的「密码库」（来源 `BUILTIN_SOURCE`）�
 `hob acp` 以 Agent Client Protocol（v1，stdio 每行一条 JSON-RPC 2.0，零运行时依赖；`@agentclientprotocol/sdk` 仅作为 `devDependencies` 用于类型和测试）把 Hob 接入 Zed、JetBrains、T3 Code 等外部编辑器：
 
 - **认证与连接**：复用 `cli-client.ts` 的 `resolveCliConnection`（`hob login` 保存的令牌或本机 Cookie）；支持 `auth.terminal` 的编辑器获得 `type: "terminal"`、`args: ["--login"]` 的登录方式（`hob acp --login` 直接跑 `runLogin`）。未登录或令牌失效时 `session/new`、`session/load`、`session/resume`、`session/prompt` 回 `-32000` 并给出 `hob login <地址>` 命令。
-- **会话与恢复**：`session/new` 不在 Hob 里提前建话题，通过 `configOptions`（`category: "model"`）选择未归档助手；首条 `session/prompt` 锁定助手，多话题助手自动建话题、单会话助手直接发进主对话。会话映射以 0700/0600 权限存在 `~/.hob-acp/<会话编号>.json`（会话编号按固定格式校验），供新进程 `session/load`（重放最近 50 条用户/助手文字）和 `session/resume`（不重放）找回。`stdin` 关闭时仅断开本地连接并退出，不停止 Hob 里的对话与后台任务。
+- **会话与恢复**：`session/new` 不在 Hob 里提前建话题，通过 `configOptions`（`category: "model"`）选择未归档助手；首条 `session/prompt` 锁定助手，自动建一个话题。会话映射以 0700/0600 权限存在 `~/.hob-acp/<会话编号>.json`（会话编号按固定格式校验），供新进程 `session/load`（重放最近 50 条用户/助手文字）和 `session/resume`（不重放）找回。`stdin` 关闭时仅断开本地连接并退出，不停止 Hob 里的对话与后台任务。
 - **上下文与翻译**：发消息接口（`/messages`、建话题带首条消息）接收清洗后的可选 `client: { name, cwd?, computer? }`，在条目上标 `via: "acp"`、在对话 `state` 中保存 `client`，回复留在 Hob 不转往聊天渠道，网页也不显示渠道图标；`nowBlock` 在 ACP 回合及后续事件触发回合里向助手说明客户端限制及项目目录所在电脑是否可用。回复流式去重与 `cli-ask.ts` 共用 `createReplyStreamTracker`；路由工具活动、后台任务及任务步骤（含 `edit` 的 `diff`）映射为 `tool_call` / `tool_call_update`；一轮等到读到该消息的回合、派出的任务以及任务完成后的汇报回合都结束才回 `end_turn`（汇报超时 20 秒），单会话里别处用户消息引起的回合不转述。
 - **提问与批准**：一律不使用 `session/request_permission`（避免编辑器的自动放行误批真实操作）。普通选择/填空/多问题卡在对方支持 `elicitation.form` 时发表单，不支持时写成文字结束本轮并在下一句按选项或自由文本提交；带 `login` / `browserHandoff` / `app` / `appRelease` / `desktopScreenDelete` / `browserUi` 附带内容的审批只发 Hob 链接并继续等待；别处先答时发 `$/cancel_request` 作废表单。
 

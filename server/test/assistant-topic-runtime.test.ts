@@ -16,7 +16,7 @@ import type {
   ItemsPage,
   Job,
 } from "../../shared/types.ts";
-import { archiveAssistant, enableAssistantTopics } from "../src/actions.ts";
+import { archiveAssistant } from "../src/actions.ts";
 import {
   archiveAssistantsDir,
   assistantTopicDir,
@@ -304,7 +304,7 @@ describe("助手多话题：会话隔离、SSE 与 bootstrap", () => {
 });
 
 describe("助手多话题：生命周期、校验、已读与停止", () => {
-  it("校验单会话助手、主助手不用先开、标题超 40 字、跨助手/不存在 404 及语言翻译", async () => {
+  it("每个助手都能建话题；标题超 40 字、跨助手/不存在 404 及语言翻译", async () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       addAssistant(hob, "solo");
@@ -312,20 +312,8 @@ describe("助手多话题：生命周期、校验、已读与停止", () => {
       addAssistant(hob, "other", { topics: { enabledAt: "2026-11-26T00:00:00.000Z" } });
       const { get, post, patch } = await loggedIn(hob.runtime, hob.home);
 
-      // 单会话助手建话题回 400；主助手不用先开
-      const soloRes = await post("/api/assistants/solo/topics", { title: "测试" });
-      expect(soloRes.status).toBe(400);
-      expect(await soloRes.json()).toEqual({ error: "这个助手是单会话模式，先在助手设置里改成多话题" });
-
-      const hobRes = await post("/api/assistants/hob/topics", { title: "测试" });
-      expect(hobRes.status).toBe(201);
-
-      // 英文模式错误翻译
-      setLocale("en");
-      const soloEn = await post("/api/assistants/solo/topics", { title: "Test" });
-      expect(soloEn.status).toBe(400);
-      expect(await soloEn.json()).toEqual({ error: "This assistant uses a single conversation. Switch it to topics in its settings first." });
-      setLocale("zh-CN");
+      // 哪个助手都能直接建话题
+      for (const id of ["solo", "hob"]) expect((await post(`/api/assistants/${id}/topics`, { title: "测试" })).status).toBe(201);
 
       // 标题超 40 字报 400 并给出字数
       const longTitle = "一".repeat(41);
@@ -681,7 +669,6 @@ describe("助手多话题：归档助手", () => {
     try {
       const aid = "writer";
       addAssistant(hob, aid);
-      await enableAssistantTopics(hob.runtime, aid);
 
       hob.faux.setResponses([text("话题里回复")]);
       const { topic } = await hob.runtime.assistantTopics.create(aid, { title: "归档测试话题", text: "记下来" });

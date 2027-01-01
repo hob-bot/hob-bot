@@ -47,7 +47,6 @@ const state = vi.hoisted(() => ({
   loadSidebarJobs: vi.fn(async () => undefined),
   loadSidebarFiles: vi.fn(async () => undefined),
   createDraft: vi.fn(async () => undefined),
-  enableAssistantTopics: vi.fn(async () => null),
 }));
 
 vi.mock("../store.ts", () => ({
@@ -70,7 +69,6 @@ vi.mock("../store.ts", () => ({
   addAssistantTopicRule: vi.fn(async () => null),
   updateAssistantTopicRule: vi.fn(async () => null),
   deleteAssistantTopicRule: vi.fn(async () => undefined),
-  enableAssistantTopics: state.enableAssistantTopics,
   createDraft: state.createDraft,
   select: vi.fn(),
   setText: vi.fn(),
@@ -286,7 +284,6 @@ function setupFixture() {
       routines: [],
       routinesText: "",
       askFirst: [],
-      topics: true,
       status: "created",
       createdAssistantId: "planner",
       createdAt: "2026-11-16T00:00:00Z",
@@ -363,39 +360,4 @@ describe("助手话题右栏、助手设置与草稿卡", () => {
     expect(singleHtml).not.toContain("跟随助手");
   });
 
-  it("助手设置页：单会话一行点开是改成多话题的确认框，多话题只显示开启日期，主助手不显示", () => {
-    state.sel = "house";
-    state.tsel = null;
-    state.panelStack = [{ kind: "assistant" }];
-    const singleSettings = renderToStaticMarkup(<Panel />);
-    expect(singleSettings).toContain("对话方式");
-    expect(singleSettings).toContain("单会话");
-    // 入口就是这一行，确认框在点开以后的那一层
-    expect(singleSettings).not.toContain("改成多话题");
-
-    state.sel = "planner";
-    const multiSettings = renderToStaticMarkup(<Panel />);
-    expect(multiSettings).toContain("对话方式");
-    expect(multiSettings).toContain("多话题 · 开启于");
-    expect(multiSettings).not.toContain("改成多话题");
-
-    state.sel = "hob";
-    const primarySettings = renderToStaticMarkup(<Panel />);
-    expect(primarySettings).not.toContain("对话方式");
-  });
-
-  it("草稿卡显示对话方式开关（未建成可切换，已创建只读）", () => {
-    const html = renderToStaticMarkup(
-      <ItemList
-        items={[
-          { kind: "draft", id: "i-pending", at: "2026-11-26T03:00:00Z", draftId: "d-pending" },
-          { kind: "draft", id: "i-done", at: "2026-11-16T00:00:00Z", draftId: "d-done" },
-        ]}
-      />,
-    );
-    expect(html).toContain("对话方式");
-    expect(html).toContain('aria-label="对话方式"');
-    expect(html).toContain("单会话");
-    expect(html).toContain("多话题");
-  });
 });

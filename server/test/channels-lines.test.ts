@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChannelsView } from "../../shared/types.ts";
 import type { ChannelLoginStep } from "../src/channels/types.ts";
+import { supportsTopics } from "../src/channels/binding.ts";
 import { ChannelManager } from "../src/channels/manager.ts";
 import { userDb } from "../src/db.ts";
 import { createApp } from "../src/http.ts";
@@ -108,6 +109,21 @@ it("绑定：一个对话一条线路；助手摘要带徽标，话题跟着；�
   expect(hob.runtime.router.summary(store.assistant("chef")!).channel).toEqual({ platform: "fake", lineId: a.id });
   expect((await api("POST", "/api/assistants/chef/archive")).status).toBe(200);
   expect(channels.lineView(a.id).node).toBeUndefined();
+});
+
+it("以前建的助手：连着的线路照旧只发主对话，新连上的才带话题", async () => {
+  await setup();
+  const { channels, store, router } = hob.runtime, node = { kind: "assistant" as const, assistantId: "old" };
+  store.saveAssistant({ ...store.assistant("hob")!, id: "old", name: "老助手", primary: false });
+  const { id } = await channels.createLine("fake", { token: "good-token" });
+  channels.store.saveLine({ ...channels.store.line(id)!, node });
+  channels.bindLine(id, node);
+  expect(store.assistant("old")!.topics).toBeUndefined();
+  expect(supportsTopics(node, store)).toBe(false);
+  expect(router.summary(store.assistant("old")!).topics).toBeTruthy();
+  channels.bindLine(id, null);
+  channels.bindLine(id, node);
+  expect(supportsTopics(node, store)).toBe(true);
 });
 
 it("要登录的平台：扫码、验证码一步步走，登好就有线路和主人；重新登录换凭据，不丢绑定", async () => {

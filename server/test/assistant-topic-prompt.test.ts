@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Assistant, AssistantTopic } from "../../shared/types.ts";
-import { enableAssistantTopics } from "../src/actions.ts";
 import { assistantTopicTodos } from "../src/config.ts";
 import {
   ASSISTANT_MAIN_TOPIC_LINE,
@@ -180,7 +179,7 @@ describe("助手多话题系统提示词（票 F）", () => {
     }
   });
 
-  it("对照保护：单会话助手、多话题助手在群和群话题里的系统提示词不含助手多话题段；主助手一直有", async () => {
+  it("群和群话题里的系统提示词不含助手话题段；每个助手的主对话都有", async () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       const store = hob.runtime.store;
@@ -203,17 +202,15 @@ describe("助手多话题系统提示词（票 F）", () => {
       const plainGroupPromptBefore = buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(group.id)! });
       const plainGroupTopicPromptBefore = buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(groupTopic.id)! });
 
-      // 主助手一直有话题
-      expect(hobPrompt).toContain("你开着多话题：这条是主对话");
-      for (const prompt of [singlePrompt, plainGroupPromptBefore, plainGroupTopicPromptBefore]) {
+      for (const prompt of [hobPrompt, singlePrompt]) expect(prompt).toContain("你开着多话题：这条是主对话");
+      for (const prompt of [plainGroupPromptBefore, plainGroupTopicPromptBefore]) {
         expect(prompt).not.toContain("你开着多话题");
         expect(prompt).not.toContain("## 你的话题");
         expect(prompt).not.toContain("这里是你的话题");
         expect(prompt).not.toContain(EXPECTED_RECALL_LINE);
       }
 
-      // 将 plainInGroup 开启多话题并建话题：它在群综合与群话题里的提示词一个字不变
-      await enableAssistantTopics(hob.runtime, "plainInGroup");
+      // 给 plainInGroup 建话题：它在群综合与群话题里的提示词一个字不变
       await hob.runtime.assistantTopics.create("plainInGroup", { title: "私聊话题" });
       expect(buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(group.id)! })).toBe(plainGroupPromptBefore);
       expect(buildSystemPrompt(store, "plainInGroup", { ...PROMPT_OPTS, group: store.group(groupTopic.id)! })).toBe(plainGroupTopicPromptBefore);

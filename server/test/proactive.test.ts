@@ -274,7 +274,7 @@ describe("看一眼的材料", () => {
     vi.setSystemTime(new Date(Date.parse(NOW) + 16 * 60_000));
     await hob.runtime.proactive.look();
     const body = event.deliveredTexts[0]!;
-    expect(body).toContain("最近聊的：\n### 课程助手 的单聊\n");
+    expect(body).toContain("最近聊的：\n### 课程助手 的主对话\n");
     expect(body).not.toContain("主对话里的话");
     expect(body).not.toContain("豆".repeat(241));
     expect(body.indexOf("最近聊的")).toBeLessThan(body.indexOf("受阻或失败"));

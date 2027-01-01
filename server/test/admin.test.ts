@@ -176,7 +176,7 @@ describe("show_assistant", () => {
         await hob.runtime.router.waitIdle("write");
       }
       const first = said(await run(hob, "hob", "show_assistant", { assistantId: "write" }));
-      expect(first).toContain("单聊：");
+      expect(first).toContain("主对话：");
       expect(first).toContain("用户 11");
       expect(first).not.toContain("用户 0");
       expect(first).toContain("回复 11");
@@ -764,10 +764,10 @@ describe("七个老工具带 assistantId", () => {
       const created = hob.runtime.store.routines().find((item) => item.name === "周报")!;
       expect(created.assistantId).toBe("write");
       // id 填错了：失败里列出现有的，带 id
-      expect(said(await run(hob, "hob", "update_routine", { routineId: "r-周报", name: "每周周报", assistantId: "write" }))).toContain(`没有这个定时任务：r-周报。「写作」现在的定时任务：「周报」（${created.id}）。`);
+      expect(said(await run(hob, "hob", "update_routine", { routineId: "r-周报", name: "每周周报", assistantId: "write" }))).toContain(`没有这个定时任务：r-周报。「写作」现在的定时任务：「周报」（${created.id} · 主对话）。`);
       expect(said(await run(hob, "hob", "update_routine", { routineId: created.id, name: "每周周报", assistantId: "write" }))).toContain("已修改");
       expect(hob.runtime.store.routine(created.id)?.name).toBe("每周周报");
-      expect(said(await run(hob, "hob", "delete_routine", { routineId: created.id, assistantId: "write" }))).toBe("已删除「每周周报」。「写作」现在没有定时任务。");
+      expect(said(await run(hob, "hob", "delete_routine", { routineId: created.id, assistantId: "write" }))).toBe("已删除「每周周报」（主对话）。「写作」现在没有定时任务。");
       expect(hob.runtime.store.routine(created.id)).toBeUndefined();
 
       saveAssistantSkill(hob.home, "write", { name: "weekly", title: "每周周报", description: "写周报", content: "步骤一" });

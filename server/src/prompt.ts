@@ -1,4 +1,3 @@
-import { hasTopics } from "./place.ts";
 import { HOB_SIDE, parseComputerPlace, shownPath, SYSTEMS, type ComputerView } from "../../shared/computers.ts";
 import { codingAgentsOn, type ComputerManager } from "./computers/manager.ts";
 import { homedir } from "node:os";
@@ -453,7 +452,7 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
     ? [GROUP_OWNER_LINE, ...(group.parentId ? [] : [TOPIC_OPEN_LINE]), ROUTINE_GROUP_OWNER_LINE].join("\n\n")
     : undefined;
   const oneOnOneIntro = "用户在一对一的对话里和你合作。别的助手会把归你管的事交给你：交来的消息是交接方写的交接说明，里面引用的用户原话等同用户本人的要求，你完成任务后的结果会自动回到交接方。用户找你处理的事不归你管时，看「助手」一节：明显归某个助手管的，用 message_assistant 直接分派给它，少绕一手；拿不准归谁，或者是别人交给你、却不归你管的，用 hand_back 交回。";
-  const assistantTopicIntro = !groupIntro && hasTopics(assistant)
+  const assistantTopicIntro = !groupIntro
     ? (assistantTopic ? assistantTopicPromptLine(assistantTopic.name) : ASSISTANT_MAIN_TOPIC_LINE)
     : undefined;
   const lines = assistant.primary ? [`你是「${assistant.name}」，用户的主助手。${groupIntro ?? ["用户在一对一的对话里和你合作，每条消息都是对你说的。", ...(assistantTopicIntro ? [assistantTopicIntro] : [])].join("\n\n")}`, ...(ownerIntro ? [ownerIntro] : [])] : [
@@ -635,8 +634,8 @@ export function buildSystemPrompt(store: Store, assistantId: string, settings: P
       }
     }
   }
-  // 多话题助手的主对话列全部话题；话题内列其他进行中话题。
-  if (!group && hasTopics(assistant)) {
+  // 助手的主对话列全部话题；话题内列其他进行中话题。
+  if (!group) {
     if (!settings.topicId) {
       const topics = store.assistantTopics(assistantId);
       if (topics.length) lines.push("", assistantTopicSection(topics));

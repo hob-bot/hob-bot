@@ -1016,7 +1016,6 @@ describe("hob acp 端到端集成测试", () => {
   }, 30_000);
 
   it("正在回手机时编辑器发一句：两边都有回复，编辑器只收到自己的那段且 session/prompt 返回", async () => {
-    // 只有一段对话的助手，编辑器和手机说的才在同一段里
     hob.runtime.store.saveAssistant({ ...hob.runtime.store.assistant("hob")!, id: "solo", name: "小助", primary: false });
     let phoneEntered!: () => void;
     const waitPhoneEntered = new Promise<void>((resolve) => { phoneEntered = resolve; });
@@ -1024,6 +1023,7 @@ describe("hob acp 端到端集成测试", () => {
     const phoneGate = new Promise<void>((resolve) => { releasePhone = resolve; });
 
     hob.faux.setResponses([
+      text("你好。"),
       async () => {
         phoneEntered();
         await phoneGate;
@@ -1044,10 +1044,13 @@ describe("hob acp 端到端集成测试", () => {
         clientInfo: { name: "zed", title: "Zed", version: "1.0.0" },
       });
       const sess = await acp.conn.agent.request("session/new", { cwd: "/tmp/steer", mcpServers: [] }) as NewSessionResponse;
+      // 第一句建话题，之后在手机上打开同一个话题说话
+      await acp.conn.agent.request("session/prompt", { sessionId: sess.sessionId, prompt: [{ type: "text", text: "你好" }] });
+      const topicId = hob.runtime.store.assistantTopics("solo")[0]!.id;
 
       // 1. 手机端先发一条，助手进入回复中并卡在 phoneGate
       const cookie = `hob=${signLocalCookie(hob.runtime.config.cookieSecret)}`;
-      const phoneRes = await fetch(`${baseUrl}/api/assistants/solo/messages`, {
+      const phoneRes = await fetch(`${baseUrl}/api/assistants/solo/topics/${topicId}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ text: "手机先发的一句" }),
@@ -1062,16 +1065,16 @@ describe("hob acp 端到端集成测试", () => {
       }) as Promise<PromptResponse>;
 
       // 等编辑器的用户消息写进会话后再放行手机那段
-      await waitFor(() => hob.runtime.router.allItems("solo").some((i) => i.kind === "user" && i.text === "编辑器中途发来的一句"), 5_000);
+      await waitFor(() => hob.runtime.router.allItems("solo", { topicId }).some((i) => i.kind === "user" && i.text === "编辑器中途发来的一句"), 5_000);
       await new Promise((r) => setTimeout(r, 30));
       releasePhone();
 
       const promptRes = await editorPrompt;
       expect(promptRes.stopReason).toBe("end_turn");
-      await hob.runtime.router.waitIdle("solo");
+      await hob.runtime.router.waitIdle("solo", { topicId });
 
       // 两边都有回复
-      const allText = hob.runtime.router.allItems("solo")
+      const allText = hob.runtime.router.allItems("solo", { topicId })
         .filter((i) => i.kind === "assistant")
         .map((i) => i.text);
       expect(allText.some((s) => s.includes("这是回给手机网页的内容。"))).toBe(true);

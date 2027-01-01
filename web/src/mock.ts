@@ -5456,13 +5456,12 @@ cp now.txt "$seen"`,
           dutyLong: L("负责出差与出行行程安排，对比车次航班并整理行前确认清单。", "Plans trips, compares transit options, and tracks pre-trip checklists."),
           instructions: L("先确认出发日期与预算范围。\n关键节点保留原链接。", "Confirm travel dates and budget first.\nKeep source links for key options."),
           cwd: "/workspace/trips",
-          topics: false,
           routinesText: L("出行前一天提醒核对证件", "Remind to check documents the day before"),
           askFirst: [L("下单购票", "Purchase tickets"), L("改签或退票", "Change or cancel bookings")],
         });
         items.hob = [
           { kind: "user", id: "hd-1", at: minsAgo(4), text: L("帮我新建一个专门管出差和旅行行程的助手，可以按每次出行开话题。", "Create an assistant for trips that can use a topic per trip.") },
-          { kind: "assistant", id: "hd-2", at: minsAgo(3), text: L("草稿已准备好。你可以先选好对话方式，再点创建。", "The draft is ready. Pick the conversation mode below and click Create.") },
+          { kind: "assistant", id: "hd-2", at: minsAgo(3), text: L("草稿已准备好。确认后点创建。", "The draft is ready. Click Create when it looks right.") },
           { kind: "draft", id: "hd-3", at: minsAgo(2), draftId: draft.id },
         ];
       }
@@ -8474,7 +8473,7 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     logout: async () => {},
     bootstrap: async () => ({
       ...(scene.startsWith("channels-") ? { hasChannels: true as const } : {}),
-      assistants: clone(db.assistants),
+      assistants: clone(db.assistants).map((a) => ({ ...a, topics: a.topics ?? { enabledAt: a.createdAt } })),
       assistantTopics: clone(db.assistantTopics),
       jobs: clone(Object.values(db.jobs)),
       delegations: clone(Object.values(db.delegations)),
@@ -10022,7 +10021,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
     createAssistantTopic: async (assistantId, body) => {
       const a = assistant(assistantId);
       if (!a) throw new ApiError(404, "助手不存在");
-      if (!a.topics) throw new ApiError(400, "这个助手是单会话模式，先在助手设置里改成多话题");
       const rawTitle = body.title?.trim();
       if (rawTitle && [...rawTitle].length > 40) throw new ApiError(400, `话题名最多 40 字（现在 ${[...rawTitle].length} 字）`);
       const cwd = body.cwd?.trim();
@@ -10161,19 +10159,6 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       if (!topic) return;
       topic.busy = false;
       emit({ type: "assistant_topic", topic: clone(topic) });
-    },
-    enableAssistantTopics: async (assistantId) => {
-      const a = assistant(assistantId);
-      if (!a) throw new ApiError(404, "助手不存在");
-      if (!a.topics) {
-        const now = new Date().toISOString();
-        a.topics = { enabledAt: now };
-        const note: Item = { kind: "note", id: uid("mock-n"), at: now, icon: "info", text: "已开启多话题，这里是主对话" };
-        pushItem(assistantId, note);
-        a.last = { at: now, text: note.text };
-        emit({ type: "assistant", assistant: clone(a) });
-      }
-      return clone(a);
     },
     assistantTopicConfig: async (assistantId, topicId): Promise<TopicConfigView> => {
       const a = assistant(assistantId);
@@ -11225,20 +11210,11 @@ export function createMock(scene: SceneId = "s1"): HobApi {
       emit({ type: "card", card: clone(card) });
       return { card: clone(card) };
     },
-    createDraft: async (draftId, options) => {
+    createDraft: async (draftId) => {
       const d = db.drafts[draftId];
       if (!d) return;
-      const topicsEnabled = options?.topics ?? d.topics === true;
-      d.topics = topicsEnabled;
       d.status = "created";
       d.createdAssistantId = "bird";
-      if (topicsEnabled) {
-        const bird = assistant("bird");
-        if (bird && !bird.topics) {
-          bird.topics = { enabledAt: new Date().toISOString() };
-          emit({ type: "assistant", assistant: clone(bird) });
-        }
-      }
       emit({ type: "draft", draft: clone(d) });
       pushItem(d.assistantId, {
         kind: "note",

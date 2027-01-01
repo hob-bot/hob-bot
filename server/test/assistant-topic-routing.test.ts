@@ -547,7 +547,7 @@ describe("票 D 回流：定时任务归助手话题", () => {
       // 单会话助手仍不带位置前缀
       const singleRt = hob.runtime.routines.create({ assistantId: "single", name: "单聊定时", instruction: "看看", schedules: ["0 9 * * *"] });
       const delSingle = said(await toolIn(hob, "single", "delete_routine").execute("dr2", { routineId: singleRt.id }));
-      expect(delSingle).toBe("已删除「单聊定时」。你现在没有定时任务。");
+      expect(delSingle).toBe("已删除「单聊定时」（主对话）。你现在没有定时任务。");
     } finally {
       hob.close();
     }
@@ -597,7 +597,7 @@ describe("票 D 回流：定时任务归助手话题", () => {
 });
 
 describe("票 D 回流：nowBlock、sessionOrigin、待办收起与推送", () => {
-  it("sessionOrigin 区分单聊、主对话、助手话题；nowBlock 区分本会话与别处；待办收起与推送按话题精准生效", async () => {
+  it("sessionOrigin 区分主对话、助手话题；nowBlock 区分本会话与别处；待办收起与推送按话题精准生效", async () => {
     vi.useFakeTimers().setSystemTime(new Date("2026-11-26T09:00:00Z"));
     const hob = makeHob({}, { memory: "off" });
     try {
@@ -609,7 +609,7 @@ describe("票 D 回流：nowBlock、sessionOrigin、待办收起与推送", () =
       const { topic: topicB } = await hob.runtime.assistantTopics.create(aid, { title: "报销" });
 
       // 1. sessionOrigin
-      expect(sessionOrigin(hob.runtime.store, undefined, undefined, "single")).toBe("单聊");
+      expect(sessionOrigin(hob.runtime.store, undefined, undefined, "single")).toBe("主对话");
       expect(sessionOrigin(hob.runtime.store, undefined, { topicId: topicA.id }, aid)).toBe("主对话");
       expect(sessionOrigin(hob.runtime.store, { topicId: topicA.id }, undefined, aid)).toBe("话题「搬家」");
       expect(sessionOrigin(hob.runtime.store, { groupId: group.id }, { topicId: topicA.id }, aid)).toBe("群「协同群」");

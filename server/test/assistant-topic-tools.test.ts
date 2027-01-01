@@ -53,7 +53,7 @@ function toolParams(tool: NonNullable<ReturnType<typeof findTool>>): Record<stri
 }
 
 describe("助手多话题：工具名单门控与 schema", () => {
-  it("单会话助手无话题工具；主助手、多话题主对话和话题内均有 open/close/rename", () => {
+  it("每个助手都有话题工具：主对话和话题内均有 open/close/rename", () => {
     const hob = makeHob({}, { memory: "off" });
     try {
       const workDir = tempDir("hob-bound-");
@@ -80,7 +80,7 @@ describe("助手多话题：工具名单门控与 schema", () => {
 
       for (const name of ["open_topic", "close_topic", "rename_topic"]) {
         expect(hobNames).toContain(name);
-        expect(singleNames).not.toContain(name);
+        expect(singleNames).toContain(name);
         expect(multiMainNames).toContain(name);
       }
       expect(multiTopicNames).toContain("close_topic");
@@ -538,7 +538,7 @@ describe("show_assistant：多话题资料与按话题分页查看", () => {
       const mainTopicEmptyAidPage2 = textOf(await mainShow.execute("s6", { assistantId: "", topic: openTopic.id, page: 2 }));
       expect(mainTopicEmptyAidPage2).toBe(page2);
 
-      // 4. 报错情况：不填 assistantId、topic 又不是自己的，提示填 assistantId；非多话题普通助手不填 assistantId 报不是多话题；显式传非多话题目标；话题不存在/不属于该助手
+      // 4. 报错情况：不填 assistantId、topic 又不是自己的，提示填 assistantId；目标助手还没有话题；话题不存在/不属于该助手
       const nonMultiSelf = await hobShow.execute("e1", { topic: openTopic.id });
       expect(nonMultiSelf.isError).toBe(true);
       expect(textOf(nonMultiSelf)).toContain("要看别的助手的话题，填 assistantId");
@@ -546,11 +546,11 @@ describe("show_assistant：多话题资料与按话题分页查看", () => {
       const singleShow = findTool(hob, "single", "show_assistant")!;
       const singleOmittedAid = await singleShow.execute("e1b", { topic: openTopic.id });
       expect(singleOmittedAid.isError).toBe(true);
-      expect(textOf(singleOmittedAid)).toContain("不是多话题助手");
+      expect(textOf(singleOmittedAid)).toContain("还没有话题");
 
       const nonMulti = await hobShow.execute("e2", { assistantId: "single", topic: openTopic.id });
       expect(nonMulti.isError).toBe(true);
-      expect(textOf(nonMulti)).toContain("不是多话题助手");
+      expect(textOf(nonMulti)).toContain("还没有话题");
 
       const missingSelfTopic = await mainShow.execute("e3a", { topic: "tp-notfound" });
       expect(missingSelfTopic.isError).toBe(true);

@@ -347,7 +347,7 @@ function sameArrayRef<T>(a: readonly T[], b: readonly T[]): boolean {
 
 type AssistantFace = { id: string; name: string; sprite: string; topics?: AssistantSummary["topics"] };
 function sameAssistantFace(a: AssistantFace | null, b: AssistantFace | null): boolean {
-  return a === b || (Boolean(a && b) && a!.id === b!.id && a!.name === b!.name && a!.sprite === b!.sprite && a!.topics === b!.topics);
+  return a === b || (Boolean(a && b) && a!.id === b!.id && a!.name === b!.name && a!.sprite === b!.sprite);
 }
 function sameAssistantFaces(a: readonly (AssistantFace | null)[], b: readonly (AssistantFace | null)[]): boolean {
   return a.length === b.length && a.every((x, i) => sameAssistantFace(x, b[i]!));
@@ -432,19 +432,16 @@ const JobCard = memo(function JobCard({ job: current, round, fresh, itemId, join
 
 const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
   const [showInstructions, setShowInstructions] = useState(false);
-  const [topics, setTopics] = useState(Boolean(draft.topics));
-  useEffect(() => setTopics(Boolean(draft.topics)), [draft.topics]);
   const created = Boolean(draft.status === "created" && draft.createdAssistantId);
   // 建好以后：头像跟着新助手走，细节收起来，留职责和「查看」
   const made = useAppSelect((s) => {
     if (!created) return null;
     const a = s.assistants.find((x) => x.id === draft.createdAssistantId);
-    return a ? { id: a.id, name: a.name, sprite: a.sprite, topics: a.topics } : null;
+    return a ? { id: a.id, name: a.name, sprite: a.sprite } : null;
   }, sameAssistantFace);
   // 卡片上的头像按 draft.sprite 指向的头像在当前这一套里取图：和建成后的样子一致
   // 建出来的助手归档了：点过去也没这人了，就说明一下
   const archived = created && !made;
-  const modeValue = created ? Boolean(made?.topics ?? draft.topics) : topics;
   return (
     <div className="draft">
         <div className="top">
@@ -464,17 +461,6 @@ const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
             <span>{draft.cwd}</span>
           </div>
         ) : null}
-        <div className="kv">
-          <span className="k">{t("对话方式")}</span>
-          {created ? (
-            <span>{modeValue ? t("多话题") : t("单会话")}</span>
-          ) : (
-            <div className="seg draft-mode-seg" role="group" aria-label={t("对话方式")} style={{ "--seg-count": 2, "--seg-index": topics ? 1 : 0 } as React.CSSProperties}>
-              <button type="button" className={!topics ? "on" : undefined} aria-pressed={!topics} onClick={() => setTopics(false)}>{t("单会话")}</button>
-              <button type="button" className={topics ? "on" : undefined} aria-pressed={topics} onClick={() => setTopics(true)}>{t("多话题")}</button>
-            </div>
-          )}
-        </div>
         {draft.instructions ? <Disclosure className="draft-instructions-disclosure" label={t("补充提示词")} count={draft.instructions.split("\n").length} open={showInstructions} onToggle={() => setShowInstructions(value => !value)}><div className="draft-instructions">{draft.instructions}</div></Disclosure> : null}
         <div className={`expand${created ? "" : " open"}`} inert={Boolean(created)}>
           <div>
@@ -490,7 +476,7 @@ const DraftCard = memo(function DraftCard({ draft }: { draft: Draft }) {
         </div>
         <div className="acts swap" style={{ marginTop: 12 }}>
           <div className={created ? "off" : undefined}>
-            <button className="hob-btn hob-btn-primary" onClick={() => void createDraft(draft.id, { topics })}>
+            <button className="hob-btn hob-btn-primary" onClick={() => void createDraft(draft.id)}>
               {t("创建")}
             </button>
             <button

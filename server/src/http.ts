@@ -42,7 +42,7 @@ import { receiveAssistant } from "./share-assistant.ts";
 import { CARD_TICKET_PATH, openCardTicket, readCardPage } from "./card-page.ts";
 import { MAX_APP_CARD_ACTION_BODY_BYTES, MAX_CARD_ACTION_BODY_BYTES, MAX_CARD_VALUES_BODY_BYTES } from "./cards.ts";
 import { connectProvider } from "./provider-connect.ts";
-import { answerApproval, answerCard, archiveAssistant, retirePluginCards, createFromDraft, dismissDraft, enableAssistantTopics, saveCardValues, updateAssistant } from "./actions.ts";
+import { answerApproval, answerCard, archiveAssistant, retirePluginCards, createFromDraft, dismissDraft, saveCardValues, updateAssistant } from "./actions.ts";
 import { iconUploadExt } from "./app-icon.ts";
 import { AppMissingConfigError } from "./app-env.ts";
 import { AppSnapshotMismatchError, cachedAppSnapshotDigest, installMarketApp, rollbackMarketApp, updateMarketApp } from "./app-market.ts";
@@ -2733,9 +2733,10 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
     return c.json(result.body as Record<string, unknown>, result.status as 200);
   });
 
-  app.post("/api/assistants/:id/topic-mode", async (c) => {
-    const result = await enableAssistantTopics(runtime, c.req.param("id"));
-    return c.json(result.body as Record<string, unknown>, result.status as 200);
+  // 旧版手机应用上的「改成多话题」：现在每个助手都能开话题，原样返回
+  app.post("/api/assistants/:id/topic-mode", (c) => {
+    const assistant = store.assistant(c.req.param("id"));
+    return assistant ? c.json(runtime.router.summary(assistant)) : c.json({ error: "助手不存在" }, 404);
   });
 
   // 让模型写标志物：只填空着的项；rewrite 整份重写。写失败也是 200，原因在 error 里并记在 assistant.faceError；written 是这次有没有写进东西
@@ -3458,12 +3459,7 @@ export function createApp(runtime: HobRuntime, options: { webDir?: string; home:
   });
 
   app.post("/api/drafts/:id/create", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { topics?: unknown };
-    const result = await createFromDraft(
-      runtime,
-      c.req.param("id"),
-      typeof body.topics === "boolean" ? { topics: body.topics } : undefined,
-    );
+    const result = await createFromDraft(runtime, c.req.param("id"));
     return c.json(result.body as Record<string, unknown>, result.status as 200);
   });
 

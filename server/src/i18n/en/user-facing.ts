@@ -63,8 +63,6 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "我是{assistant}，负责{duty}。": "I am {assistant}, responsible for {duty}.",
   "由 Hob 创建": "created by Hob",
   "已创建「{name}」": "Created “{name}”",
-  "已开启多话题，这里是主对话": "Topics are on. This is the main conversation.",
-  "这个助手是单会话模式，先在助手设置里改成多话题": "This assistant uses a single conversation. Switch it to topics in its settings first.",
   "话题不存在": "Topic not found.",
   "话题名必须是文字": "Topic name must be text.",
   "话题名最多 40 字（现在 {count} 字）": "Topic name cannot exceed 40 characters (currently {count}).",

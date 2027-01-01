@@ -196,7 +196,7 @@ describe("定时任务：具体时间点和一次就停", () => {
 
       const update = tool(hob, "update_routine");
       const updated = await update({ routineId: routine.id, active: true, once: false });
-      expect(updated.content[0].text).toContain("已修改，11月8日 09:00运行一次。");
+      expect(updated.content[0].text).toContain("已修改「交房租」（主对话），11月8日 09:00运行一次。");
       expect(hob.runtime.store.routine(routine.id)?.once).toBe(false);
     } finally {
       hob.close();

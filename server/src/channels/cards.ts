@@ -27,7 +27,7 @@ export const isDraft = (cardId: string): boolean => cardId.startsWith("draft:");
 /** 新助手的草稿：看一眼写了什么，点一下就建。要改哪里直接跟助手说。 */
 export function draftCard(draft: Draft): ChatCard {
   const rows: [string, string | undefined][] = [
-    [t("职责"), draft.dutyLong || draft.duty], [t("工作目录"), draft.cwd], [t("对话方式"), draft.topics ? t("多话题") : t("单会话")],
+    [t("职责"), draft.dutyLong || draft.duty], [t("工作目录"), draft.cwd],
     [t("补充提示词"), draft.instructions && short(draft.instructions, 300)], [t("定时任务"), draft.routinesText], [t("执行前确认"), draft.askFirst.join("、")],
   ];
   const options = [{ value: "create", text: t("创建") }, { value: "dismiss", text: t("不创建") }], pending = draft.status === "pending";

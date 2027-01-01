@@ -3,7 +3,7 @@
 // - 上级锁住：助手或群绑了线路，其下话题跟随上级，不能单独绑
 // - 群 / 多话题助手接管：下级话题已单独绑线路时，不带 takeover 回 409 列出将被接管的话题；带 takeover 解绑那些话题并接管
 // - 归档解绑：归档助手或群时自动解绑（含下级话题的线路）
-// - 只有多话题助手和群能带话题；单会话助手和话题本身没有下级
+// - 群和助手能带话题，话题本身没有下级
 import { t } from "../../../shared/i18n.ts";
 import type {
   AssistantTopic,
@@ -59,7 +59,7 @@ export function createChannelOwnershipStore(
   };
 }
 
-/** 只有多话题助手和群能带话题；单会话助手、话题本身没有下级。 */
+/** 群和助手能带话题。助手看的是存下来的 topics：没有的那些线路只管主对话，和用户原来的私聊一样。 */
 export function supportsTopics(node: OwnerNode, store: OwnershipStore): boolean {
   switch (node.kind) {
     case "assistant":

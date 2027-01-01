@@ -542,7 +542,6 @@ export interface HobApi {
   sendAssistantTopicMessage(assistantId: string, topicId: string, body: SendMessageBody): Promise<{ item: Item }>;
   readAssistantTopic(assistantId: string, topicId: string): Promise<void>;
   stopAssistantTopic(assistantId: string, topicId: string): Promise<void>;
-  enableAssistantTopics(assistantId: string): Promise<AssistantSummary>;
   assistantTopicConfig(assistantId: string, topicId: string): Promise<TopicConfigView>;
   patchAssistantTopicConfig(
     assistantId: string,
@@ -610,7 +609,7 @@ export interface HobApi {
   /** 保存登录的卡：登录时的密码不在卡片记录里 */
   cardPassword(cardId: string): Promise<{ password: string }>;
   saveCardValues(cardId: string, values: Record<string, unknown>, options?: { clientId?: string; keepalive?: boolean }): Promise<{ card?: import("../../shared/cards.ts").CardRecord }>;
-  createDraft(draftId: string, options?: { topics?: boolean }): Promise<void>;
+  createDraft(draftId: string): Promise<void>;
   dismissDraft(draftId: string): Promise<void>;
   createRoutine(body: Omit<Routine, "id" | "createdAt" | "runs">): Promise<{ routine: Routine }>;
   patchRoutine(routineId: string, patch: Omit<Partial<Routine>, "channel"> & { channel?: string | null }): Promise<void>;
@@ -1043,8 +1042,6 @@ export const realApi: HobApi = {
       `api/assistants/${encodeURIComponent(assistantId)}/topics/${encodeURIComponent(topicId)}/stop`,
       { method: "POST" },
     ),
-  enableAssistantTopics: (assistantId) =>
-    req<AssistantSummary>(`api/assistants/${encodeURIComponent(assistantId)}/topic-mode`, { method: "POST" }),
   assistantTopicConfig: (assistantId, topicId) =>
     req<TopicConfigView>(
       `api/assistants/${encodeURIComponent(assistantId)}/topics/${encodeURIComponent(topicId)}/config`,
@@ -1157,8 +1154,8 @@ export const realApi: HobApi = {
         ...(options?.keepalive ? { keepalive: true } : {}),
       },
     ),
-  createDraft: (draftId, options) =>
-    req<void>(`api/drafts/${encodeURIComponent(draftId)}/create`, options ? json(options) : { method: "POST" }),
+  createDraft: (draftId) =>
+    req<void>(`api/drafts/${encodeURIComponent(draftId)}/create`, { method: "POST" }),
   dismissDraft: (draftId) =>
     req<void>(`api/drafts/${encodeURIComponent(draftId)}/dismiss`, { method: "POST" }),
   createRoutine: (body) => req<{ routine: Routine }>("api/routines", json(body)),

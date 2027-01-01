@@ -34,7 +34,7 @@ import { passkeysAvailable } from "./passkey.ts";
 import { SAVE_2FA_DESCRIPTION, saveTotpFromPage, totpSetupAvailable } from "./totp-setup.ts";
 import { cronText, cronToChinese, timePointText } from "../../shared/cron-text.ts";
 import { newId } from "./ids.ts";
-import { hasTopics, isValidTopicId, placeFields, placeOf, samePlace, sessionKey } from "./place.ts";
+import { isValidTopicId, placeFields, placeOf, samePlace, sessionKey } from "./place.ts";
 import { findKnowledgeTool, searchKnowledgeTool } from "./knowledge-tools.ts";
 import { generateImage, imageConfigured, imageSize } from "./image.ts";
 import { updateAssistant } from "./actions.ts";
@@ -567,14 +567,12 @@ export function buildRouterTools(
     return ownerId !== assistantId || groupDir ? t("「{name}」的", { name: nameOf(ownerId) }) : "";
   };
 
-  /** 定时任务在哪个会话（综合 / 主对话 / 话题「…」）；单会话助手的单聊返回 undefined。 */
+  /** 定时任务在哪个会话（综合 / 主对话 / 话题「…」）。 */
   const routinePlace = (routine: Routine): string | undefined => {
     if (routine.groupId) {
       const dest = store.group(routine.groupId);
       return dest?.parentId ? `话题「${dest.name}」` : dest ? "综合" : undefined;
     }
-    const owner = store.assistant(routine.assistantId);
-    if (!hasTopics(owner)) return undefined;
     if (!routine.topicId) return "主对话";
     const topic = store.assistantTopic(routine.assistantId, routine.topicId);
     return `话题「${topic?.name ?? routine.topicId}」`;
@@ -1945,8 +1943,7 @@ export function buildRouterTools(
     });
   }
 
-  const hasAssistantTopics = !groupId && hasTopics(assistant());
-  if (hasAssistantTopics) {
+  if (!groupId) {
     const assistantHasBoundCwd = Boolean(lockedByParent({ kind: "assistant", assistantId }, "cwd", store));
     const activeAssistantTopicList = (): string => {
       const topics = store
@@ -2028,8 +2025,6 @@ export function buildRouterTools(
         }),
       }),
       execute: async (_id, params: any) => {
-        const liveAssistant = assistant();
-        if (!hasTopics(liveAssistant)) return fail("这个助手没有开启多话题。");
         const sourceTopic = isAssistantTopic ? store.assistantTopic(assistantId, place!.topicId!) : undefined;
         const sourceTopicId = place?.topicId;
         const title = typeof params.title === "string" ? params.title.trim() : "";

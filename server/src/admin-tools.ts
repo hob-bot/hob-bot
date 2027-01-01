@@ -18,7 +18,7 @@ import { avatarAssignLine, type AvatarAssignResult } from "./avatar-auto.ts";
 import { listAssistantSkills } from "./assistant-skills.ts";
 import { cronToChinese } from "../../shared/cron-text.ts";
 import { newId } from "./ids.ts";
-import { hasTopics, isValidTopicId } from "./place.ts";
+import { isValidTopicId } from "./place.ts";
 import { groupNodeOf, resolveCwd, resolveReplyMode } from "./ownership.ts";
 import type { HobRuntime } from "./runtime.ts";
 import type { Store } from "./store.ts";
@@ -127,7 +127,6 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
   };
 
   const visibleTopicsText = (target: Assistant): string => {
-    if (!hasTopics(target)) return "";
     const all = store.assistantTopics(target.id);
     const open = all.filter((topic) => !topic.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const closed = all.filter((topic) => topic.closedAt).sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)).slice(0, 5);
@@ -139,9 +138,6 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
 
   /** 查看某个助手的指定话题详情与分页消息。 */
   const assistantTopicView = (target: Assistant, topicId: string, requestedPage = 1): { text: string } | { error: string } => {
-    if (!hasTopics(target)) {
-      return { error: `「${target.name}」（${target.id}）不是多话题助手，没有话题；不填 topic 可查看它的单聊消息。` };
-    }
     const topic = isValidTopicId(topicId) ? store.assistantTopic(target.id, topicId) : undefined;
     if (!topic || topic.assistantId !== target.id || topic.id !== topicId) {
       return { error: `「${target.name}」没有这个话题：${topicId}。${visibleTopicsText(target)}` };
@@ -204,17 +200,15 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
     } catch (error) {
       lines.push(`技能：读取失败（${error instanceof Error ? error.message : String(error)}）`);
     }
-    if (hasTopics(target)) {
-      const allTopics = store.assistantTopics(target.id);
-      const openTopics = allTopics.filter((topic) => !topic.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const closedTopics = allTopics.filter((topic) => topic.closedAt).sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)).slice(0, 5);
-      lines.push(openTopics.length ? "进行中的话题：" : "进行中的话题：没有");
-      for (const topic of openTopics) lines.push(`- ${topic.name}（${topic.id}）`);
-      if (closedTopics.length) {
-        lines.push("最近关闭的话题：");
-        for (const topic of closedTopics) {
-          lines.push(`- ${topic.name}（${topic.id}）${topic.closeNote ? ` · 结论：${topic.closeNote}` : ""}`);
-        }
+    const allTopics = store.assistantTopics(target.id);
+    const openTopics = allTopics.filter((topic) => !topic.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const closedTopics = allTopics.filter((topic) => topic.closedAt).sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)).slice(0, 5);
+    lines.push(openTopics.length ? "进行中的话题：" : "进行中的话题：没有");
+    for (const topic of openTopics) lines.push(`- ${topic.name}（${topic.id}）`);
+    if (closedTopics.length) {
+      lines.push("最近关闭的话题：");
+      for (const topic of closedTopics) {
+        lines.push(`- ${topic.name}（${topic.id}）${topic.closeNote ? ` · 结论：${topic.closeNote}` : ""}`);
       }
     }
     const messages = router.messageHistory(target.id);
@@ -222,7 +216,7 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
     const page = Math.min(requestedPage, pages);
     const start = Math.max(0, messages.length - page * PAGE_SIZE);
     const end = messages.length - (page - 1) * PAGE_SIZE;
-    lines.push(hasTopics(target) ? "主对话：" : "单聊：");
+    lines.push("主对话：");
     lines.push(
       ...(messages.length
         ? messages.slice(start, end).map((item) => {
@@ -382,7 +376,6 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
         dutyLong: Type.String({ description: "助手卡里的职责说明，两三句话，写完整一些" }),
         instructions: Type.Optional(Type.String({ description: "用户给这个助手写的补充提示词：性格、说话方式、工作方法、格式要求，什么都可以。用户给了原文就原样照抄，不缩写、不改写；用户没给就不填。" })),
         cwd: Type.Optional(Type.String({ description: "可选，助手的工作目录（绝对路径，如 /workspace/app），在和它单聊时生效；在群里用群和话题的目录。创建后不可修改；不填则使用系统默认目录。" })),
-        topics: Type.Optional(Type.Boolean({ default: false, description: "可选，是否开启多话题模式，默认单会话；开启后不能改回单会话。" })),
         sprite: Type.String({
           description: `头像：预设的有 ${presetFaceList()}；自定义的有 ${customFaceList()}；几个助手可以用同一个。填 custom 并同时给 prop_art 是自画一个。`,
         }),
@@ -432,7 +425,6 @@ export function buildAdminTools(runtime: HobRuntime, assistantId: string, place?
           dutyLong: String(params.dutyLong),
           ...(typeof params.instructions === "string" && params.instructions.trim() ? { instructions: params.instructions.trim() } : {}),
           ...(validated.cwd ? { cwd: validated.cwd } : {}),
-          ...(typeof params.topics === "boolean" ? { topics: params.topics } : {}),
           routines: routinesInput,
           routinesText: routinesInput.map((item) => `${item.name} · ${cronToChinese(item.schedule)}`).join("、"),
           askFirst: (params.askFirst as string[]) ?? [],

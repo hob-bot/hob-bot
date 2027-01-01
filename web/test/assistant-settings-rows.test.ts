@@ -85,19 +85,6 @@ describe("助手设置的每一条都是同一种行", () => {
     await expect.poll(() => value("可分派的模型").innerText()).toBe("全部");
   }, 30000);
 
-  it("对话方式：点这一行才打开改成多话题的确认框，取消后还是单会话", async () => {
-    await open("house");
-    await block().getByText("基本信息").waitFor();
-    expect(await value("对话方式").innerText()).toBe("单会话");
-    await row("对话方式").click();
-    const dialog = page.getByRole("dialog");
-    await dialog.waitFor();
-    expect(await dialog.innerText()).toContain("改成多话题后不能改回单会话");
-    await dialog.getByRole("button", { name: "取消" }).click();
-    await expect.poll(() => dialog.count()).toBe(0);
-    expect(await value("对话方式").innerText()).toBe("单会话");
-  }, 30000);
-
   it("分组标题上没有按钮，页面上没有成段的说明文字", async () => {
     await open("page");
     await block().getByText("基本信息").waitFor();

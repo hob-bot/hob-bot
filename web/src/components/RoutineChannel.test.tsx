@@ -71,7 +71,6 @@ vi.mock("../store.ts", () => ({
   addAssistantTopicRule: vi.fn(async () => null),
   updateAssistantTopicRule: vi.fn(async () => null),
   deleteAssistantTopicRule: vi.fn(async () => undefined),
-  enableAssistantTopics: vi.fn(async () => null),
   createDraft: vi.fn(async () => undefined),
   select: vi.fn(),
   setText: vi.fn(),

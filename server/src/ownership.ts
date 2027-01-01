@@ -1,7 +1,7 @@
 // 归属树（领域对象）：统一表达「全局 → 助手 / 群 → 话题」的归属关系与配置继承。
 //
 // 节点（四种对话节点 + 树根 "global"）：
-// - assistant（a:<aid>）：单会话助手的单聊，或多话题助手的主对话
+// - assistant（a:<aid>）：助手的主对话
 // - assistantTopic（at:<aid>:<tid>）：助手话题，父节点是所属助手
 // - group（g:<gid>）：群的综合
 // - groupTopic（gt:<tid>）：群话题，父节点是所属群
@@ -282,9 +282,8 @@ export function lockedByParent(parent: OwnerNode, prop: LockableProp, store: Own
  */
 export function lockedBy(node: OwnerNode, prop: LockableProp, store: OwnershipStore): OwnerNode | undefined {
   if (prop === "channel" && node.kind === "assistantTopic") {
-    // 主助手的线路只管主对话：它的话题不跟着发到用户原来那个聊天里
-    const owner = store.assistant(node.assistantId);
-    if (owner?.primary && !owner.topics) return undefined;
+    // 线路只管主对话的（主助手，和所有助手都能开话题以前就连着的）：话题不跟着发到用户原来那个聊天里
+    if (!store.assistant(node.assistantId)?.topics) return undefined;
   }
   const parent = parentOf(node, store);
   return parent === "global" ? undefined : lockedByParent(parent, prop, store);

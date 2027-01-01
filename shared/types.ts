@@ -1000,7 +1000,7 @@ export interface Assistant {
   knowledge?: string[];
   /** 可选工作目录（主助手不支持；普通助手仅创建时可绑定，创建后不可修改） */
   cwd?: string;
-  /** 多话题模式：有它就是多话题，enabledAt 是打开的时间；没有就是单会话。只能打开、不能关。主助手一直能开话题，接口给它的这一项总是有。 */
+  /** 每个助手都能开话题，接口总是给这一项。存的档案里：以前没打开过多话题的助手没有它，聊天渠道据此只发主对话。 */
   topics?: { enabledAt: Iso };
   createdAt: Iso;
   splitFrom?: { from: string; at: Iso; readonly conversations?: number }; // conversations 仅供读取旧数据
@@ -2039,8 +2039,6 @@ export interface Draft {
   instructions?: string; // 用户写的说明
   /** 可选工作目录（创建后不可修改） */
   cwd?: string;
-  /** 草稿要建成多话题助手 */
-  topics?: boolean;
   routines: { name: string; instruction: string; schedule: string; schedules?: string[]; check?: RoutineCheck }[]; // 草稿卡 "定时任务" 行；schedules、check 只有别人分享来的才有
   routinesText: string; // 草稿卡 "定时任务" 行的展示文字
   askFirst: string[]; // 执行前确认的事项
@@ -2861,7 +2859,7 @@ export interface DesktopView {
 }
 
 /**
- * 一件事所在的会话。都不填：助手的主对话（单会话助手就是单聊）；
+ * 一件事所在的会话。都不填：助手的主对话；
  * groupId：群的综合或群话题；topicId：助手自己的话题。两个不会同时有。
  */
 export interface Place { groupId?: string; topicId?: string }

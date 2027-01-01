@@ -195,7 +195,6 @@ vi.mock("../store.ts", () => ({
   patchPlugin: vi.fn(async () => ({})),
   archiveAssistant: vi.fn(),
   archiveGroup: vi.fn(),
-  enableAssistantTopics: vi.fn(async () => null),
   addRule: vi.fn(),
   updateRule: vi.fn(),
   deleteRule: vi.fn(),

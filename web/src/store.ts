@@ -4043,9 +4043,9 @@ export function closeDesktopTake() {
   set({ deskTake: null });
 }
 
-export async function createDraft(id: string, options?: { topics?: boolean }) {
+export async function createDraft(id: string) {
   try {
-    await api.createDraft(id, options);
+    await api.createDraft(id);
   } catch (e) {
     set({ notice: t("创建助手失败：{error}", { error: errText(e) }) });
   }
@@ -4644,29 +4644,6 @@ export async function installLocalApp(body: { id: string; assistantId: string; v
 /** 取消上传：清掉暂存。 */
 export async function cancelAppUpload(id: string): Promise<void> {
   await api.cancelAppUpload(id).catch(() => undefined);
-}
-
-export async function enableAssistantTopics(id: string): Promise<string | null> {
-  try {
-    const assistant = await api.enableAssistantTopics(id);
-    set((s) => ({
-      assistants: upsert(s.assistants, assistant),
-      profiles: s.profiles[id] ? { ...s.profiles, [id]: { ...s.profiles[id], assistant: { ...s.profiles[id].assistant, ...assistant } } } : s.profiles,
-      sel: id,
-      gsel: null,
-      tsel: null,
-      newTopic: null,
-      newTopicBusy: false,
-      newTopicError: null,
-      panelStack: [],
-      sheet: false,
-      mobile: (isNarrow() ? "drawer" : "chat") as MobilePage,
-    }));
-    await loadItems(id);
-    return null;
-  } catch (e) {
-    return errText(e);
-  }
 }
 
 /** 把会话行拖进置顶区。 */

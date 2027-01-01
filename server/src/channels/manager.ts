@@ -512,6 +512,9 @@ export class ChannelManager {
   bindLine(lineId: string, node: OwnerNode | null, takeover = false): BindChannelResult {
     const result = bindChannelLine({ lineId, node, takeover, store: this.runtime.store, channelStore: this.store });
     if (!result.ok || (node && sameNode(result.previousNode, node))) return result;
+    // 以前建的助手存的档案里没有 topics，线路只管主对话；新连上的补上，它的话题也发到聊天里
+    const owner = node?.kind === "assistant" ? this.runtime.store.assistant(node.assistantId) : undefined;
+    if (owner && !owner.primary && !owner.topics) this.runtime.store.saveAssistant({ ...owner, topics: { enabledAt: this.nowIso() } });
     this.readyChats.delete(lineId);
     this.store.forgetNode(lineId);
     // 刚绑上：这个对话和它的话题接下来的回复就发到这里

@@ -10,7 +10,7 @@ import { EMBLEM_MAX, clampLookText } from "../../shared/look.ts";
 import type { AnswerApprovalBody, Approval, ApprovalAnswer, ApprovalQuestion, Assistant, CardActionRequest, CardElement, CardRecord, CardValuesRequest, Draft, FillLoginCandidate, LoginEntryApproval, LoginFlowState } from "../../shared/types.ts";
 import { applyCardAction, applyCardValues, cardAnswerText, cardElementChildren, cardPlainText, cardTitle, checkNumericFieldValue, CUSTOM_OPTION_VALUE, freezeCard, isCardField, validateCard } from "simple-intelligent-ui";
 import { newId } from "./ids.ts";
-import { hasTopics, placeOf, sessionKey } from "./place.ts";
+import { placeOf, sessionKey } from "./place.ts";
 import { checkAssistantModels } from "./models.ts";
 import type { HobRuntime } from "./runtime.ts";
 import { clampDuty } from "./text.ts";
@@ -2079,28 +2079,6 @@ export async function updateAssistant(runtime: HobRuntime, id: string, body: Ass
   return { status: 200, body: { assistant: summary } };
 }
 
-/**
- * 单会话转多话题（无损 + 幂等 + 单向）：
- * 已有 topics 直接返回现状（主助手一直有）；首次开启写 profile.json、在主对话末尾追加分隔 note、释放会话句柄并推送事件。
- */
-export async function enableAssistantTopics(runtime: HobRuntime, id: string): Promise<ActionResult> {
-  const { store, bus, router } = runtime;
-  const assistant = store.assistant(id);
-  if (!assistant) return { status: 404, body: { error: "助手不存在" } };
-  if (hasTopics(assistant)) {
-    return { status: 200, body: router.summary(assistant) };
-  }
-  const next: Assistant = {
-    ...assistant,
-    topics: { enabledAt: new Date().toISOString() },
-  };
-  store.saveAssistant(next);
-  await router.appendNoteAndRelease(id, t("已开启多话题，这里是主对话"));
-  const summary = router.summary(next);
-  bus.emit({ type: "assistant", assistant: summary });
-  return { status: 200, body: summary };
-}
-
 export interface AssistantDraftValidationInput {
   name: string;
   routines: Draft["routines"];
@@ -2174,7 +2152,7 @@ export function validateAssistantDraft(runtime: HobRuntime, input: AssistantDraf
 }
 
 /** 草稿 → 真正创建助手：带规则、定时任务，两边对话各写一行说明。 */
-export async function createFromDraft(runtime: HobRuntime, draftId: string, options?: { topics?: boolean }): Promise<ActionResult> {
+export async function createFromDraft(runtime: HobRuntime, draftId: string): Promise<ActionResult> {
   const { store, bus, router, routines } = runtime;
   const draft = store.draft(draftId);
   if (!draft) return { status: 404, body: { error: "草稿不存在" } };
@@ -2191,7 +2169,6 @@ export async function createFromDraft(runtime: HobRuntime, draftId: string, opti
   const { name, cwd } = checked;
 
   const now = new Date().toISOString();
-  const topicsEnabled = options?.topics ?? draft.topics === true;
   const assistant: Assistant = {
     id,
     name,
@@ -2199,7 +2176,7 @@ export async function createFromDraft(runtime: HobRuntime, draftId: string, opti
     dutyLong: draft.dutyLong,
     ...(typeof draft.instructions === "string" && draft.instructions.trim() ? { instructions: draft.instructions.trim() } : {}),
     ...(cwd ? { cwd } : {}),
-    ...(topicsEnabled ? { topics: { enabledAt: now } } : {}),
+    topics: { enabledAt: now },
     // 和已有助手撞了头像就换个颜色（自画的图案各不相同，不算撞）
     sprite: draft.sprite,
     primary: false,
@@ -2255,7 +2232,6 @@ export async function createFromDraft(runtime: HobRuntime, draftId: string, opti
 
   const created: Draft = {
     ...draft,
-    ...(options?.topics !== undefined ? { topics: options.topics } : {}),
     routines: savedRoutines,
     routinesText: createdRoutines.join("、"),
     status: "created",

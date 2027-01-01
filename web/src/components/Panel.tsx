@@ -44,7 +44,6 @@ import {
   deleteAssistantTopicRule,
   deleteRule,
   deleteRoutine,
-  enableAssistantTopics,
   jumpToJob,
   jumpToDelegation,
   loadPlugins,
@@ -2064,33 +2063,15 @@ function AssistantPlugins({ aid }: { aid: string }) {
   })}</div>;
 }
 
-function formatTopicModeDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(currentLocale() === "en" ? "en-US" : "zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(date);
-}
-
 function AssistantSettings() {
   const s = useApp();
   const aid = panelAssistant(s.panelStack, s.sel);
   const profile = s.profiles[aid];
   const [picking, setPicking] = useState(false);
   const [archiving, setArchiving] = useState(false);
-  const [confirmTopics, setConfirmTopics] = useState(false);
-  const [topicModeBusy, setTopicModeBusy] = useState(false);
-  const [topicModeError, setTopicModeError] = useState("");
   const feedback = useAssistantSave(aid);
   if (!profile) return <Empty><DelayedText text={t("正在读取档案…")} /></Empty>;
   const a = profile.assistant;
-  const switchTopics = async () => {
-    if (topicModeBusy) return;
-    setTopicModeBusy(true);
-    setTopicModeError("");
-    const err = await enableAssistantTopics(aid);
-    setTopicModeBusy(false);
-    if (err) setTopicModeError(err);
-    else setConfirmTopics(false);
-  };
 
   return (
     <>
@@ -2122,35 +2103,9 @@ function AssistantSettings() {
           <AttrRow label={t("详细职责")} value={firstLine(a.dutyLong)} onClick={() => openAssistantField("dutyLong")} />
           <AttrRow label={t("补充提示词")} value={firstLine(a.instructions)} onClick={() => openAssistantField("instructions")} />
           {!a.primary && a.cwd ? <AttrRow label={t("工作目录")} value={a.cwd} title={a.cwd} /> : null}
-          {!a.primary ? (
-            <AttrRow
-              label={t("对话方式")}
-              value={a.topics ? t("多话题 · 开启于 {date}", { date: formatTopicModeDate(a.topics.enabledAt) }) : t("单会话")}
-              onClick={a.topics ? undefined : () => { setTopicModeError(""); setConfirmTopics(true); }}
-            />
-          ) : null}
         </div>
         <SaveMessage message={feedback.message} toast />
       </div>
-
-      {confirmTopics ? (
-        <DialogShell
-          label={t("改成多话题")}
-          title={t("改成多话题")}
-          className="topic-mode-dialog"
-          onClose={() => { if (!topicModeBusy) setConfirmTopics(false); }}
-          onSubmit={(event) => { event.preventDefault(); void switchTopics(); }}
-          actions={
-            <>
-              <button type="button" className="hob-btn" disabled={topicModeBusy} onClick={() => setConfirmTopics(false)}>{t("取消")}</button>
-              <button type="submit" className="hob-btn hob-btn-primary" disabled={topicModeBusy}>{t("改成多话题")}</button>
-            </>
-          }
-        >
-          <div className="topic-mode-body">{t("现在这条对话会成为主对话，历史都保留。之后可以为不同的事创建话题，每个话题是独立的对话。改成多话题后不能改回单会话。")}</div>
-          {topicModeError ? <div className="gcreate-error">{topicModeError}</div> : null}
-        </DialogShell>
-      ) : null}
 
       <div className="pgroup">
         <div className="sech">

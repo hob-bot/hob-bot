@@ -236,7 +236,7 @@ export function sessionEndedMark(
 
 /**
  * 助手头像上的未读结束标记：首页「等你处理」与头像角标共用这一份。
- * 单会话助手只看主对话；多话题助手按主对话和各所属话题分别判断各自未读与 readAt，再汇总（stuck 优先于 done）。
+  * 助手按主对话和各所属话题分别判断各自未读与 readAt，再汇总（stuck 优先于 done）。
  */
 export function assistantEndedMark(
   a: AssistantRowData,

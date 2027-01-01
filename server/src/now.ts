@@ -4,7 +4,7 @@ import type { HobRuntime } from "./runtime.ts";
 import { nowText } from "./time.ts";
 import { nodeOf } from "./ownership.ts";
 import { sessionOrigin } from "./origin.ts";
-import { hasTopics, placeOf, samePlace } from "./place.ts";
+import { placeOf, samePlace } from "./place.ts";
 import { openHandedOverTopics } from "./store.ts";
 import { USER_TYPE } from "./session-tail.ts";
 import { readTodoBook, sessionTodos, todoProgress, todosBlockText, todosReminderText } from "./todos.ts";
@@ -95,7 +95,7 @@ export function nowBlock(runtime: HobRuntime, assistantId: string, current?: Pla
   const isGroup = Boolean(current?.groupId);
   const isGroupTopic = Boolean(currentGroup?.parentId);
   const isGroupGeneral = isGroup && !isGroupTopic;
-  const isAssistantMain = !isGroup && !current?.topicId && hasTopics(runtime.store.assistant?.(assistantId));
+  const isAssistantMain = !isGroup && !current?.topicId && Boolean(runtime.store.assistant?.(assistantId));
 
   const jobs = runtime.store.jobs().filter((job) => {
     if (isGroup) {
