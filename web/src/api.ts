@@ -596,6 +596,10 @@ export interface HobApi {
   archiveAssistant(assistantId: string): Promise<void>;
   deleteRule(assistantId: string, ruleId: string): Promise<void>;
   retryDelegation(id: string): Promise<void>;
+  /** 让助手准备一份可以分享的副本 */
+  startShare(place: { assistantId?: string; topicId?: string; groupId?: string }): Promise<void>;
+  /** 收回分享：链接马上打不开 */
+  revokeShare(approvalId: string): Promise<{ approval: Approval }>;
   answerApproval(approvalId: string, answer: AnswerApprovalBody): Promise<{ ok?: boolean; approval?: Approval; message?: string } | void>;
   answerCard(cardId: string, action: import("../../shared/cards.ts").CardActionRequest): Promise<{ card?: import("../../shared/cards.ts").CardRecord }>;
   /** 保存登录的卡：登录时的密码不在卡片记录里 */
@@ -1129,6 +1133,8 @@ export const realApi: HobApi = {
   retryDelegation: (id) => req<void>(`api/delegations/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   answerApproval: (approvalId, answer) =>
     req<{ ok?: boolean; approval?: Approval; message?: string } | void>(`api/approvals/${encodeURIComponent(approvalId)}`, json(answer)),
+  startShare: (place) => req<void>("api/shares", json(place)),
+  revokeShare: (approvalId) => req<{ approval: Approval }>(`api/approvals/${encodeURIComponent(approvalId)}/share`, { method: "DELETE" }),
   cardPassword: (cardId) => req<{ password: string }>(`api/cards/${encodeURIComponent(cardId)}/password`, { method: "POST" }),
   answerCard: (cardId, action) =>
     req<{ card?: import("../../shared/cards.ts").CardRecord }>(`api/cards/${encodeURIComponent(cardId)}`, json(action)),

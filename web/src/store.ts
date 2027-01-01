@@ -3801,6 +3801,25 @@ export async function stopAssistant(id: string) {
 
 /* ---------------- 审批 / 草稿 ---------------- */
 
+/** 点了「分享」：交给眼前这个助手准备，准备好了它在对话里发确认卡。 */
+export async function startShare() {
+  set({ sheet: false });
+  try {
+    await api.startShare({ assistantId: state.sel ?? undefined, topicId: state.tsel ?? undefined, groupId: state.gsel ?? undefined });
+  } catch (e) {
+    set({ notice: t("暂时不能分享：{error}", { error: errText(e) }) });
+  }
+}
+
+export async function revokeShare(approvalId: string) {
+  try {
+    const { approval } = await api.revokeShare(approvalId);
+    set((s) => ({ approvals: { ...s.approvals, [approvalId]: approval } }));
+  } catch (e) {
+    set({ notice: t("收回失败：{error}", { error: errText(e) }) });
+  }
+}
+
 export async function answer(approvalId: string, answer: AnswerApprovalBody) {
   const ap = state.approvals[approvalId];
   if (!ap) return false;

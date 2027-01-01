@@ -72,6 +72,7 @@ import { Disclosure } from "./Disclosure.tsx";
 import { CardView } from "./CardView.tsx";
 import { fitWide } from "../fit-wide.ts";
 import { MermaidCard } from "./MermaidCard.tsx";
+import { ShareCard } from "./Share.tsx";
 import { approvalAnswerFromAction, approvalToCardRecord } from "../approval-card.ts";
 import type { CardActionRequest, CardText } from "../../../shared/cards.ts";
 import type { CardRecord } from "../../../shared/types.ts";
@@ -581,6 +582,7 @@ const ApprovalCard = memo(function ApprovalCard({ approval, fresh }: { approval:
 });
 
 const QuestionCard = memo(function QuestionCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
+  if (approval.share) return <ShareCard approval={approval} fresh={fresh} />;
   if (approval.browserHandoff) return <BrowserHandoffCard approval={approval} fresh={fresh} />;
   if (approval.login?.fillNewPassword) return <FillNewPasswordCard approval={approval} fresh={fresh} />;
   if (approval.login?.fillLogin) return <FillLoginCard approval={approval} fresh={fresh} />;

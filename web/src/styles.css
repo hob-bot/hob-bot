@@ -15028,3 +15028,31 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .side-topics .topic-row .topic-hash, .side-topics .dr-more svg { width: 42px; }
 .side-topics .dr-more { min-height: 34px; }
 .side-scroll:has(+ .side-topics) { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+
+/* 分享会话：卡上的缩略图就是分享页缩小了画的，点开看完整的 */
+.share-page { display: flex; flex-direction: column; width: 100%; max-width: 680px; margin: 0 auto; padding: 32px 20px 28px; box-sizing: border-box; background: var(--bg); color: var(--text); text-align: left; }
+.share-page header { margin-bottom: var(--sp-5); }
+.share-page h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
+.share-page header small { display: block; margin-top: var(--sp-2); color: var(--text3); font-size: var(--fs-sm); }
+.share-page .u { margin-top: 18px; max-width: 85%; }
+.share-page .tablecard { margin-top: var(--sp-4); max-width: 100%; }
+/* 表格在手机上折行放下，不左右滑：打开链接的人不一定知道能滑 */
+.share-page .tablecard table { width: 100%; display: table; }
+.share-page .tablecard :is(th, td) { min-width: 0; max-width: none; padding-inline: var(--sp-5); }
+.share-page .tablecard :is(th, td):first-child { white-space: nowrap; }
+.share-thumb { display: block; width: 100%; height: 232px; overflow: hidden; border-radius: 16px; background: var(--bg); mask-image: linear-gradient(#000 78%, transparent); }
+.share-thumb > span { display: block; zoom: .6; pointer-events: none; }
+.share-thumb .share-page { padding: 22px 22px 0; }
+.share-card .qhandoff-task { margin-top: var(--sp-5); }
+.share-full { width: min(720px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 24px 80px rgba(0, 0, 0, .28); }
+.share-full::backdrop { background: rgba(0, 0, 0, .32); }
+.share-close { position: sticky; top: 12px; float: right; margin: 12px 12px 0 0; z-index: 1; background: color-mix(in srgb, var(--bg) 80%, transparent); }
+.share-card .share-go { width: 100%; margin-top: var(--sp-5); min-height: 40px; }
+.share-done button { flex: none; margin-left: var(--sp-2); color: var(--text); font-size: inherit; }
+.share-foot { display: flex; align-items: center; gap: var(--sp-5); margin-top: 40px; padding: 14px 16px; border-radius: 20px; background: var(--bubble); }
+.share-foot > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.share-foot strong { font-weight: 600; }
+.share-foot small { color: var(--text2); font-size: var(--fs-sm); }
+.share-foot .hob-btn { background: var(--card); text-decoration: none; }
+.share-gone { padding: 30vh 24px; text-align: center; color: var(--text2); }
+@media (max-width: 767px) { .share-full { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; } }

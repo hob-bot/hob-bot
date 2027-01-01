@@ -1965,9 +1965,27 @@ export interface Approval {
   agentAsk?: true; // 电脑上的编程助手发起的批准卡：只能由用户答复，助手不能代答
   desktopScreenDelete?: DesktopScreenDeleteApproval; // 删除长期云桌面屏幕确认卡：选 A 确认删除，选 B 保留
   browserUi?: BrowserNativeUiApproval; // 浏览器原生界面批准卡（FedCM / 权限 / HTTP 认证）
+  share?: ShareApproval; // 分享会话的确认卡：助手挑好、隐去敏感内容的副本，用户点了分享才生成链接
   browserHandoff?: BrowserHandoffApproval; // 通用「在浏览器打开」交接卡（过验证、选账号、点允许、确认付款页、原生弹窗自处理等）
   createdAt: Iso;
   answeredAt?: Iso;
+}
+
+/** 分享页上的内容：从对话里挑出来的几条，已经隐去不该公开的；分享以后原对话再变，这一份不变。 */
+export interface SharedConversation {
+  title: string;
+  at: Iso;
+  messages: { from: "user" | "assistant"; text: string }[];
+}
+
+export interface ShareApproval extends SharedConversation {
+  /** 隐去了什么，如「家庭住址」 */
+  hidden: string[];
+  /** 链接几天后失效 */
+  days: number;
+  /** 分享以后的地址；收回以后没有 */
+  url?: string;
+  revoked?: boolean;
 }
 
 export interface Draft {
