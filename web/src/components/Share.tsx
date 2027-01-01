@@ -1,12 +1,13 @@
 // 分享会话：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
 import { useRef, useState, type ReactNode } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
-import type { Approval, SharedConversation } from "../../../shared/types.ts";
+import type { AppSummary, Approval, SharedConversation, SharedItem } from "../../../shared/types.ts";
 import { splitTables } from "../markdown.ts";
 import { Icon } from "../icons.tsx";
 import { answer, revokeShare } from "../store.ts";
 import { copyText } from "../clipboard.ts";
 import { Avatar } from "../sprites.tsx";
+import { AppIcon } from "./AppIcon.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 export function SharePage({ share, footer }: { share: SharedConversation; footer?: ReactNode }) {
@@ -24,12 +25,42 @@ export function SharePage({ share, footer }: { share: SharedConversation; footer
   );
 }
 
+const PART_ICON = { rules: "rule", skill: "book", routine: "clock", plugin: "plugin", reminder: "bell", data: "lock" } as const;
+
+/** 别人打开助手、应用的链接看到的介绍页：是什么、能怎么用、装进去有哪些东西，点一下装进自己的 Hob。 */
+export function SharedItemPage({ item, onAdd, onOwn, footer }: { item: SharedItem; onAdd: () => void; onOwn: () => void; footer?: ReactNode }) {
+  const app = item.kind === "app";
+  return (
+    <article className="share-page share-item">
+      <header>
+        {app ? <AppIcon app={{ id: item.name, icon: item.icon } as AppSummary} size={72} /> : <Avatar assistantId="shared" sprite={item.sprite ?? "hob"} size={80} />}
+        <h1>{item.name}</h1>
+        <p>{item.summary}</p>
+        <div className="share-add">
+          <button className="hob-btn hob-btn-primary" onClick={onAdd}>{app ? t("安装到我的 Hob") : t("添加到我的 Hob")}</button>
+          <button className="share-own" onClick={onOwn}>{t("使用自部署的 Hob")}</button>
+        </div>
+      </header>
+      {item.shots?.length ? <div className="share-shots">{item.shots.map((src) => <img key={src} src={src} alt="" />)}</div> : null}
+      {item.asks?.length ? <section>
+        <h2>{t("使用示例")}</h2>
+        <ul className="share-asks">{item.asks.map((ask) => <li key={ask}><Icon name="follow" size={14} /><span>{ask}</span></li>)}</ul>
+      </section> : null}
+      <section>
+        <h2>{app ? t("安装后") : t("包含内容")}</h2>
+        <ul className="share-parts">{item.parts.map((part) => <li key={part.title}><Icon name={PART_ICON[part.kind]} size={18} /><span><strong>{part.title}</strong><small>{part.note}</small></span></li>)}</ul>
+      </section>
+      {footer}
+    </article>
+  );
+}
+
 /** 分享页最下面：说明是谁做的。 */
-export function ShareFooter() {
+export function ShareFooter({ item }: { item?: boolean }) {
   return (
     <footer className="share-foot">
       <Avatar assistantId="hob" sprite="hob" size={36} />
-      <span><strong>{t("由 Hob 完成")}</strong><small>{t("能替你做事的 AI 助手")}</small></span>
+      <span><strong>{item ? "Hob" : t("由 Hob 完成")}</strong><small>{t("你的 7×24 小时 AI 助手团队")}</small></span>
       <a className="hob-btn" href="https://hob-bot.com" target="_blank" rel="noreferrer">{t("了解 Hob")}</a>
     </footer>
   );

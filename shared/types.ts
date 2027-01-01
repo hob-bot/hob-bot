@@ -1978,6 +1978,22 @@ export interface SharedConversation {
   messages: { from: "user" | "assistant"; text: string }[];
 }
 
+/** 分享出去的助手或应用：别人打开先看到介绍，点了才装进自己的 Hob。 */
+export interface SharedItem {
+  kind: "assistant" | "app";
+  name: string;
+  summary: string;
+  /** 助手的头像 */
+  sprite?: SpriteId;
+  /** 应用的图标和截图 */
+  icon?: AppIcon;
+  shots?: string[];
+  /** 可以怎么说、怎么用 */
+  asks?: string[];
+  /** 装进去的有哪些 */
+  parts: { kind: "rules" | "skill" | "routine" | "plugin" | "reminder" | "data"; title: string; note: string }[];
+}
+
 export interface ShareApproval extends SharedConversation {
   /** 隐去了什么，如「家庭住址」 */
   hidden: string[];

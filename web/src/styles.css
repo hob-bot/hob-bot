@@ -15056,5 +15056,28 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-foot strong { font-weight: 600; }
 .share-foot small { color: var(--text2); font-size: var(--fs-sm); }
 .share-foot .hob-btn { background: var(--card); text-decoration: none; }
+.share-item { padding-top: 48px; }
+.share-item header { display: flex; flex-direction: column; align-items: center; margin: 0; text-align: center; }
+.share-item header .app-icon { border-radius: 18px; }
+.share-item h1 { margin-top: var(--sp-6); }
+.share-item header p { max-width: 24em; margin-top: var(--sp-3); color: var(--text2); text-wrap: balance; }
+.share-add { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 100%; max-width: 320px; margin-top: 24px; }
+.share-add .hob-btn { width: 100%; min-height: 46px; border-radius: 14px; font-size: var(--fs-base); font-weight: 600; }
+.share-own { min-height: 40px; color: var(--text2); font-size: var(--fs-sm); }
+.share-item section { margin-top: 32px; }
+.share-item h2 { margin-bottom: var(--sp-4); font-size: var(--fs-base); font-weight: 600; }
+.share-asks, .share-parts { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.share-asks { gap: var(--sp-4); }
+.share-asks li { display: flex; gap: var(--sp-3); line-height: 1.5; }
+.share-asks .i { flex: none; margin-top: .3em; color: var(--text3); }
+.share-parts { gap: 18px; padding: 18px; border-radius: 20px; background: var(--bubble); }
+.share-parts li { display: flex; align-items: center; gap: 14px; }
+.share-parts .i { flex: none; color: var(--text2); }
+.share-parts span { display: flex; flex-direction: column; min-width: 0; }
+.share-parts strong { font-weight: 500; }
+.share-parts small { color: var(--text2); font-size: var(--fs-sm); }
+.share-shots { display: flex; gap: 12px; margin: 32px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 20px; }
+.share-shots img { flex: none; width: min(62%, 248px); border-radius: 20px; scroll-snap-align: start; outline: 1px solid color-mix(in srgb, var(--text) 6%, transparent); outline-offset: -1px; }
+@media (min-width: 768px) { .share-shots { justify-content: safe center; } }
 .share-gone { padding: 30vh 24px; text-align: center; color: var(--text2); }
 @media (max-width: 767px) { .share-full { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; } }

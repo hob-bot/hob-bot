@@ -93,6 +93,7 @@ import type {
   UsageView,
   WorklogEntry,
   CardRecord,
+  SharedItem,
 } from "../../shared/types.ts";
 import { sliceUsageView } from "./usage-view.ts";
 import { DEFAULT_BACKUP_SETTINGS, missingBackupFields } from "../../shared/backup.ts";
@@ -11657,5 +11658,28 @@ export function createMock(scene: SceneId = "s1"): HobApi {
         listeners.delete(handlers.onEvent);
       };
     },
+  };
+}
+
+/** 别人打开助手、应用的分享链接看到的介绍页（share.html?mock=assistant|app）。 */
+export function sharedItemDemo(kind: SharedItem["kind"]): SharedItem {
+  const L: Say = (zh, english) => (currentLocale() === "en" ? english : zh);
+  return kind === "assistant" ? {
+    kind, name: L("旅行管家", "Trip Planner"), sprite: "bird", summary: L("按人数和预算安排行程，出发前提醒行李。", "Plans trips around your group, pace and budget, and reminds you what to pack."),
+    asks: [L("周末带爸妈去杭州玩两天，他们走不了太多路", "Two easy days in Hangzhou with my parents"), L("五月去京都，预算一万，帮我排四天", "Four days in Kyoto in May on a $1,500 budget"), L("明天出发，帮我检查还缺什么", "We leave tomorrow. What are we missing?")],
+    parts: [
+      { kind: "rules", title: L("工作规则", "How it works"), note: L("每天最多三个地点，每段之间留出休息时间", "No more than three places a day, with breaks in between") },
+      { kind: "skill", title: L("行程表、行李清单", "Itinerary, packing list"), note: L("2 个技能", "2 skills") },
+      { kind: "routine", title: L("出发提醒", "Departure reminder"), note: L("出发前一天 20:00", "8 PM the day before") },
+      { kind: "plugin", title: L("高德地图", "Google Maps"), note: L("添加后需连接自己的账号", "Connect your own account after adding") },
+    ],
+  } : {
+    kind, name: L("家庭账本", "Home Ledger"), icon: { kind: "preset", name: "money", color: "green" } as SharedItem["icon"], summary: L("两人共同记账，按月统计支出。", "Track spending together and see where the money goes."),
+    shots: ["mock/share-app-1.jpg", "mock/share-app-2.jpg"],
+    asks: [L("记一笔，买菜 86.5", "Add groceries, 86.50"), L("这个月比上个月多花在哪里", "Where did we spend more than last month?")],
+    parts: [
+      { kind: "data", title: L("账目仅保存在自己的 Hob 中", "Your entries stay in your Hob"), note: L("不包含分享者的数据", "The sharer's data is not included") },
+      { kind: "reminder", title: L("每月 1 日发送上月小结", "Monthly summary on the 1st"), note: L("可在应用中关闭", "Can be turned off in the app") },
+    ],
   };
 }
