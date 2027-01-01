@@ -1,5 +1,5 @@
 // 分享会话：对话里的确认卡，和别人打开链接看到的那一页。卡上的缩略图就是这一页缩小了画的，看到的和发出去的一样。
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { currentLocale, t } from "../../../shared/i18n.ts";
 import type { Approval, SharedConversation } from "../../../shared/types.ts";
 import { splitTables } from "../markdown.ts";
@@ -35,28 +35,27 @@ export function ShareFooter() {
   );
 }
 
-/** 分享卡：看一眼要发出去的样子、隐去了什么，点一下才生成链接。分享以后收成一行，能再复制、能收回。 */
+/** 分享卡：看一眼要发出去的样子、隐去了什么，点一下才生成链接。分享以后还是这张卡，换成链接到什么时候、复制和收回。 */
 export function ShareCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
   const share = approval.share!, full = useRef<HTMLDialogElement>(null);
-  if (approval.status !== "pending") {
-    const live = approval.status === "answered" && share.url && !share.revoked;
-    return (
-      <div className={`b q qhandoff qhandoff-done share-done${fresh ? " enter" : ""}`}>
-        <Icon name="share" size={14} />
-        <span className="qhandoff-done-state">{live ? t("已分享") : share.revoked ? t("已收回") : t("未分享")}</span>
-        <span className="qhandoff-done-text">{share.title}</span>
-        {live ? <><button onClick={() => void copyText(share.url!)}>{t("复制链接")}</button><button onClick={() => void revokeShare(approval.id)}>{t("收回")}</button></> : null}
-      </div>
-    );
-  }
+  const [copied, setCopied] = useState(false);
+  const pending = approval.status === "pending", live = approval.status === "answered" && share.url && !share.revoked;
+  const until = new Date(Date.parse(approval.answeredAt ?? share.at) + share.days * 86400000).toLocaleDateString(currentLocale(), { month: "long", day: "numeric" });
+  const copy = async () => { setCopied(await copyText(share.url!)); window.setTimeout(() => setCopied(false), 2000); };
   return (
-    <div className={`b q qhandoff share-card${fresh ? " enter" : ""}`}>
+    <div className={`b q qhandoff share-card${fresh ? " enter" : ""}${pending || live ? "" : " off"}`}>
       <button className="share-thumb" title={t("查看完整内容")} aria-label={t("查看完整内容")} onClick={() => full.current?.showModal()}>
         <span inert><SharePage share={share} /></span>
       </button>
-      {share.hidden.length ? <div className="qhandoff-task">{t("已隐去{list}。", { list: new Intl.ListFormat(currentLocale()).format(share.hidden) })}</div> : null}
-      <div className="qhandoff-screen">{t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days })}</div>
-      <button className="hob-btn hob-btn-primary share-go" onClick={() => void answer(approval.id, { key: "A" })}>{t("分享")}</button>
+      {pending
+        ? share.hidden.length ? <div className="qhandoff-task">{t("已隐去{list}。", { list: new Intl.ListFormat(currentLocale()).format(share.hidden) })}</div> : null
+        : <div className="qhandoff-task">{live ? t("已分享") : share.revoked ? t("已收回") : t("未分享")}</div>}
+      <div className="qhandoff-screen">{pending ? t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days }) : live ? t("{date}前，获得链接的人都可以查看。", { date: until }) : share.revoked ? t("链接已不能打开。") : t("没有生成链接。")}</div>
+      {pending ? <div className="share-acts"><button className="hob-btn hob-btn-primary" onClick={() => void answer(approval.id, { key: "A" })}>{t("分享")}</button></div>
+        : live ? <div className="share-acts">
+          <button className="hob-btn" onClick={() => void revokeShare(approval.id)}>{t("收回")}</button>
+          <button className="hob-btn hob-btn-primary" onClick={() => void copy()}>{copied ? t("已复制") : t("复制链接")}</button>
+        </div> : null}
       <dialog className="share-full" ref={full} onClick={(e) => { if (e.target === e.currentTarget) full.current?.close(); }}>
         <button className="hob-icon-btn hob-icon-btn-lg share-close" title={t("关闭")} aria-label={t("关闭")} onClick={() => full.current?.close()}><Icon name="close" size={18} /></button>
         <SharePage share={share} footer={<ShareFooter />} />

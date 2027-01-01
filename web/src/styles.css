@@ -15047,8 +15047,10 @@ html .hc .hc-error-summary { color: var(--danger-text); }
 .share-full { width: min(720px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 24px 80px rgba(0, 0, 0, .28); }
 .share-full::backdrop { background: rgba(0, 0, 0, .32); }
 .share-close { position: sticky; top: 12px; float: right; margin: 12px 12px 0 0; z-index: 1; background: color-mix(in srgb, var(--bg) 80%, transparent); }
-.share-card .share-go { width: 100%; margin-top: var(--sp-5); min-height: 40px; }
-.share-done button { flex: none; margin-left: var(--sp-2); color: var(--text); font-size: inherit; }
+.share-acts { display: flex; gap: var(--sp-3); margin-top: var(--sp-5); }
+.share-acts .hob-btn { flex: 1; min-height: 40px; }
+.share-acts .hob-btn:not(.hob-btn-primary) { background: var(--card); }
+.share-card.off .share-thumb { opacity: .5; }
 .share-foot { display: flex; align-items: center; gap: var(--sp-5); margin-top: 40px; padding: 14px 16px; border-radius: 20px; background: var(--bubble); }
 .share-foot > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .share-foot strong { font-weight: 600; }
