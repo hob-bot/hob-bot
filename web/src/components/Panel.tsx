@@ -164,9 +164,9 @@ export const Panel = memo(function Panel({ mobile = false, page }: { mobile?: bo
         {kind === "now" && !group && !assistantTopic ? <button className="hob-icon-btn" title={t("编辑助手")} onClick={openAssistantPanel}><Icon name="edit" size={17} /></button> : null}
         {kind === "now" && group ? <button className="hob-icon-btn" title={t("编辑群")} onClick={() => openGroupSettings(group.parentId ?? group.id)}><Icon name="edit" size={17} /></button> : null}
         {kind === "now" && !member && (group || selectedAssistant) ? <CardMore className="hob-icon-btn" size={18} items={[
-          { label: t("分享对话"), run: () => pickToShare() },
-          ...(!group && !assistantTopic && !selectedAssistant!.primary ? [{ label: t("分享助手"), run: () => void startShare() }] : []),
-          { label: t("导出 Markdown"), run: () => void exportConversationMarkdown(group ? { kind: "group", id: group.id } : { kind: "assistant", id: selectedAssistant!.id, ...(assistantTopic ? { topicId: assistantTopic.id } : {}) }) },
+          { icon: "share", label: t("分享对话"), run: () => pickToShare() },
+          ...(!group && !assistantTopic && !selectedAssistant!.primary ? [{ icon: "user" as const, label: t("分享助手"), run: () => void startShare() }] : []),
+          { icon: "dl", label: t("导出 Markdown"), run: () => void exportConversationMarkdown(group ? { kind: "group", id: group.id } : { kind: "assistant", id: selectedAssistant!.id, ...(assistantTopic ? { topicId: assistantTopic.id } : {}) }) },
         ]} /> : null}
         {kind === "routines" ? <button className="hob-icon-btn" title={t("新建定时任务")} onClick={openNewRoutine}><Icon name="plus" size={17} /></button> : null}
         {panel.kind === "routine" ? <button className="hob-btn hob-btn-primary hob-btn-sm" onClick={() => void runRoutine(panel.id)}>{t("立即运行")}</button> : null}

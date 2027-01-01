@@ -54,7 +54,7 @@ describe("动态一整页的操作", () => {
 
     const less = await phone.locator(".hf-less").count();
     await phone.locator(".hf:not(.hf-less) .card-more").first().click();
-    await phone.locator(".amenu button", { hasText: "不感兴趣" }).click();
+    await phone.locator(".card-menu button", { hasText: "不感兴趣" }).click();
     await phone.waitForFunction((n) => document.querySelectorAll(".hf-less").length === n + 1, less);
     expect(await phone.locator(".hf-less .hf-undo").count()).toBeGreaterThan(0);
   }, TIMEOUT);
@@ -69,7 +69,7 @@ describe("动态一整页的操作", () => {
       await page.waitForSelector(".feedpage .feed-card .card-more");
       expect(await opacityOf(page, ".hf:not(.hf-less) .card-more")).toBe(1);
       await page.locator(".hf:not(.hf-less) .card-more").first().click();
-      expect(await page.locator(".amenu button", { hasText: "不感兴趣" }).isVisible()).toBe(true);
+      expect(await page.locator(".card-menu button", { hasText: "不感兴趣" }).isVisible()).toBe(true);
     } finally {
       await context.close();
     }

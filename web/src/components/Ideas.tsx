@@ -67,7 +67,7 @@ function IdeaCard({ idea, owner }: { idea: Idea; owner: AssistantSummary | undef
       <div className="idea-head">
         <Avatar assistantId={idea.assistantId} sprite={owner?.sprite ?? "hob"} size={28} />
         <span className="hf-name">{owner?.name ?? idea.assistantId}</span>
-        <CardMore items={[{ label: t("聊聊"), run: () => void chatIdea(idea) }, { label: t("不需要"), run: () => void dismissIdea(idea.id) }]} />
+        <CardMore items={[{ icon: "chat", label: t("聊聊"), run: () => void chatIdea(idea) }, { icon: "close", label: t("不需要"), run: () => void dismissIdea(idea.id) }]} />
       </div>
       <p className="idea-text">{plainText(idea.text)}</p>
       {idea.why ? <p className="idea-why">{plainText(idea.why)}</p> : null}

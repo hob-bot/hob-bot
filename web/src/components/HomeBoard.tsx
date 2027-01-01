@@ -8,7 +8,7 @@ import { currentLocale, t, tIn } from "../../../shared/i18n.ts";
 import type { AppSummary, Approval, AssistantSummary, Job } from "../../../shared/types.ts";
 import type { FeedPost } from "../api.ts";
 import { addModule, hiddenModules, homeFeed, idleSlotPosition, moveModule, removeModule, type HomeColumn, type HomeFeed, type HomeLayout, type HomeModuleId, type HomeResumeItem, type HomeUpcoming } from "../home.ts";
-import { Icon } from "../icons.tsx";
+import { Icon, type IconName } from "../icons.tsx";
 import { ChannelBadge } from "../channel-icons.tsx";
 import { appUrl } from "../base-url.ts";
 import { prefersReducedMotion } from "../motion.ts";
@@ -363,11 +363,11 @@ export function FeedRow({ post, page, active = true }: { post: FeedPost; page?: 
   const owner = s.assistants.find((a) => a.id === post.assistantId);
   const chat = () => { if (post.itemId) { void jumpToItem(post.assistantId, post.itemId); void seenFeed(post.id); } else void chatFeed(post); };
   const done = post.kind === "done";
-  const more = [
-    { label: post.itemId ? t("去对话") : t("聊聊"), run: chat },
-    { label: post.starred ? t("取消收藏") : tIn("动态", "收藏"), run: () => void starFeed(post) },
-    ...(done ? [{ label: post.reaction === "useful" ? t("取消「有用」") : t("有用"), run: () => void reactFeed(post.id, post.reaction === "useful" ? null : "useful") }] : []),
-    { label: done ? t("不再执行此类事项") : t("不感兴趣"), run: () => void reactFeed(post.id, done ? "stop" : "less") },
+  const more: { icon: IconName; label: string; run: () => void }[] = [
+    { icon: "chat", label: post.itemId ? t("去对话") : t("聊聊"), run: chat },
+    { icon: "star", label: post.starred ? t("取消收藏") : tIn("动态", "收藏"), run: () => void starFeed(post) },
+    ...(done ? [{ icon: "check" as const, label: post.reaction === "useful" ? t("取消「有用」") : t("有用"), run: () => void reactFeed(post.id, post.reaction === "useful" ? null : "useful") }] : []),
+    { icon: done ? "stop" : "eyeoff", label: done ? t("不再执行此类事项") : t("不感兴趣"), run: () => void reactFeed(post.id, done ? "stop" : "less") },
   ];
   return (
     <article className="hf" ref={ref as RefObject<HTMLElement>} onClick={onCard(chat)}>

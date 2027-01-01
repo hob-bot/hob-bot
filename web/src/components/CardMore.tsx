@@ -2,10 +2,10 @@
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../../shared/i18n.ts";
-import { Icon } from "../icons.tsx";
+import { Icon, type IconName } from "../icons.tsx";
 import { useMenu } from "./use-menu.ts";
 
-export function CardMore({ items, className = "card-more", size = 16 }: { items: { label: string; run: () => void }[]; className?: string; size?: number }) {
+export function CardMore({ items, className = "card-more", size = 16 }: { items: { icon: IconName; label: string; run: () => void }[]; className?: string; size?: number }) {
   const menu = useMenu();
   return (
     <>
@@ -13,8 +13,8 @@ export function CardMore({ items, className = "card-more", size = 16 }: { items:
         <Icon name="more" size={size} />
       </button>
       {menu.menu ? createPortal(
-        <div className="amenu" ref={menu.box} role="menu">
-          {items.map((item) => <button key={item.label} type="button" role="menuitem" onClick={() => { menu.close(); item.run(); }}>{item.label}</button>)}
+        <div className="plus-menu card-menu" ref={menu.box} role="menu">
+          {items.map((item) => <button key={item.label} type="button" role="menuitem" onClick={() => { menu.close(); item.run(); }}><span className="pm-ic"><Icon name={item.icon} size={17} /></span><span>{item.label}</span></button>)}
         </div>,
         document.body,
       ) : null}
