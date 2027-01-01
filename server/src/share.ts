@@ -116,12 +116,12 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
     label: "准备分享",
     description: "把这里对话中的一段做成网页，给没有 Hob 的人看。先不填 messages 调一次，返回最近的消息和编号；再填 title 和 messages 调一次，给用户发确认卡，卡上能看到完整内容，用户点了分享才有链接。",
     parameters: Type.Object({
-      messages: Type.Optional(Type.String({ description: "要分享的消息编号，如「12-18,20」。选别人不看前后文也能看懂的一段，中间和这件事无关的消息跳过。" })),
+      messages: Type.Optional(Type.String({ description: "要分享的消息编号，如「12-18,20」。一个网页讲一件事：把讲这件事的消息选全，别人不看前后文也能看懂；中途聊到的别的事不选，看网页的人用不上，也往往是用户自己的私事。" })),
       title: Type.Optional(Type.String({ description: "网页的标题，说这段对话做成了什么。" })),
       hide: Type.Optional(Type.Array(Type.Object({
         text: Type.String({ description: "要隐去的原文，一字不差；选中的消息里出现几次就隐去几次" }),
         with: Type.Optional(Type.String({ description: "换成什么，让句子还读得通，如把公司名换成「某公司」。不填就盖成黑块" })),
-        what: Type.String({ description: "这是什么，写给用户看，如「家庭住址」" }),
+        what: Type.String({ description: "这是什么，用用户的语言写给他看，如「家庭住址」" }),
       }), { description: "拿到链接的人都能看，所以能认出用户和其他人是谁、在哪里、怎么联系的内容要隐去，公开的店名、地名和结论这些留着。其余文字保持原样，不能改写。" })),
       days: Type.Optional(Type.Integer({ minimum: 1, maximum: 365, description: `链接几天后失效，默认 ${DAYS}` })),
       before: Type.Optional(Type.Integer({ description: "看更早的消息时填：只列这个编号之前的" })),
@@ -130,7 +130,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
       const items: readonly (Item | GroupItem)[] = place.groupId ? runtime.groups.timeline(place.groupId) : runtime.router.allItems(assistantId, place.topicId ? place : undefined);
       if (!params.messages?.trim()) {
         const lines: string[] = [];
-        for (let n = Math.min(items.length, params.before ?? items.length) - 1; n >= 0 && lines.length < LISTED; n--) {
+        for (let n = Math.min(items.length, params.before || items.length) - 1; n >= 0 && lines.length < LISTED; n--) {
           const parts = messagesOf(runtime, items[n]!);
           if (!parts.length) continue;
           const text = parts.map((part) => (part.image ? "[图片]" : part.card ? `[卡片] ${wordsOf(part).trim().replace(/\s+/g, " ")}` : part.text)).join("\n");

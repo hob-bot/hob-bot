@@ -36,6 +36,8 @@ it("隐去的原文在文字和卡片里都换掉，确认前没有链接，链�
   try {
     expect(list).toContain("用户：帮我排周末的行程");
     expect(list).toContain("[卡片]");
+    // 有的模型会把不用的参数都填上空值
+    expect((await call({ messages: "", title: "", hide: [], days: 30, before: 0 })).text).toBe(list);
 
     expect((await call({ messages: all, title: "周末行程", hide: [{ text: "桃花里 9 号", what: "家庭住址" }] })).text).toContain("「桃花里 9 号」");
     expect(pending()).toBeUndefined();
