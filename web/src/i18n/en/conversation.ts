@@ -745,6 +745,7 @@ export const conversationEn: Record<string, TranslationEntry> = {
   "由 Hob 完成": "Done by Hob",
   "你的 7×24 小时 AI 助手团队": "Your personal AI agent team, working 24/7",
   "了解 Hob": "About Hob",
+  "隐私信息可能有遗漏，分享前请查看完整内容。": "Some private details may have been missed. Review everything before sharing.",
   "已隐去{list}。": "Hidden: {list}.",
   "未开启远程访问，将保存为图片，可直接发送给他人。": "Remote access is off, so you'll get a picture to send instead.",
   "获得链接的人都可以查看，{n} 天后失效。": { one: "Anyone with the link can view this for {n} day.", other: "Anyone with the link can view this for {n} days." },

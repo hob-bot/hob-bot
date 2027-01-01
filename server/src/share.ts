@@ -167,6 +167,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
         title: t("分享「{title}」", { title: snapshot.title }),
         // 聊天软件和旧版应用按普通选择卡显示，靠这几句说明
         detail: [
+          t("隐私信息可能有遗漏，分享前请查看完整内容。"),
           t("共 {n} 条消息。", { n: messages.length }),
           ...(hidden.length ? [t("已隐去：{list}", { list: hidden.join(t("、")) })] : []),
           ...(kept.length ? [t("仍包含：{list}", { list: kept.join(t("、")) })] : []),

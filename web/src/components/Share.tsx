@@ -94,7 +94,7 @@ export function ShareCard({ approval, fresh }: { approval: Approval; fresh: bool
   const download = async () => { const value = await load(); return Boolean(value) && await savePicture(value!.title, page.current!).catch(() => { setNotice(t("图片生成失败")); return false; }); };
   const save = () => void download().then((saved) => { if (saved && pending) void answer(approval.id, { key: share.reach === "none" ? "A" : "C" }); });
   const nearby = share.reach === "local" ? t("该链接仅限同一网络内打开。") : "";
-  const [state, note] = pending ? [share.hidden.length ? t("已隐去{list}。", { list: list(share.hidden) }) : "", share.reach === "none" ? t("未开启远程访问，将保存为图片，可直接发送给他人。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days }) + nearby]
+  const [state, note] = pending ? [t("隐私信息可能有遗漏，分享前请查看完整内容。"), [share.hidden.length && t("已隐去{list}。", { list: list(share.hidden) }), share.kept?.length && t("仍包含{list}。", { list: list(share.kept) }), (share.reach === "none" ? t("未开启远程访问，将保存为图片，可直接发送给他人。") : t("获得链接的人都可以查看，{n} 天后失效。", { n: share.days })) + nearby].filter(Boolean).join(currentLocale() === "en" ? " " : "")]
     : live ? (share.file ? [t("已保存为图片"), t("发送该图片即可分享。")] : [t("已分享"), t("{date}前，获得链接的人都可以查看。", { date: until.toLocaleDateString(currentLocale(), { month: "long", day: "numeric" }) }) + nearby])
     : share.revoked ? [t("已收回"), t("链接已不能打开。")] : expired ? [t("已到期"), t("链接已不能打开。")] : [t("未分享"), t("没有生成链接。")];
   const saveButton = (main: boolean, label: string) => <button className={`hob-btn${main ? " hob-btn-primary" : ""}`} onClick={save}>{label}</button>;
@@ -102,9 +102,9 @@ export function ShareCard({ approval, fresh }: { approval: Approval; fresh: bool
     <div className={`b q qhandoff share-card${fresh ? " enter" : ""}${pending || live ? "" : " off"}`}>
       <button className="share-thumb" title={t("查看完整内容")} aria-label={t("查看完整内容")} onClick={() => { full.current?.showModal(); void load(); }}>
         <span inert><SharePage share={share} /></span>
+        <em>{t("查看完整内容")}</em>
       </button>
-      {state ? <div className="qhandoff-task">{state}</div> : null}
-      {pending && share.kept?.length ? <div className="qhandoff-screen">{t("仍包含{list}。", { list: list(share.kept) })}</div> : null}
+      <div className="qhandoff-task">{state}</div>
       <div className="qhandoff-screen">{note}</div>
       {pending ? <div className="share-acts">
         {saveButton(share.reach === "none", t("保存图片"))}

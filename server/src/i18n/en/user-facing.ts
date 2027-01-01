@@ -1194,6 +1194,7 @@ export const userFacingEn: Record<string, TranslationEntry> = {
   "本机路径": "a local file path",
   "分享「{title}」": "Share “{title}”",
   "共 {n} 条消息。": { one: "{n} message.", other: "{n} messages." },
+  "隐私信息可能有遗漏，分享前请查看完整内容。": "Some private details may have been missed. Review everything before sharing.",
   "已隐去：{list}": "Hidden: {list}",
   "仍包含：{list}": "Still includes: {list}",
   "获得链接的人都可以查看，{n} 天后失效。": { one: "Anyone with the link can view this for {n} day.", other: "Anyone with the link can view this for {n} days." },
