@@ -18,7 +18,7 @@ afterEach(async () => {
 
 async function setup(capabilities: ChannelCapabilities, connection: Partial<ChannelConnection> = {}, longWaitMs?: number) {
   const fake = fakePlatform(capabilities, { connection, plugin });
-  hob = makeHob({}, { memory: "off", channels: { platforms: [fake.platform], longWaitMs } });
+  hob = makeHob({}, { memory: "off", channels: { platforms: [fake.platform], longWaitMs, paceMs: 200 } });
   const { channels } = hob.runtime;
   await channels.start();
   const { id } = await channels.createLine("fake", { token: "good-token" });

@@ -56,6 +56,8 @@ export interface ChannelManagerOptions {
   downNoticeMs?: number;
   /** 显示不了「正在做什么」的地方，等多久说一声还在处理（测试改短） */
   longWaitMs?: number;
+  /** 进度消息和灰色提示攒多久发一次，不填按平时的来（测试改短） */
+  paceMs?: number;
 }
 
 export class ChannelManager {

@@ -280,14 +280,14 @@ export class ChannelOutbox {
     clearTimeout(held?.timer);
     const flush = () => {
       // 这一轮还没完：等回复一起
-      if (this.busyNode(key)) { const next = this.notes.get(key); if (next) { next.timer = setTimeout(flush, NOTE_MS); next.timer.unref(); } return; }
+      if (this.busyNode(key)) { const next = this.notes.get(key); if (next) { next.timer = setTimeout(flush, this.noteMs); next.timer.unref(); } return; }
       const line = this.channels.outboundLine(node, to), texts = this.takeNotes(node), at = this.channels.nowIso();
       if (line && texts.length) {
         const borrowed = to?.borrowed || this.channels.lineOf(node)?.id !== line.id;
         this.add({ id: `${line.id}/${key}/note-${at}`, line: line.id, node: key, at, ...(to?.chat ? { chat: to.chat } : {}), ...(borrowed ? { borrowed: true as const } : {}), said: short(texts.join(" "), 200), parts: [], todo: { blocks: [textLine(texts.join("\n"), "note")], tries: 0 } });
       }
     };
-    const timer = setTimeout(flush, NOTE_MS);
+    const timer = setTimeout(flush, this.noteMs);
     timer.unref();
     this.notes.set(key, { list: [...(held?.list ?? []), { text: short(item.text, 200), icon: item.icon, at: Date.now() }].slice(-5), ...(to ? { to } : {}), timer });
   }
@@ -441,13 +441,17 @@ export class ChannelOutbox {
   }
 
   /** 有变化：最多等 wait 再改那条消息，期间再有变化一起改。还在跑的隔一阵更新一次用时。 */
-  progress(id: string, wait = pace(this.channels.runtime, id, this.channels.now()) ?? 0): void {
+  private get noteMs() { return this.channels.options.paceMs ?? NOTE_MS; }
+  /** 正在办的事隔多久改一次消息；没人在办就没有 */
+  private pace(id: string) { const every = pace(this.channels.runtime, id, this.channels.now()); return every && (this.channels.options.paceMs ?? every); }
+
+  progress(id: string, wait = this.pace(id) ?? 0): void {
     const due = Date.now() + wait, planned = this.ticks.get(id);
     if (planned && planned.due <= due) return;
     clearTimeout(planned?.timer);
     const timer = setTimeout(() => {
       this.ticks.delete(id);
-      const next = pace(this.channels.runtime, id, this.channels.now());
+      const next = this.pace(id);
       if (!next) this.steps.delete(id.slice(4));
       if (!this.channels.store.postsWithCard(id).some((post) => post.parts.some((part) => part.card === id && !part.old))) return;
       this.cardChanged(id);
@@ -584,7 +588,7 @@ export class ChannelOutbox {
   text(node: OwnerNode, reason: string, to?: Destination): void {
     const text = userError(reason), line = this.channels.outboundLine(node, to), at = this.channels.nowIso(), held = this.notes.get(nodeKey(node));
     // 同一件事在网页上刚写了一行灰字，不说两遍
-    if (held) held.list = held.list.filter((note) => note.icon !== "info" || note.at < Date.now() - NOTE_MS);
+    if (held) held.list = held.list.filter((note) => note.icon !== "info" || note.at < Date.now() - this.noteMs);
     if (line) {
       const borrowed = to?.borrowed || this.channels.lineOf(node)?.id !== line.id;
       this.add({ id: `${line.id}/${nodeKey(node)}/say-${at}`, line: line.id, node: nodeKey(node), at, ...(to?.chat ? { chat: to.chat } : {}), ...(borrowed ? { borrowed: true as const } : {}), said: short(text, 200), parts: [], todo: { text, tries: 0 } });
