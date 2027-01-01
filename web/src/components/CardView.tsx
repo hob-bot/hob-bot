@@ -19,7 +19,7 @@ import { Markdown } from "./Markdown.tsx";
 import { plainLongLabels } from "../card-item.ts";
 import { fitWide } from "../fit-wide.ts";
 import { isNarrow } from "../theme.ts";
-import { Icon, isIconName, type IconName } from "../icons.tsx";
+import { Icon, isIconName } from "../icons.tsx";
 import { AppEnvCard, AppInstallCard } from "./AppActionCards.tsx";
 import { SetupCard } from "./SetupCards.tsx";
 
@@ -67,16 +67,6 @@ function renderHobMarkdown({ text, className, inline }: CardMarkdownProps) {
 function renderHobIcon(name: string, props: { size: number; w?: number; className?: string }) {
   if (!isIconName(name)) return null;
   return <Icon name={name} size={props.size} w={props.w} className={props.className} />;
-}
-
-/** 办完的事还是一张卡：左边一个图标，右边写是什么事、结果怎样。 */
-export function DoneCard({ icon, title, state, fresh, itemId }: { icon: IconName; title: string; state: string; fresh: boolean; itemId?: string }) {
-  return (
-    <div className={`b q qhandoff done-card${fresh ? " enter" : ""}`} data-item-id={itemId}>
-      <span className="done-card-icon"><Icon name={icon} size={18} /></span>
-      <span className="done-card-text"><strong>{title}</strong><small>{state}</small></span>
-    </div>
-  );
 }
 
 export function CardView({
@@ -220,10 +210,13 @@ export function CardView({
     return narrow ? plainLongLabels(base) : base;
   }, [record.card, narrow, open]);
   const shown = { ...record, card, ...(wantsPassword && password ? { values: { ...record.values, password } } : {}) };
-  // 答完以后没有内容可看的（保存登录、密钥），和「在浏览器打开」做完以后一样
+  // 答完以后没有内容可看的（保存登录、密钥）收成一行灰字，和「在浏览器打开」做完以后一样
   if (record.status === "done" && record.result && record.card.header?.title && !record.card.body.elements.length) return (
-    <DoneCard fresh={fresh} itemId={bare ? undefined : itemId} icon={record.result.action.kind === "cancel" ? "close" : "check"}
-      title={String(record.card.header.title)} state={[record.result.buttonText, record.card.header.subtitle].filter(Boolean).join(" · ")} />
+    <div className={`b q qhandoff qhandoff-done${fresh ? " enter" : ""}`} data-item-id={bare ? undefined : itemId}>
+      <Icon name={record.result.action.kind === "cancel" ? "close" : "check"} size={14} />
+      <span className="qhandoff-done-state">{record.result.buttonText}</span>
+      <span className="qhandoff-done-text">{[record.card.header.title, record.card.header.subtitle].filter(Boolean).join(" · ")}</span>
+    </div>
   );
   const body = (
     <BaseCardView

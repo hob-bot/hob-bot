@@ -2583,9 +2583,9 @@ svg.i {
 .qfill-result svg { flex: none; }
 .qlogin-screen { display: flex; align-items: center; gap: var(--sp-2); color: var(--text2); }
 .qlogin-screen svg { flex: none; color: var(--text3); }
-/* 「在浏览器打开」：和任务卡一样宽，上面一句要做的事，按钮放在最下面一行；做完还是一张卡，左边换成图标 */
+/* 「在浏览器打开」：和任务卡一样宽，上面一句要做的事，按钮放在最下面一行；做完收成一行灰字 */
 .b.q.qhandoff { width: var(--card-w); max-width: 100%; padding: var(--sp-6) var(--sp-7); }
-.mmsgs .b.q.qhandoff { width: 88%; }
+.mmsgs .b.q.qhandoff:not(.qhandoff-done) { width: 88%; }
 .qhandoff-task { font-size: var(--fs-base); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .qhandoff-screen { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); color: var(--text2); font-size: var(--fs-sm); }
 .qhandoff-screen svg { flex: none; color: var(--text3); }
@@ -2593,12 +2593,11 @@ svg.i {
 .qhandoff-bar { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); width: calc(100% + 2 * var(--sp-7)); margin: var(--sp-5) calc(-1 * var(--sp-7)) 0; padding: var(--sp-4) var(--sp-7); border: 0; background: color-mix(in srgb, var(--text) var(--tint-2), transparent); color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 500; cursor: pointer; }
 .qhandoff-bar > svg { flex: none; }
 @media (hover: hover) { .qhandoff-bar:hover { background: color-mix(in srgb, var(--text) var(--tint-3), transparent); } }
-.b.q.qhandoff.done-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
-.b.q.qhandoff.done-card:not(.mmsgs *) { width: var(--card-w); }
-.done-card-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--text2); }
-.done-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.done-card-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.done-card-text small { color: var(--text2); font-size: var(--fs-sm); line-height: 1.4; text-wrap: balance; }
+.b.q.qhandoff.qhandoff-done { display: inline-flex; width: fit-content; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5); color: var(--text2); font-size: var(--fs-sm); }
+.qhandoff-done svg { flex: none; color: var(--text3); }
+.qhandoff-done-state { flex: none; }
+.qhandoff-done-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qhandoff-done-state::after { content: "·"; margin-left: var(--sp-3); color: var(--text3); }
 .qfill .qacts .hob-btn:not(.hob-btn-primary) { background: var(--card); }
 /* 文字按钮（效果图 .btn.ghost）：批准卡、录入卡的「去网页上登录」，放按钮行最左边；手机上放不下就换行 */
 @media (hover: hover) {
@@ -4388,6 +4387,7 @@ button.pickrow:not(:disabled):active {
   width: 88%;
   max-width: 88%;
 }
+.mmsgs :is(.col, .vrow) > .b.q.qhandoff-done { width: fit-content; }
 /* 带草稿卡的气泡占满对话宽度，卡片在里面少留一圈边 */
 .mmsgs .b.wide {
   max-width: 100%;

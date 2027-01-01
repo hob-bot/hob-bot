@@ -2809,7 +2809,6 @@ cp now.txt "$seen"`,
       { kind: "question", id: "lc-2", at: minsAgo(4), approvalId: "ap-login-approve" },
       { kind: "question", id: "lc-3", at: minsAgo(3), approvalId: "ap-login-entry" },
       { kind: "question", id: "lc-4d", at: minsAgo(3), approvalId: "ap-handoff-done" },
-      { kind: "card", id: "lc-4s", at: minsAgo(3), cardId: "mock-login-saved" },
       { kind: "question", id: "lc-4", at: minsAgo(2), approvalId: "ap-login-self" },
       { kind: "question", id: "lc-4c", at: minsAgo(2), approvalId: "ap-handoff-check" },
       { kind: "user", id: "lc-5u", at: minsAgo(1), text: "登录摄影社区看看最新的约拍贴" },
@@ -3960,7 +3959,6 @@ cp now.txt "$seen"`,
   }
 
   const cards: Record<string, CardRecord> = {};
-  if (scene === "login-cards") cards["mock-login-saved"] = { id: "mock-login-saved", owner: { type: "assistant", assistantId: "hob" }, card: { header: { title: "forum.example.org", subtitle: "demo@example.org" }, body: { elements: [] } } as unknown as CardRecord["card"], status: "done", result: { action: { kind: "confirm" } as never, buttonText: L("已保存到密码库", "Saved to the vault") }, createdAt: minsAgo(3) };
   if (scene === "job-cards") cards["mock-job-form"] = { id: "mock-job-form", owner: { type: "assistant", assistantId: "hob" }, card: parseReply(venueForm).segments.find((s) => s.type === "card")!.card, status: "open", createdAt: new Date().toISOString() };
   if (scene === "image-viewer") {
     items.hob = [

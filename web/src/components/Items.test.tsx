@@ -379,7 +379,7 @@ describe("对话卡片出处", () => {
       createdAt: "2026-01-01T00:00:00Z",
       login: { site: "sso.example.org", reason: "需要扫码登录" },
     });
-    expect(loginCardExpired).toContain("done-card");
+    expect(loginCardExpired).toContain("qhandoff-done");
     expect(loginCardExpired).toContain("已结束");
     expect(loginCardExpired).toContain("登录 sso.example.org");
     expect(loginCardExpired).not.toContain("qhandoff-bar");
@@ -865,13 +865,13 @@ describe("对话卡片出处", () => {
       expect(handoffPendingHtml).toContain("在浏览器打开");
 
       const handoffDoneHtml = renderToStaticMarkup(<ItemList items={[{ kind: "question", id: "q4", at, approvalId: "ap-handoff-done" }]} />);
-      expect(handoffDoneHtml).toContain("done-card");
+      expect(handoffDoneHtml).toContain("qhandoff-done");
       expect(handoffDoneHtml).toContain("已完成");
       expect(handoffDoneHtml).toContain("在 calendar.example.org 点「允许通知」");
       expect(handoffDoneHtml).not.toContain("qhandoff-bar");
 
       const handoffExpiredHtml = renderToStaticMarkup(<ItemList items={[{ kind: "question", id: "q5", at, approvalId: "ap-handoff-expired" }]} />);
-      expect(handoffExpiredHtml).toContain("done-card");
+      expect(handoffExpiredHtml).toContain("qhandoff-done");
       expect(handoffExpiredHtml).toContain("已结束");
       expect(handoffExpiredHtml).toContain("确认 pay.example.org 付款信息");
       expect(handoffExpiredHtml).not.toContain("qhandoff-bar");

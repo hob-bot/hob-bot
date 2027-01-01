@@ -69,7 +69,7 @@ import { actionsFor, menuPosition, moveSwipe, swipeOffset, swipeReply, type Swip
 import { DELEGATION_STATUS, JOB_STATUS, StatusTag, jobStatusIcon, jobStatusMeta, sedimentText } from "./status-meta.tsx";
 import { membersOf } from "./Groups.tsx";
 import { Disclosure } from "./Disclosure.tsx";
-import { CardView, DoneCard } from "./CardView.tsx";
+import { CardView } from "./CardView.tsx";
 import { fitWide } from "../fit-wide.ts";
 import { MermaidCard } from "./MermaidCard.tsx";
 import { ShareCard } from "./Share.tsx";
@@ -846,7 +846,7 @@ function FillLoginCard({ approval, fresh }: { approval: Approval; fresh: boolean
   );
 }
 
-/** 「在浏览器打开」：要用户在云桌面上亲手做的一件事（含自己登录交接）。一句要做的事，不是主屏时带上屏幕名，一个按钮；做完换成结果。 */
+/** 「在浏览器打开」：要用户在云桌面上亲手做的一件事（含自己登录交接）。一句要做的事，不是主屏时带上屏幕名，一个按钮；做完收成一行。 */
 function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: boolean }) {
   const handoff = approval.browserHandoff;
   const login = approval.login;
@@ -860,7 +860,11 @@ function BrowserHandoffCard({ approval, fresh }: { approval: Approval; fresh: bo
   const url = handoff?.url;
   if (!pending) {
     return (
-      <DoneCard fresh={fresh} icon={done ? "check" : "pointer"} title={plain(taskText)} state={done ? t("已完成") : expired ? t("已结束") : t("已取消")} />
+      <div className={`b q qhandoff qhandoff-done${fresh ? " enter" : ""}`}>
+        <Icon name={done ? "check" : "pointer"} size={14} />
+        <span className="qhandoff-done-state">{done ? t("已完成") : expired ? t("已结束") : t("已取消")}</span>
+        <span className="qhandoff-done-text">{plain(taskText)}</span>
+      </div>
     );
   }
   return (
