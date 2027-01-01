@@ -84,15 +84,15 @@ function parseRange(range: string): number[] | undefined {
   return picked.size ? [...picked].sort((a, b) => a - b) : undefined;
 }
 
-/** 还留在里面的个人信息有哪几种：写在卡上，由用户决定要不要这样分享。 */
-function personalInfo(text: string): string[] {
+/** 还留在里面的个人信息：哪一种写在卡上，由用户决定要不要这样分享；原文告诉助手，它漏了可以补。 */
+function personalInfo(text: string): { kind: string; text: string }[] {
   const kinds: [RegExp, string][] = [
     [EMAIL_RE, t("邮箱")],
     [/(?<![\d.])(?:1[3-9]\d{9}|\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11})(?![\d.])/, t("手机号")],
     [/(?<![\d.])\d{15,19}[\dXx]?(?![\d.])/, t("证件号或卡号")],
     [PRIVATE_IP_RE, t("内网地址")],
   ];
-  return [...kinds.filter(([pattern]) => pattern.test(text)).map(([, kind]) => kind), ...(text.includes(homedir()) ? [t("本机路径")] : [])];
+  return [...kinds.flatMap(([pattern, kind]) => { const found = pattern.exec(text)?.[0]; return found ? [{ kind, text: found }] : []; }), ...(text.includes(homedir()) ? [{ kind: t("本机路径"), text: homedir() }] : [])];
 }
 
 /** 里面有没有密钥或存过的密码：有就不能分享。 */
@@ -119,7 +119,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
       messages: Type.Optional(Type.String({ description: "要分享的消息编号，如「12-18,20」。一个网页讲一件事：把讲这件事的消息选全，别人不看前后文也能看懂；中途聊到的别的事不选，看网页的人用不上，也往往是用户自己的私事。" })),
       title: Type.Optional(Type.String({ description: "网页的标题，说这段对话做成了什么。" })),
       hide: Type.Optional(Type.Array(Type.Object({
-        text: Type.String({ description: "要隐去的原文，一字不差；选中的消息里出现几次就隐去几次" }),
+        text: Type.String({ description: "要隐去的原文，一字不差。一项只填一个名字、一个号码或一处地址，这样它在每条消息里换了前后文也对得上；同一样东西有几种写法就分几项" }),
         with: Type.Optional(Type.String({ description: "换成什么，让句子还读得通，如把公司名换成「某公司」。不填就盖成黑块" })),
         what: Type.String({ description: "这是什么，用用户的语言写给他看，如「家庭住址」" }),
       }), { description: "拿到链接的人都能看，所以能认出用户和其他人是谁、在哪里、怎么联系的内容要隐去，公开的店名、地名和结论这些留着。其余文字保持原样，不能改写。" })),
@@ -157,7 +157,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
       const shown = [apply(clean(title)), ...messages.map(wordsOf)].join("\n");
       const secret = await findSecret(runtime.home, shown);
       if (secret) return fail(`内容里有密钥或密码（${secret}），卡没有发出。把它写进 hide，或者不选那条消息。`);
-      const kept = personalInfo(shown), hidden = [...new Set(hide.map(({ what }) => what.trim()).filter(Boolean))], days = params.days ?? DAYS;
+      const left = personalInfo(shown), kept = left.map(({ kind }) => kind), hidden = [...new Set(hide.map(({ what }) => what.trim()).filter(Boolean))], days = params.days ?? DAYS;
       const snapshot: ShareSnapshot = { id: newId("q-"), title: apply(clean(title)), at: chosen.at(-1)!.at, messages };
       const link = runtime.channels.shareUrl("x"), reach = link ? link.local ? "local" as const : undefined : "none" as const;
       runtime.store.saveShare(assistantId, snapshot);
@@ -182,7 +182,7 @@ export function shareTool(runtime: HobRuntime, assistantId: string, place: Place
       });
       return ok([
         `确认卡已发给用户，${messages.length} 条消息${hidden.length ? `，已隐去${hidden.join("、")}` : ""}。用户选完会告诉你结果。`,
-        ...(kept.length ? [`内容里还有${kept.join("、")}，卡上写明了。`] : []),
+        ...(kept.length ? [`内容里还有${left.map(({ kind, text }) => `${kind}（${text}）`).join("、")}，卡上写明了。漏了的话加进 hide 再调一次，新卡会换掉这张。`] : []),
       ].join("\n"));
     },
   };
