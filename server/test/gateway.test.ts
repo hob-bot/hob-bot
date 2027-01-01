@@ -214,6 +214,27 @@ describe("不登录就能进来的", () => {
     } finally { his.release(); }
   });
 
+  it("分享对话的链接不用登录就能打开，换成别人的地址打不开，收回以后也打不开", async () => {
+    const his = await personal(a);
+    try {
+      const id = his.runtime.store.assistants()[0]!.id;
+      await his.in(() => his.runtime.router.addItem(id, { kind: "assistant", text: "番茄苗先放窗边三天。" } as never));
+      const ids = (await ask("GET", `/api/assistants/${id}/items`, { cookie: a.cookie })).body.items.slice(-1).map((item: { id: string }) => item.id);
+      expect((await ask("POST", "/api/share-conversation", { cookie: b.cookie, body: { assistantId: id, ids } })).status).toBe(400);
+      const made = await ask("POST", "/api/share-conversation", { cookie: a.cookie, body: { assistantId: id, ids, title: "育苗" } });
+      expect(made.status, made.text).toBe(200);
+      const url = new URL(made.body.approval.share.url), open = (user: string) => ask("GET", `/u/${user}/api/shares/${url.searchParams.get("id")}`);
+      expect(url.pathname).toBe("/share.html");
+      expect(url.searchParams.get("u")).toBe(a.id);
+      const shown = await open(a.id);
+      expect(shown.status).toBe(200);
+      expect(shown.text).toContain("番茄苗先放窗边三天。");
+      expect((await open(b.id)).status).toBe(404);
+      expect((await ask("DELETE", `/api/approvals/${made.body.approval.id}/share`, { cookie: a.cookie })).status).toBe(200);
+      expect((await open(a.id)).status).toBe(404);
+    } finally { his.release(); }
+  });
+
   it("Webhook 地址里带着是谁的，发到别人的地址上不认", async () => {
     const his = await personal(a);
     try {
